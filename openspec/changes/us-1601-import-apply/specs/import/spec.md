@@ -37,12 +37,12 @@ Each applied row SHALL store its `applied_at`, the `result_record_id` of the rec
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-29 A failure mid-way leaves a partial batch with the applied rows listed
-When a chunk fails, `applyBatch` SHALL roll back only that chunk, keep the chunks already written and marked applied, end the batch `partial` and answer 200 with `failed` counting the rows not applied; a row that cannot apply SHALL get an `apply_error` code and never cell text.
+When a chunk fails, `applyBatch` SHALL roll back only that chunk, keep the chunks already written and marked applied, end the batch `partial` and answer 200 with `failed` counting the rows not applied; each row SHALL be written under a savepoint so a row error does not fail the rest of its chunk, the rows of a chunk that rolled back SHALL get `apply_error` `write_failed`, and a row that cannot apply SHALL get an `apply_error` code and never cell text.
 
 #### Scenario: IMP-29 a failing second chunk leaves the first chunk applied
 - **GIVEN** a batch of 1,000 `create` rows and a pool whose write fails for the second chunk
 - **WHEN** a member applies it
-- **THEN** the batch is `partial`, rows 1 to 500 are applied with their record ids, rows 501 to 1,000 have no `applied_at` and no record was created for them, and the counts are `{ applied: 500, skipped: 0, failed: 500 }`
+- **THEN** the batch is `partial`, rows 1 to 500 are applied with their record ids, rows 501 to 1,000 have no `applied_at`, `apply_error` `write_failed` and no record was created for them, and the counts are `{ applied: 500, skipped: 0, failed: 500 }`
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-30 One audit event is written per batch
@@ -55,12 +55,12 @@ When a chunk fails, `applyBatch` SHALL roll back only that chunk, keep the chunk
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-31 A batch applies at most once
-The claim SHALL update the status from `previewed` to `applying` in one guarded statement, so that of two concurrent applies one wins and the other answers 409 `not_applicable`; an expired batch answers 404 `expired`; a batch in any other status answers 409 `not_applicable` and writes nothing.
+The claim SHALL update the status from `previewed` to `applying` in one guarded statement that also sets `applied_at` and `expires_at` to 30 days ahead, so the purge never deletes an `applying` batch; so that of two concurrent applies one wins and the other answers 409 `not_applicable`; an expired batch answers 404 `expired`; a batch in any other status answers 409 `not_applicable` and writes nothing.
 
 #### Scenario: IMP-31 two concurrent applies create each record once
 - **GIVEN** a previewed batch of ten `create` rows
-- **WHEN** two applies run at the same time, then a third runs after both
-- **THEN** one answers 200 and the other 409 `not_applicable`, so does the third, ten contacts exist, and an expired batch answers 404 `expired`
+- **WHEN** two applies run at the same time, then a third runs after both, and a separate batch set to `applying` is given to `purgeExpiredBatches`
+- **THEN** one answers 200 and the other 409 `not_applicable`, so does the third, ten contacts exist, an expired batch answers 404 `expired`, and the purge leaves the `applying` batch with `expires_at` about 30 days ahead
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-32 Applying is for members and admins, and the write is admitted
@@ -82,12 +82,13 @@ The route SHALL answer 404 `not_found` for a non-uuid id before any query and fo
 - Test: `apps/api/src/capabilities/import/apply-routes.test.ts`
 
 ### Requirement: IMP-34 Company and stage names are resolved and rows that cannot apply are marked
-`applyImportRows` SHALL find the company of `company_name` by lower-cased name or create it once, find the stage of `stage_name` by name or use the first stage, skip `custom.*` and `contact_name`, and mark an `update` row whose matched record no longer exists `record_missing` and a unique clash `unique_clash`, ending the batch `partial`.
+`applyImportRows` SHALL find the company of `company_name` by lower-cased name or create it once, find the stage of `stage_name` by name or use the first stage, skip `custom.*` and `contact_name`, and mark an `update` row whose matched record no longer exists `record_missing` and a unique clash `unique_clash`, committing the other rows of the chunk and ending the batch `partial`.
 
 #### Scenario: IMP-34 deals get their company and stage, a deleted match is marked
 - **GIVEN** a deals batch with two `create` rows naming company `Acme` (not yet existing) and stage `Won` or an unknown stage, and an `update` row whose deal was deleted after the preview
 - **WHEN** the batch is applied
 - **THEN** one company `Acme` exists, the first deal has the `Won` stage, the second the first stage, the update row has `apply_error` `record_missing`, and the batch is `partial`
+- **AND** in a contacts batch of three `create` rows where the second row's email was taken by another contact after the preview, the second row has `apply_error` `unique_clash`, the other two are applied in the same chunk, and the batch is `partial`
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-35 Applying is isolated per workspace
