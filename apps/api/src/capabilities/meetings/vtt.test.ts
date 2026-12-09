@@ -71,7 +71,7 @@ describe("meetings VTT reader", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.segments[0]?.text).toBe(line);
-      expect(Object.keys(r).sort()).toEqual(["format", "segments", "skipped"]);
+      expect(Object.keys(r).sort()).toEqual(["format", "ok", "segments", "skipped"]);
     }
   });
 });
