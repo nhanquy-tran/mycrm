@@ -69,7 +69,7 @@ A second connect in the same workspace SHALL replace the stored token, hub id an
 - **THEN** the answers are 400, 200 (row gone, `revokedAtProvider` false) and 404, and `readHubspotToken` throws; a row that cannot be decrypted is marked `error` and `readHubspotToken` throws
 
 ### Requirement: IMP-65 Another workspace cannot see or change the connection
-`hubspot_connections` MUST be readable and writable only inside its own workspace, and a context with no workspace SHALL see no rows.
+`hubspot_connections` MUST be readable and writable only inside its own workspace, and a context with no workspace SHALL see no rows. Deleting the workspace MUST delete the row (cascade); deleting the user who connected it MUST keep the row with `connected_by` set to null.
 
 #### Scenario: IMP-65 isolation between workspaces
 - **GIVEN** a connection in workspace A

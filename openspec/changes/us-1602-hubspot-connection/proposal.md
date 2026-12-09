@@ -1,5 +1,5 @@
 Depends on: none
-Touches: import, apps/api/src/capabilities/connections/routes.ts, apps/api/src/capabilities/connections/types.ts, apps/api/src/capabilities/connections/index.ts
+Touches: import, packages/db/migrations, apps/api/src/capabilities/connections/routes.ts, apps/api/src/capabilities/connections/types.ts, apps/api/src/capabilities/connections/index.ts
 
 # HubSpot connection: a read-only private app token, encrypted at rest
 
@@ -19,6 +19,6 @@ An admin can try mycrm beside HubSpot. This change only connects and stores the 
 
 ## Out of scope
 
-- Reading or syncing HubSpot data, CSV import (US-1601), the web connect form.
+- Reading or syncing HubSpot data, CSV import (US-1601), the web connect form (#300 uses this API).
 - OAuth app install; token rotation job.
 - Revoking a private app token at HubSpot: HubSpot has no API for it (see design).
