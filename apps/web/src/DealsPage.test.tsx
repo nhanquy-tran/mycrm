@@ -66,6 +66,7 @@ function records(over: Partial<RecordsApi> = {}): RecordsApi {
     getDeal: vi.fn(async () => ({ kind: "ok" as const, value: deal() })),
     createDeal: vi.fn(async () => ({ kind: "ok" as const, value: deal() })),
     updateDeal: vi.fn(async () => ({ kind: "ok" as const, value: deal() })),
+    moveDeal: vi.fn(async () => ({ kind: "ok" as const, value: deal() })),
     listTasks: page([]),
     getTask: vi.fn(async () => ({ kind: "not_found" as const })),
     createTask: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
