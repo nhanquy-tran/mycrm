@@ -134,6 +134,18 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  stage_checks: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const sourceId = randomUUID();
+    await c.query("insert into capture_items (workspace_id, source_id, sender) values ($1, $2, 'iso@t.test')", [workspaceId, sourceId]);
+    const deal = await c.query<{ id: string }>("insert into deals (workspace_id, name) values ($1, 'Iso deal') returning id", [workspaceId]);
+    const r = await c.query<{ id: string }>(
+      "insert into stage_checks (workspace_id, source_id, deal_id, outcome) values ($1, $2, $3, 'none') returning id",
+      [workspaceId, sourceId, deal.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   capture_exclusions: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
