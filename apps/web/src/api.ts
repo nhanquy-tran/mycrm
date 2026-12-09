@@ -1,4 +1,4 @@
-import type { InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
+import type { ActorKind, AuditEventView, InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
 
 export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };
 export type InvitationResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
@@ -49,13 +49,39 @@ export function createInvitationsApi(fetchFn: typeof fetch = (...args) => fetch(
 
 export type MeResult = { kind: "ok"; me: MeResponse } | { kind: "unauthenticated" } | { kind: "error" };
 
+export type AuditQuery = { actorKind?: ActorKind; table?: string; from?: string; to?: string; before?: string };
+export type AuditResult =
+  | { kind: "ok"; events: AuditEventView[]; nextCursor: string | null }
+  | { kind: "forbidden" }
+  | { kind: "error" };
+
 export type ApiClient = {
   me: () => Promise<MeResult>;
   signOut: () => Promise<boolean>;
+  auditEvents: (query: AuditQuery) => Promise<AuditResult>;
 };
 
 export function createApiClient(fetchFn: typeof fetch = (...args) => fetch(...args)): ApiClient {
   return {
+    async auditEvents(query) {
+      const p = new URLSearchParams();
+      if (query.actorKind) p.set("actorKind", query.actorKind);
+      if (query.table) p.set("table", query.table);
+      if (query.from) p.set("from", query.from);
+      if (query.to) p.set("to", query.to);
+      if (query.before) p.set("before", query.before);
+      p.set("limit", "50");
+      try {
+        const res = await fetchFn(`/api/audit?${p.toString()}`, { credentials: "same-origin" });
+        if (res.status === 403) return { kind: "forbidden" };
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { events: AuditEventView[]; nextCursor: string | null };
+        if (!Array.isArray(body.events)) return { kind: "error" };
+        return { kind: "ok", events: body.events, nextCursor: body.nextCursor ?? null };
+      } catch {
+        return { kind: "error" };
+      }
+    },
     async me() {
       try {
         const res = await fetchFn("/api/me", { credentials: "same-origin" });

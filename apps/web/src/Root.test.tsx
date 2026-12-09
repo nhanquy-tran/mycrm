@@ -14,6 +14,7 @@ function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
   return {
     me: vi.fn(async (): Promise<MeResult> => ({ kind: "ok", me: acme })),
     signOut: vi.fn(async () => true),
+    auditEvents: vi.fn(async () => ({ kind: "error" as const })),
     ...over,
   };
 }

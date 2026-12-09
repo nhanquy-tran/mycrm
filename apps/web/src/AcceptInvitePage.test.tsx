@@ -6,6 +6,7 @@ import { Root } from "./Root";
 const api = (): ApiClient => ({
   me: vi.fn(async () => ({ kind: "unauthenticated" as const })),
   signOut: vi.fn(async () => true),
+  auditEvents: vi.fn(async () => ({ kind: "error" as const })),
 });
 
 const WS = "3f2b8c1e-5d4a-4b6f-9a7e-1c2d3e4f5a6b";
