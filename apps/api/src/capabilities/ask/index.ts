@@ -1,4 +1,4 @@
-export { answerQuestion, AskError } from "./answer";
+export { answerQuestion, AskError, maskEmails } from "./answer";
 export type { AskDeps, AskInput } from "./answer";
 export { explainTotal, StageNotFoundError } from "./explain";
 export type { ExplainInput } from "./explain";

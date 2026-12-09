@@ -1,5 +1,6 @@
 import { defineTask, v, type AiRouter, type TaskSpec, type Validator } from "@mycrm/ai";
 import type pg from "pg";
+import { maskEmails } from "../ask";
 import type { DealFollowUpContext } from "../records";
 
 export type FollowUpInput = {
@@ -74,7 +75,7 @@ export const validSubmission = (subject: unknown, body: unknown): subject is str
   body.trim() !== "" &&
   body.length <= MAX_BODY;
 
-export type FollowUpDraft ={ subject: string; body: string };
+export type FollowUpDraft = { subject: string; body: string };
 export type DraftResult = { ok: true; draft: FollowUpDraft } | { ok: false };
 
 export function followUpInput(ctx: DealFollowUpContext, samples: { subject: string; snippet: string }[]): FollowUpInput {
@@ -82,8 +83,11 @@ export function followUpInput(ctx: DealFollowUpContext, samples: { subject: stri
     dealName: ctx.dealName,
     stageName: ctx.stageName,
     contactFirstName: ctx.contactFirstName,
-    notes: ctx.notes.slice(0, MAX_NOTES).map((n) => ({ date: n.createdAt.slice(0, 10), text: n.body.slice(0, NOTE_CUT) })),
-    styleSamples: samples.slice(0, MAX_SAMPLES).map((s) => ({ subject: s.subject.slice(0, SAMPLE_CUT), snippet: s.snippet.slice(0, SAMPLE_CUT) })),
+    notes: ctx.notes.slice(0, MAX_NOTES).map((n) => ({ date: n.createdAt.slice(0, 10), text: maskEmails(n.body).slice(0, NOTE_CUT) })),
+    styleSamples: samples.slice(0, MAX_SAMPLES).map((s) => ({
+      subject: maskEmails(s.subject).slice(0, SAMPLE_CUT),
+      snippet: maskEmails(s.snippet).slice(0, SAMPLE_CUT),
+    })),
   };
 }
 

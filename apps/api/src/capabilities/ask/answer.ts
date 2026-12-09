@@ -20,8 +20,8 @@ type TaskOutput = { answer: string; citations: string[] };
 
 const MAX_HIT_CHARS = 400;
 
-const mask = (text: string): string => text.replace(/\S+@\S+/g, "[email]");
-const clean = (text: string): string => mask(text).replace(/[<>]/g, " ").slice(0, MAX_HIT_CHARS);
+export const maskEmails = (text: string): string => text.replace(/\S+@\S+/g, "[email]");
+const clean = (text: string): string => maskEmails(text).replace(/[<>]/g, " ").slice(0, MAX_HIT_CHARS);
 
 const output: Validator<TaskOutput> = v.object<TaskOutput>({ answer: v.string(), citations: v.array(v.string()) });
 
@@ -85,7 +85,7 @@ export async function answerQuestion(deps: AskDeps, input: AskInput): Promise<As
 
   let reply: TaskOutput;
   try {
-    const run = await deps.ai.run(askQuestionTask, { question: mask(input.question), sources }, { workspaceId: input.workspaceId });
+    const run = await deps.ai.run(askQuestionTask, { question: maskEmails(input.question), sources }, { workspaceId: input.workspaceId });
     if (!run.ok) throw new AskError("ask_unavailable");
     reply = run.output;
   } catch {
