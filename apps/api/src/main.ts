@@ -71,7 +71,6 @@ const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("record_create", createDealFromProposal);
 registerHandler("stage_move", moveStageFromProposal);
-registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails, recordRefusedSend: (ws, actor, reason) => recordRefusedSend(refusalPool, ws, actor, reason) }));
 const sendMailDeps: SendMailDeps = {
   hasScope: connectionHasScope,
   contactEmails: existingContactEmails,
