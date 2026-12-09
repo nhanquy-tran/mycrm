@@ -1,3 +1,6 @@
+## Purpose
+The audit log records who changed what. This capability owns `audit_events` and its readers, including the Team CSV export.
+
 ## ADDED Requirements
 
 ### Requirement: PLN-27 Team admins can export the audit log as CSV
