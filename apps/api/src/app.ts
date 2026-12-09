@@ -1,7 +1,12 @@
 import { Hono } from "hono";
+import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
+import type { SessionConfig } from "./capabilities/workspaces";
 
-export type Deps = { dbReady: () => Promise<boolean> };
+export type Deps = {
+  dbReady: () => Promise<boolean>;
+  workspaces?: { pool: pg.Pool; session: SessionConfig };
+};
 
 export function createApp(deps: Deps): Hono {
   const app = new Hono();
