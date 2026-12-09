@@ -57,7 +57,7 @@ The endpoint SHALL answer `initialize` with a supported protocol version and the
 - **THEN** it gets 2 then 1 pending proposal without payload and a tool error `invalid_cursor`, and the viewer token gets "not allowed" (test: `apps/api/src/capabilities/agent-surface/mcp-tools.db.test.ts`)
 
 ### Requirement: AGT-16 decide_proposal rejects, and a person approves
-`decide_proposal` SHALL refuse `approve` for every token with tool error `person_approval_required` and leave the proposal unchanged; `reject` SHALL admit `internal_write` for the token and then reject through the `decisions` export with the token owner as decider, answering `rejected`, `not_found` or `not_pending`, with the audit row carrying actor kind `agent` and the token id.
+`decide_proposal` SHALL refuse `approve` for every token with tool error `person_approval_required` and leave the proposal unchanged; `reject` SHALL admit `internal_write` for the token (scope `draft`) and then reject through the `decisions` export with the token owner as decider, answering `rejected`, `not_found` or `not_pending`, with the audit row carrying actor kind `agent` and the token id.
 
 #### Scenario: AGT-16 a token cannot approve its own proposal
 - **GIVEN** a token with `write` and `send`, a level `run` for `external_send`, a registered `external_send` handler and a released message in the workspace
@@ -65,9 +65,9 @@ The endpoint SHALL answer `initialize` with a supported protocol version and the
 - **THEN** the approve is a `person_approval_required` tool error, the proposal is still `pending` with no `decided_by`, and the handler never ran (test: `apps/api/src/capabilities/agent-surface/mcp-tools.db.test.ts`)
 
 #### Scenario: AGT-16 a token rejects through the real policies
-- **GIVEN** a pending proposal, a token with `write`, and a token with `read` only, against the real `proposals` migrations
-- **WHEN** the read token rejects it, the write token rejects it, and the write token rejects it again
-- **THEN** the read token gets "not allowed", the write token gets `rejected` with `decided_by` its owner and an audit row with actor kind `agent` and its token id, and the repeat gets `not_pending` (test: `apps/api/src/capabilities/agent-surface/mcp-tools.db.test.ts`)
+- **GIVEN** a pending proposal, a token with `draft`, and a token with `read` and `write` only, against the real `admit` and `proposals` migrations
+- **WHEN** the write token rejects it, the draft token rejects it, and the draft token rejects it again
+- **THEN** the write token gets "not allowed", the draft token gets `rejected` with `decided_by` its owner and an audit row with actor kind `agent` and its token id, and the repeat gets `not_pending` (test: `apps/api/src/capabilities/agent-surface/mcp-tools.db.test.ts`)
 
 ### Requirement: AGT-17 propose_change only stores a pending proposal with evidence
 `propose_change` SHALL admit the proposed class for the token and, unless refused, store one `pending` proposal through the create function of #169 with required evidence and an idempotent `dedupe_key`; it MUST NOT run the action, and a missing or malformed evidence reference, an evidence source that is not a row of the token's workspace (or a held message, or a `transcript`), an unknown class or an oversized payload MUST be a `-32602` error that stores nothing.
