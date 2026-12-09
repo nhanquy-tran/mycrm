@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, WorkspaceRole } from "@mycrm/shared";
-import type { CompanyInput, EvidenceApi, RecordsApi } from "./api";
+import type { CompanyInput, EvidenceApi, FactsApi, RecordsApi } from "./api";
+import { FactsPanel } from "./FactsPanel";
 import { SourcePopover } from "./SourcePopover";
 import { HistoryButton, ValueHistoryPanel } from "./ValueHistoryPanel";
 import { UUID } from "./ContactsPage";
@@ -107,11 +108,13 @@ function CompanyDetail({
   id,
   records,
   evidence,
+  facts,
   canWrite,
 }: {
   id: string;
   records: RecordsApi;
   evidence: EvidenceApi;
+  facts: FactsApi;
   canWrite: boolean;
 }) {
   const [state, setState] = useState<
@@ -191,6 +194,7 @@ function CompanyDetail({
           )}
         </dd>
       </dl>
+      <FactsPanel api={facts} table="companies" id={c.id} />
       {canWrite && (
         <a className="button" href={`/companies/${c.id}/edit`}>
           Edit
@@ -291,12 +295,14 @@ export function CompaniesPage({
   role,
   records,
   evidence,
+  facts,
   navigate,
 }: {
   path: string;
   role: WorkspaceRole;
   records: RecordsApi;
   evidence: EvidenceApi;
+  facts: FactsApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -319,7 +325,7 @@ export function CompaniesPage({
     return canWrite ? <CompanyForm id={null} records={records} navigate={navigate} /> : denied;
   }
   if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-  if (parts.length === 1) return <CompanyDetail id={first} records={records} evidence={evidence} canWrite={canWrite} />;
+  if (parts.length === 1) return <CompanyDetail id={first} records={records} evidence={evidence} facts={facts} canWrite={canWrite} />;
   if (second !== "edit") return notFound;
   return canWrite ? <CompanyForm id={first} records={records} navigate={navigate} /> : denied;
 }

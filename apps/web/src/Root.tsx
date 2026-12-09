@@ -6,6 +6,7 @@ import {
   createConnectionsApi,
   createEvidenceApi,
   createExclusionsApi,
+  createFactsApi,
   createFirstValueApi,
   createInvitationsApi,
   createMergeSuggestionsApi,
@@ -16,6 +17,7 @@ import {
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
+  type FactsApi,
   type FirstValueApi,
   type InvitationsApi,
   type MergeSuggestionsApi,
@@ -45,6 +47,7 @@ export type RootProps = {
   records?: RecordsApi;
   views?: ViewsApi;
   evidence?: EvidenceApi;
+  facts?: FactsApi;
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   backfill?: BackfillApi;
@@ -61,6 +64,7 @@ const defaultInvitations = createInvitationsApi();
 const defaultRecords = createRecordsApi();
 const defaultViews = createViewsApi();
 const defaultEvidence = createEvidenceApi();
+const defaultFacts = createFactsApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
 const defaultBackfill = createBackfillApi();
@@ -136,6 +140,7 @@ export function Root({
   records = defaultRecords,
   views = defaultViews,
   evidence = defaultEvidence,
+  facts = defaultFacts,
   onboarding = defaultOnboarding,
   connections = defaultConnections,
   backfill = defaultBackfill,
@@ -177,14 +182,14 @@ export function Root({
   if (/^\/contacts(\/|$)/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => <ContactsPage path={location.path} role={me.role} records={records} evidence={evidence} navigate={navigate} />}
+        {(me) => <ContactsPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/companies(\/|$)/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => <CompaniesPage path={location.path} role={me.role} records={records} evidence={evidence} navigate={navigate} />}
+        {(me) => <CompaniesPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} navigate={navigate} />}
       </Shell>
     );
   }
