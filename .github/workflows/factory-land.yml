@@ -5,7 +5,7 @@ name: "Factory 11: auto-land"
 # many skipped runs (reviews skipped on label changes) do not cancel a waiting real one.
 on:
   workflow_run:
-    workflows: ["Factory 4: AI review"]
+    workflows: ["Factory 4: AI review", "Factory 1: architect review"]
     types: [completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
