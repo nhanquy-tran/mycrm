@@ -30,5 +30,6 @@ export function mountDeals(app: Hono<AppEnv>, pool: pg.Pool): void {
     }),
     parse: (body, partial) => readFields(asObject(body), FIELDS, partial),
     order: createdOrder,
+    recordsEdits: true,
   });
 }

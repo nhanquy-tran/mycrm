@@ -5,6 +5,7 @@ import type { CompanyView, ContactView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { withWorkspace } from "../workspaces";
 import { mountDeals } from "./deals";
+import { recordEdits } from "./edits";
 import { mountNotes } from "./notes";
 import { mountStages } from "./stages";
 import { mountTasks } from "./tasks";
@@ -170,7 +171,12 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
         const cols = Object.keys(values);
         const marks = cols.map((_, i) => `$${i + 1}`).join(", ");
         const sql = `insert into ${table} (workspace_id, ${cols.join(", ")}) values (nullif(current_setting('app.workspace_id', true), '')::uuid, ${marks}) returning ${columns}`;
-        const row = await run(c, true, async (tx) => (await tx.query<Row>(sql, cols.map((k) => values[k]))).rows[0]);
+        const s = c.get("session");
+        const row = await run(c, true, async (tx) => {
+          const created = (await tx.query<Row>(sql, cols.map((k) => values[k]))).rows[0];
+          if (created) await recordEdits(tx, s, table, created.id, values, true);
+          return created;
+        });
         if (!row) throw new Error("insert returned no row");
         return c.json(view(row), 201);
       } catch (e) {
@@ -198,7 +204,12 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
         const cols = Object.keys(values);
         const sets = [...cols.map((k, i) => `${k} = $${i + 1}`), "updated_at = now()"];
         const sql = `update ${table} set ${sets.join(", ")} where id = $${cols.length + 1} returning ${columns}`;
-        const row = await run(c, true, async (tx) => (await tx.query<Row>(sql, [...cols.map((k) => values[k]), id])).rows[0]);
+        const s = c.get("session");
+        const row = await run(c, true, async (tx) => {
+          const updated = (await tx.query<Row>(sql, [...cols.map((k) => values[k]), id])).rows[0];
+          if (updated) await recordEdits(tx, s, table, id, values, false);
+          return updated;
+        });
         if (!row) throw new HttpError(404, "not_found");
         return c.json(view(row));
       } catch (e) {

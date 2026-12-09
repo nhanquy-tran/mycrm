@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import type pg from "pg";
 import type { AppEnv } from "../../app";
 import { withWorkspace } from "../workspaces";
+import { recordEdits } from "./edits";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP_TEXT = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?[+-]\d\d(:?\d\d)?$/;
@@ -147,6 +148,7 @@ export type Resource<V> = {
   view: (r: Row) => V;
   parse: (body: unknown, partial: boolean) => Values;
   order: Order;
+  recordsEdits?: boolean;
 };
 
 export function mountResource<V>(app: Hono<AppEnv>, pool: pg.Pool, r: Resource<V>): void {
@@ -198,7 +200,12 @@ export function mountResource<V>(app: Hono<AppEnv>, pool: pg.Pool, r: Resource<V
       const cols = Object.keys(values);
       const marks = cols.map((_, i) => `$${i + 1}`).join(", ");
       const sql = `insert into ${r.table} (workspace_id, ${cols.join(", ")}) values (nullif(current_setting('app.workspace_id', true), '')::uuid, ${marks}) returning ${r.columns}`;
-      const row = await run(c, true, async (tx) => (await tx.query<Row>(sql, cols.map((k) => values[k]))).rows[0]);
+      const s = c.get("session");
+      const row = await run(c, true, async (tx) => {
+        const created = (await tx.query<Row>(sql, cols.map((k) => values[k]))).rows[0];
+        if (created && r.recordsEdits) await recordEdits(tx, s, r.table, created.id, values, true);
+        return created;
+      });
       if (!row) throw new Error("insert returned no row");
       return c.json(r.view(row), 201);
     } catch (e) {
@@ -226,7 +233,12 @@ export function mountResource<V>(app: Hono<AppEnv>, pool: pg.Pool, r: Resource<V
       const cols = Object.keys(values);
       const sets = [...cols.map((k, i) => `${k} = $${i + 1}`), "updated_at = now()"];
       const sql = `update ${r.table} set ${sets.join(", ")} where id = $${cols.length + 1} returning ${r.columns}`;
-      const row = await run(c, true, async (tx) => (await tx.query<Row>(sql, [...cols.map((k) => values[k]), id])).rows[0]);
+      const s = c.get("session");
+      const row = await run(c, true, async (tx) => {
+        const updated = (await tx.query<Row>(sql, [...cols.map((k) => values[k]), id])).rows[0];
+        if (updated && r.recordsEdits) await recordEdits(tx, s, r.table, id, values, false);
+        return updated;
+      });
       if (!row) throw new HttpError(404, "not_found");
       return c.json(r.view(row));
     } catch (e) {
