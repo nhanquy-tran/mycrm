@@ -1,0 +1,15 @@
+## Database
+- [ ] Migration `NNNN_source_removed_quotes.sql`: nullable quotes, `quote_removed_at`, checks, guard triggers, `evidence_remove_quotes`, `decisions_remove_proposal_quotes`, replacement `proposals_guard_transition`
+- [ ] Isolation-harness fixture rows with a removed quote
+
+## API
+- [ ] evidence: `removeQuotesForSources`, export it; `listFieldEvidence` returns a null quote and `quoteRemoved`
+- [ ] decisions: `removeProposalQuotes` (scrub, reject pending with `source_removed`), export it; `listProposals` null quote
+- [ ] capture: `QuoteRemovers` type, call it in `purgeMailboxData` and `addExclusion`; wire in `apps/api/src/main.ts`
+- [ ] Fix type errors where other readers use the now nullable quote
+
+## Tests
+- [ ] `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`, `apps/api/src/capabilities/decisions/remove-quotes.db.test.ts`, `apps/api/src/capabilities/capture/purge.db.test.ts`, `apps/api/src/capabilities/capture/exclusions.db.test.ts`, `apps/api/src/capabilities/capture/exclusions.test.ts`, `apps/web/src/SourcePopover.test.tsx`, `apps/web/src/InboxPage.test.tsx`
+
+## Web
+- [ ] `SourcePopover.tsx` and `InboxPage.tsx` show "Source removed" for a null quote

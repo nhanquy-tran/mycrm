@@ -1,0 +1,40 @@
+## MODIFIED Requirements
+
+### Requirement: EVD-02 Every AI-written value requires complete evidence in the database
+An AI-written value SHALL NOT be stored without complete evidence: `quote`, `model`, `task`, `confidence`, `source_type` and `source_id` MUST be non-blank and non-null, `confidence` MUST be between 0 and 1, and `source_type` MUST be one of `message`, `event`, `transcript` or `note`; the database SHALL enforce this. The only exception is a `quote` deleted because its source mail was purged or excluded: it MAY be null, and only together with `quote_removed_at`.
+
+#### Scenario: EVD-02 an insert missing any evidence column fails
+- **GIVEN** a workspace A and a complete evidence row
+- **WHEN** the table owner inserts a row missing `quote`, then `model`, then `task`, then `confidence`, then `source_type`, then `source_id`, one column at a time
+- **THEN** each insert fails with SQLSTATE 23502 and no such row exists
+
+#### Scenario: EVD-02 out-of-range confidence and an unknown source type fail, a complete row succeeds
+- **GIVEN** a workspace A
+- **WHEN** the table owner inserts a row with `confidence` 1.5, a row with `source_type` `web`, and a complete row with `confidence` 0.9 and `source_type` `message`
+- **THEN** the first two fail with SQLSTATE 23514 and only the complete row exists
+
+## ADDED Requirements
+
+### Requirement: CAP-70 A value's quote is deleted when its source mail is removed
+`removeQuotesForSources` SHALL set `quote` to null and `quote_removed_at` on `field_values` and `review_items` rows with `source_type` `message` and a given source id, leaving the value, source, model, task, confidence and time unchanged. It MUST touch only the current workspace, change nothing when no workspace is set, and a second run MUST change 0 rows. `listFieldEvidence` SHALL return `quote` null and `quoteRemoved` true for such a row.
+
+#### Scenario: CAP-70 removal nulls the quote, keeps the value and is idempotent
+- **GIVEN** in workspace A a field value and a review item from mail `m1`, one field value from a note, and a field value from `m1` in workspace B
+- **WHEN** `removeQuotesForSources` runs as A for `m1` twice, then with no workspace set, and `listFieldEvidence` reads the field
+- **THEN** the first run nulls the quote of the two A mail rows and sets `quote_removed_at` with values unchanged, the note's quote, B's quote, the second run and the unset run change 0 rows, and the read returns `quote` null and `quoteRemoved` true (test: `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`)
+
+### Requirement: CAP-71 The database refuses any other change to a quote
+`mycrm_app` MUST NOT be able to update a `field_values` or `review_items` quote directly, and a guard MUST refuse any update that is not the removal (quote to null with `quote_removed_at`, nothing else changed).
+
+#### Scenario: CAP-71 direct quote edits and a null quote without a time are refused
+- **GIVEN** a field value with a quote in workspace A, connected as `mycrm_app`
+- **WHEN** it updates the quote to new text, and the table owner sets the quote null without `quote_removed_at`, and sets it null with `quote_removed_at` while also changing `value`
+- **THEN** the first fails with SQLSTATE `42501`, the other two fail with SQLSTATE `23514`, and the row is unchanged (test: `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`)
+
+### Requirement: CAP-76 A removed quote shows "Source removed" with no text
+The why? popover SHALL show "Source removed" and no quote text when the evidence has `quoteRemoved` true, still showing the model, time and confidence, and the inbox SHALL do the same for a proposal whose `evidenceQuote` is null.
+
+#### Scenario: CAP-76 the popover and the inbox show source removed
+- **GIVEN** a client returning evidence with `quote` null and `quoteRemoved` true, and an inbox proposal with `evidenceQuote` null
+- **WHEN** the member clicks "Why?" and opens the inbox
+- **THEN** the popover shows "Source removed", the model and the confidence and no blockquote, and the inbox row shows "Source removed" with no quote text (tests: `apps/web/src/SourcePopover.test.tsx`, `apps/web/src/InboxPage.test.tsx`)
