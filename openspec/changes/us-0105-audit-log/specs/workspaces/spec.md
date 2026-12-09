@@ -18,7 +18,7 @@ Every insert, update and delete on an audited table SHALL write one `audit_event
 - **THEN** there is one `insert` and one `delete` event for that user id, both with actor `system`
 
 #### Scenario: WSP-80 a first sign-in is recorded as system and still succeeds
-- **GIVEN** a Google subject never seen before and no actor set
+- **GIVEN** a Google subject never seen before and no actor set (with `app.mode` set to `multi` in the transaction)
 - **WHEN** `sign_in_with_identity` runs as `mycrm_app`
 - **THEN** it returns the new user and workspace, and the new workspace has an `insert` event for `workspaces` and one for `workspace_members`, both with actor `system`
 

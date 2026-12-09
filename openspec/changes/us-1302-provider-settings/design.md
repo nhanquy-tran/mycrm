@@ -32,7 +32,7 @@ create table ai_provider_settings (
   base_url text check (base_url is null or base_url ~ '^https?://'),
   model_small text, model_mid text, model_large text,
   api_key_ciphertext text,
-  updated_by uuid not null references users(id),
+  updated_by uuid references users(id) on delete set null,
   updated_at timestamptz not null default now(),
   check (kind = 'anthropic' or (base_url is not null and model_small is not null and model_mid is not null and model_large is not null)),
   check (kind = 'ollama' or api_key_ciphertext is not null)
@@ -85,3 +85,5 @@ create table ai_provider_settings (
 
 - Follows ADR-0007 (providers only inside `packages/ai`, all calls through the router), ADR-0009 (secrets at rest) and ADR-0010 (audit trigger, actor set on every write).
 - No new ADR.
+
+Deleting a user: `updated_by` becomes null (`on delete set null`); the audit trigger keeps the person id in `audit_events`.

@@ -39,7 +39,7 @@
 create table ai_budgets (
   workspace_id uuid primary key references workspaces(id) on delete cascade,
   monthly_cap_micro_usd bigint not null check (monthly_cap_micro_usd between 1000000 and 10000000000),
-  updated_by uuid not null references users(id),
+  updated_by uuid references users(id) on delete set null,
   updated_at timestamptz not null default now()
 );
 
@@ -105,3 +105,5 @@ create table ai_spend_months (
 - `createPlatformRouter` starts without `ANTHROPIC_API_KEY` (self-hosting with only Ollama or a workspace key). A task with no usable provider fails with the coded error `no_provider`; it never fabricates output.
 - Essential tasks above 100% of the cap keep running on the small tier with no ceiling for now; revisit after the build with real costs.
 - Stores in `packages/ai` take the injected `inWorkspace` port; `withWorkspace` stays in apps/api.
+
+Deleting a user: `updated_by` becomes null (`on delete set null`); the audit trigger keeps the person id in `audit_events`.
