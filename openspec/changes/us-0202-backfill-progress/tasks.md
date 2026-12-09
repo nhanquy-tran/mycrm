@@ -1,6 +1,6 @@
 # Tasks
 
-Start only after #72 (sync worker, and the #69 queue) is merged. `listSyncTargets`, `readRefreshToken` and the token exchange are #72's names: adapt to the names and signatures #72 actually builds.
+Start only after #72 (sync worker, and the #69 queue) and #116 (connections page, `ConnectionsPage`) are merged. `listSyncTargets`, `readRefreshToken` and the token exchange are #72's names: adapt to the names and signatures #72 actually builds.
 
 ## 1. Tests first (titles start with the requirement ID; fake Gmail and token exchange, real Postgres)
 
@@ -28,7 +28,7 @@ Start only after #72 (sync worker, and the #69 queue) is merged. `listSyncTarget
 ## 5. Web (`apps/web/src/`)
 
 - [ ] 5.1 `api.ts`: onboarding client (`start`, `get`).
-- [ ] 5.2 `BackfillPanel.tsx` per the design's Wiring; `Root.tsx` adds the `/settings/connections` route (error alert and the panel); home page link "Mail import".
+- [ ] 5.2 `BackfillPanel.tsx` per the design's Wiring; render it in #116's `ConnectionsPage.tsx` below the list, with the onboarding client passed in from `Root.tsx`.
 
 ## 6. Wiring
 
