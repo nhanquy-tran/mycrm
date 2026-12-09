@@ -1,5 +1,6 @@
 import { createAnthropicProvider } from "./providers/index.ts";
 import { createBudgetGate, createSpendRecorder, parseDefaultCap, type InWorkspace } from "./cost/index.ts";
+import { createEgressRecorder } from "./egress/index.ts";
 import { createAiRouter } from "./router/index.ts";
 import type { AiRouter, ModelProvider } from "./router/index.ts";
 
@@ -19,6 +20,7 @@ export function createPlatformRouter(opts: {
       defaultCapMicroUsd: parseDefaultCap(opts.env.AI_DEFAULT_MONTHLY_CAP_USD),
     }),
     recorders: [
+      createEgressRecorder({ inWorkspace: opts.inWorkspace }),
       spendRecorder,
     ],
   });
