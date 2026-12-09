@@ -26,6 +26,7 @@ import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
 import { decisionsRoutes } from "./capabilities/decisions";
 import { factsRoutes } from "./capabilities/memory";
+import { customisationRoutes } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 
 export type AppEnv = { Variables: { session: SessionContext } };
@@ -85,6 +86,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", evidenceRoutes(deps.workspaces.pool));
     app.route("/", decisionsRoutes(deps.workspaces.pool));
     app.route("/", factsRoutes(deps.workspaces.pool));
+    app.route("/", customisationRoutes(deps.workspaces.pool));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);
