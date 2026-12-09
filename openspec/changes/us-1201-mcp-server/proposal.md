@@ -1,5 +1,5 @@
-Depends on: #191, #169, #181, #193
-Touches: agent-surface, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/capabilities/workspaces/roles.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/capture/index.ts, apps/api/src/capabilities/decisions/index.ts
+Depends on: #191, #169, #181, #193, #170
+Touches: agent-surface, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/capabilities/workspaces/roles.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/capture/index.ts, apps/api/src/capabilities/evidence/index.ts, apps/api/src/capabilities/decisions/index.ts
 
 Story: US-1201
 Feature: F-12
@@ -18,7 +18,7 @@ US-1201: a member connects Claude or ChatGPT to the CRM over MCP and works from 
 - Sign-in: `Authorization: Bearer mcrm_at_...` resolved by the token authentication of #191. `/mcp` is public to the session middleware, so a browser cookie never counts.
 - Six tools, on the same capability functions as REST v1 (#193), with the token actor:
   - `search_records`: the records search of #181;
-  - `get_record`: `getRecord`, a new read export of `records`, plus the newest evidence per field from `evidence`;
+  - `get_record`: `getRecord`, a new read export of `records`, plus the newest evidence per field through `listFieldEvidence`, a new client-based read export of `evidence`, in the same transaction;
   - `ask`: the answer function of #181;
   - `list_proposals`: the proposal list of #169 as #193 extracts it (members and admins only);
   - `decide_proposal`: reject only, through `rejectProposal`, a new `decisions` export; approve is refused, a person approves in the app;

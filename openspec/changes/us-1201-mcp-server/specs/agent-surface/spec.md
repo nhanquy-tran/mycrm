@@ -81,9 +81,9 @@ The endpoint SHALL answer `initialize` with a supported protocol version and the
 Every tool SHALL call `admit` before any read or write and MUST return a tool error with no data when it refuses (scope, role, token state, level off, or unavailable).
 
 #### Scenario: AGT-18 refused admission runs nothing
-- **GIVEN** a token without `read`, a viewer's token asked to propose, a token revoked after authentication, and a failing admission store
+- **GIVEN** a token without `read`, a viewer's token asked to propose, a `draft` token rejecting while the level for `internal_write` is `off`, a token revoked after authentication, and a failing admission store
 - **WHEN** each calls a tool
-- **THEN** every call is a tool error with the fixed "not allowed" or "temporarily unavailable" text, and no search, read, proposal row or router call happened (test: `apps/api/src/capabilities/agent-surface/mcp.test.ts`)
+- **THEN** every call is a tool error with the fixed "not allowed" or "temporarily unavailable" text, and no search, read, proposal insert or update, or router call happened (test: `apps/api/src/capabilities/agent-surface/mcp.test.ts`)
 
 ### Requirement: AGT-19 Tools see only the token's workspace and treat text as data
 Every tool SHALL run in the workspace of the token with the owner's rights, and a result MUST carry mail, note and proposal text only as data inside a size-capped JSON text field; another workspace's rows SHALL be unreachable.
