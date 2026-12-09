@@ -43,7 +43,7 @@ Under `withWorkspace`, the app role SHALL see only the workspace whose id is the
 ### Requirement: WSP-04 App role cannot write tenancy rows
 The app role MUST NOT insert, update or delete workspaces, users or memberships, including its own membership role.
 
-#### Scenario: WSP-04 app role cannot insert, update or delete tenancy rows
+#### Scenario: WSP-04 app role cannot insert or change memberships
 - **GIVEN** workspaces A and B and a user who is a `viewer` in workspace A
 - **WHEN** `withWorkspace(A)` separately runs an insert, an update and a delete on each of `workspaces`, `users` and `workspace_members` (the membership update sets that viewer's role to `admin`; the membership insert targets workspace B)
 - **THEN** all nine statements fail with SQLSTATE `42501`, and as the owner the viewer's role is still `viewer` and the rows of A, B and the users are unchanged
