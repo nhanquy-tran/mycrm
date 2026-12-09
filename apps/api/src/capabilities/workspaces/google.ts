@@ -5,6 +5,7 @@ import { errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 import type pg from "pg";
 import { withAppRole, withWorkspace } from "./context";
 import { parseInvite } from "./invitations";
+import { signInWithIdentity, type Mode } from "./mode";
 import { createSession, hashInviteToken, lookupSession, signValue, tokenFromRequest, verifySignedValue, type SessionConfig } from "./session";
 
 export type GoogleConfig = { clientId: string; clientSecret: string; publicUrl: string };
@@ -20,6 +21,7 @@ type SignInError =
   | "email_unverified"
   | "invite_invalid"
   | "invite_email_mismatch"
+  | "signups_closed"
   | "unavailable";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -109,7 +111,7 @@ function classifyKeyError(err: unknown): SignInError {
   return "invalid_token";
 }
 
-export function googleRoutes(pool: pg.Pool, session: SessionConfig, google: GoogleDeps): Hono {
+export function googleRoutes(pool: pg.Pool, session: SessionConfig, google: GoogleDeps, mode: Mode = "multi"): Hono {
   const app = new Hono();
   const base = google.config?.publicUrl.replace(/\/+$/, "") ?? "";
 
@@ -219,22 +221,20 @@ export function googleRoutes(pool: pg.Pool, session: SessionConfig, google: Goog
           return issue(client, who);
         });
       } else {
-        const who = await withAppRole(pool, async (client) => {
-          const r = await client.query("select user_id, workspace_id from sign_in_with_identity('google', $1, $2, $3)", [
-            claims.sub,
-            claims.email,
-            claims.name ?? null,
-          ]);
-          return r.rows[0] as { user_id: string; workspace_id: string } | undefined;
-        });
+        const who = await withAppRole(pool, (client) =>
+          signInWithIdentity(client, mode, { subject: claims.sub, email: claims.email, name: claims.name ?? null }),
+        );
         if (!who) return fail("unavailable");
         created = await withWorkspace(pool, who.workspace_id, (client) => issue(client, who));
       }
       c.header("Set-Cookie", created.cookie, { append: true });
     } catch (err) {
       const e = err as { code?: string; message?: string };
-      if (transient.invite && e.code === "P0001") {
-        if (e.message === "invite_invalid" || e.message === "invite_email_mismatch") return fail(e.message);
+      if (e.code === "P0001") {
+        if (transient.invite && (e.message === "invite_invalid" || e.message === "invite_email_mismatch")) {
+          return fail(e.message);
+        }
+        if (!transient.invite && e.message === "signups_closed") return fail("signups_closed");
       }
       return fail("unavailable");
     }
