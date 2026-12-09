@@ -10,7 +10,7 @@
 ## 2. API and shared
 
 - [ ] 2.1 `packages/shared/src/index.ts`: `FieldEvidenceView`.
-- [ ] 2.2 `apps/api/src/capabilities/evidence/routes.ts` and `index.ts`: `evidenceRoutes(pool)`; mount in `apps/api/src/app.ts`.
+- [ ] 2.2 `apps/api/src/capabilities/evidence/routes.ts` and `index.ts`: `evidenceRoutes(pool, store = pgEvidenceStore(pool))`, importing the store only through the evidence `index.ts` (tests pass a fake store); mount in `apps/api/src/app.ts`.
 
 ## 3. Web
 
