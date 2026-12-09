@@ -39,7 +39,7 @@ const SQL_RULES: [string, RegExp][] = [
   ["reset-role", /reset\s+role/i],
   ["set-role", /set\s+(local\s+)?role/i],
   ["set-session-authorization", /set\s+session\s+authorization/i],
-  ["set-app-setting", /set_config\(\s*'app\./i],
+  ["set-app-setting", /set_config\(\s*'app\.workspace_id'|set\s+(local\s+)?app\.workspace_id/i],
 ];
 
 function scanSource(text: string, file: string): Hit[] {
