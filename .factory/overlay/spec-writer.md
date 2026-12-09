@@ -10,4 +10,4 @@ The architect sent back most day-1 and day-2 specs for the same gaps. Cover each
 - **Data model:** every table has `workspace_id`, ENABLE and FORCE RLS with the `app.workspace_id` policy, `-- owner: <capability>`, the audit trigger (ADR 0010), an isolation-harness fixture, and names trimmed or normalised before unique checks. Never fix a migration number.
 - **Dependencies:** list in `Depends on:` only the issues whose code this change calls; do not add an issue just because it comes earlier in the plan.
 - **Size:** at most 12 scenarios; titles start with the requirement ID; IDs never clash with `openspec/specs` or other open changes (grep `openspec/`).
-- **Privacy:** prompts carry the minimum mail text, wrapped as data; no mail text in logs, errors or the egress log (ADR 0005-style rules in ADR 0007).
+- **Privacy:** prompts carry the minimum mail text, wrapped as data; no mail text in logs, errors or the egress log (see the privacy and egress ADRs in `docs/decisions/README.md`).
