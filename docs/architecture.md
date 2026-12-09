@@ -107,6 +107,8 @@ sequenceDiagram
   R-->>C: typed output or coded error (never fabricated output)
 ```
 
+The provider comes from the workspace resolver (`packages/ai/src/providers/settings.ts`): a workspace with no row in `ai_provider_settings` uses the platform Anthropic provider; a workspace with a row uses its own provider, with the API key stored as AES-256-GCM ciphertext bound to the workspace id. If the key does not decrypt or the endpoint is refused, the run fails with `provider_error` and never falls back to the platform provider. Admins manage the row through `/api/settings/ai-provider`.
+
 ## 3. Deployment view
 
 ### Local and self-hosted (now)

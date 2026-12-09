@@ -26,8 +26,9 @@ const aiUsage = {
 };
 const aiEgress = { inWorkspace: aiUsage.inWorkspace };
 const connections = { pool, session, encryptionKey, google: { config: googleConfig, fetch: globalThis.fetch } };
+const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections }).fetch,
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, aiSettings }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);

@@ -70,6 +70,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  ai_provider_settings: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    await c.query(
+      `insert into ai_provider_settings (workspace_id, kind, base_url, model_small, model_mid, model_large, api_key_ciphertext)
+       values ($1, 'openai-compatible', 'https://llm.example.test/v1', 's', 'm', 'l', 'v1.a.b.c')`,
+      [workspaceId],
+    );
+    return workspaceId;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(
