@@ -1,0 +1,133 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MeResponse } from "@mycrm/shared";
+import type { ApiClient, MeResult } from "./api";
+import { Root } from "./Root";
+
+const acme: MeResponse = {
+  user: { id: "u1", email: "ana@acme.test", displayName: null },
+  workspace: { id: "w1", name: "Acme" },
+  role: "viewer",
+};
+
+function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
+  return {
+    me: vi.fn(async (): Promise<MeResult> => ({ kind: "ok", me: acme })),
+    signOut: vi.fn(async () => true),
+    ...over,
+  };
+}
+
+function at(path: string) {
+  window.history.replaceState(null, "", path);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => ({ ok: true }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Root", () => {
+  it("WSP-30 an unauthenticated visit to / goes to /sign-in", async () => {
+    at("/");
+    const navigate = vi.fn();
+    const api = fakeApi({ me: async () => ({ kind: "unauthenticated" }) });
+    render(<Root api={api} navigate={navigate} />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sign-in"));
+    expect(screen.queryByText("Acme")).toBeNull();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("WSP-31 the sign-in page links to /api/auth/google/start", () => {
+    at("/sign-in");
+    render(<Root api={fakeApi()} navigate={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "mycrm" })).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Sign in with Google" });
+    expect(link.getAttribute("href")).toBe("/api/auth/google/start");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("WSP-32 the sign-in page shows a message for a known error code and a generic one for an unknown code", () => {
+    at("/sign-in?error=email_unverified");
+    const first = render(<Root api={fakeApi()} navigate={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toBe("Your Google email address is not verified.");
+    first.unmount();
+
+    at("/sign-in?error=" + encodeURIComponent("<b>x</b>"));
+    const second = render(<Root api={fakeApi()} navigate={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toBe("Sign-in failed. Please try again.");
+    expect(second.container.textContent).not.toContain("<b>x</b>");
+  });
+
+  it("WSP-33 a signed-in user sees the workspace name, their name and role in the header", async () => {
+    at("/");
+    render(<Root api={fakeApi()} navigate={vi.fn()} />);
+    const header = await screen.findByRole("banner");
+    expect(header.textContent).toContain("Acme");
+    expect(header.textContent).toContain("ana@acme.test");
+    expect(header.textContent).toContain("Viewer");
+    expect(screen.getByText("Welcome to Acme")).toBeTruthy();
+  });
+
+  it("WSP-34 sign-out posts to /api/auth/sign-out and goes to /sign-in", async () => {
+    at("/");
+    const navigate = vi.fn();
+    const api = fakeApi();
+    render(<Root api={api} navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sign-in"));
+    expect(api.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("WSP-35 a failed sign-out shows an error and stays signed in", async () => {
+    at("/");
+    const navigate = vi.fn();
+    const api = fakeApi({ signOut: vi.fn(async () => false) });
+    render(<Root api={api} navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Sign-out failed. Please try again.");
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("WSP-36 when /api/me fails the shell shows a retry message and no workspace content", async () => {
+    at("/");
+    const me = vi
+      .fn<ApiClient["me"]>()
+      .mockResolvedValueOnce({ kind: "error" })
+      .mockResolvedValueOnce({ kind: "ok", me: acme });
+    render(<Root api={fakeApi({ me })} navigate={vi.fn()} />);
+    expect(await screen.findByText("We can't reach mycrm right now.")).toBeTruthy();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.queryByText("Acme")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const header = await screen.findByRole("banner");
+    expect(header.textContent).toContain("Acme");
+    expect(me).toHaveBeenCalledTimes(2);
+  });
+
+  it("WSP-37 the shell shows only a loading state until /api/me answers", () => {
+    at("/");
+    const api = fakeApi({ me: () => new Promise<MeResult>(() => undefined) });
+    render(<Root api={api} navigate={vi.fn()} />);
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.queryByText("Acme")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("WSP-38 an unknown path shows a not-found page with a link home", () => {
+    at("/nowhere");
+    const api = fakeApi();
+    render(<Root api={api} navigate={vi.fn()} />);
+    expect(screen.getByText("Page not found")).toBeTruthy();
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toBe("/");
+    expect(api.me).not.toHaveBeenCalled();
+  });
+});
