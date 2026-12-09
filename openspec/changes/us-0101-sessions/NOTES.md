@@ -25,3 +25,7 @@ Failures: `rls.test.ts` (WSP-01 to 07, existing from US-0101 workspace tables) a
 ## Docs to update
 
 - `docs/platform-notes.md` or the API docs: mention `SESSION_SECRET` (>= 32 chars) is required to start the API.
+
+## Database evidence (lead)
+
+PR CI `check` (Postgres 17 service) applied 0001-0003 and passed session-db.test.ts (8), rls.test.ts (9), session.test.ts (4), context.test.ts (3): WSP-20..29 ran against a real database. The build job has no Postgres service, so it could not run them itself.
