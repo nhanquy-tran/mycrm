@@ -26,6 +26,7 @@ function stub(fields: CustomValue[] | "fail", over: Partial<CustomisationApi> = 
     listFields: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
     createField: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
     deleteField: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
+    describeField: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
     getValues: vi.fn(async () =>
       fields === "fail"
         ? { kind: "error" as const, message: "mycrm is unavailable right now. Please try again shortly." }
