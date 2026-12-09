@@ -1,4 +1,4 @@
-import type { InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
+import type { ActorKind, AuditEventView, InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
 
 export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };
 export type InvitationResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
@@ -49,13 +49,23 @@ export function createInvitationsApi(fetchFn: typeof fetch = (...args) => fetch(
 
 export type MeResult = { kind: "ok"; me: MeResponse } | { kind: "unauthenticated" } | { kind: "error" };
 
+export type AuditQuery = { actorKind?: ActorKind; table?: string; from?: string; to?: string; before?: string };
+export type AuditResult =
+  | { kind: "ok"; events: AuditEventView[]; nextCursor: string | null }
+  | { kind: "forbidden" }
+  | { kind: "error" };
+
 export type ApiClient = {
   me: () => Promise<MeResult>;
   signOut: () => Promise<boolean>;
+  auditEvents: (query: AuditQuery) => Promise<AuditResult>;
 };
 
 export function createApiClient(fetchFn: typeof fetch = (...args) => fetch(...args)): ApiClient {
   return {
+    async auditEvents() {
+      throw new Error("not implemented");
+    },
     async me() {
       try {
         const res = await fetchFn("/api/me", { credentials: "same-origin" });

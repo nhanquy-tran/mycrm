@@ -36,4 +36,37 @@ describe("api client", () => {
       expect(init?.method).toBe("POST");
     }
   });
+
+  it("WSP-91 the audit client call builds the query and never throws", async () => {
+    const event = {
+      id: "e1",
+      occurredAt: "2026-12-08T10:00:00.000Z",
+      actorKind: "system",
+      actorId: null,
+      actorName: null,
+      operation: "insert",
+      table: "invitations",
+      rowId: "r1",
+      changedColumns: ["email"],
+    };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ events: [event], nextCursor: "c2" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createApiClient(fetchFn);
+    const query = { actorKind: "system", table: "invitations", before: "c1" } as const;
+
+    expect(await api.auditEvents(query)).toEqual({ kind: "ok", events: [event], nextCursor: "c2" });
+    expect(await api.auditEvents(query)).toEqual({ kind: "forbidden" });
+    expect(await api.auditEvents(query)).toEqual({ kind: "error" });
+    expect(await api.auditEvents(query)).toEqual({ kind: "error" });
+
+    expect(fetchFn.mock.calls).toHaveLength(4);
+    for (const [url, init] of fetchFn.mock.calls) {
+      expect(String(url)).toBe("/api/audit?actorKind=system&table=invitations&before=c1&limit=50");
+      expect(init?.credentials).toBe("same-origin");
+    }
+  });
 });
