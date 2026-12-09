@@ -3,7 +3,12 @@ import pg from "pg";
 export { migrate, orderMigrations } from "./migrate";
 
 export function createPool(connectionString: string): pg.Pool {
-  return new pg.Pool({ connectionString, max: 10 });
+  const pool = new pg.Pool({ connectionString, max: 10 });
+  // An idle client the server closes (restart, failover, admin terminate) is dropped from the pool; without a listener pg throws.
+  pool.on("error", (err: Error & { code?: string }) => {
+    console.warn(`postgres idle client error ${err.code ?? ""}: ${err.message}`);
+  });
+  return pool;
 }
 
 export async function ping(pool: pg.Pool): Promise<boolean> {
