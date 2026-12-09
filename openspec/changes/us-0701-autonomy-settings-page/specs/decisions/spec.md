@@ -6,7 +6,7 @@ The decisions capability holds each workspace's autonomy level per action class 
 ### Requirement: DEC-06 Admins read all settings
 `GET /settings/autonomy` SHALL return all eight classes with level and `source` (`default` or `set`) to every member of the workspace (admin, member and viewer); no session MUST answer 401 and a database failure 503. `PUT` stays admin-only (DEC-07).
 
-#### Scenario: DEC-06 every workspace member reads the settings
+#### Scenario: DEC-06 an admin reads defaults and changed levels
 - **GIVEN** a workspace where `merge` was set to `off`
 - **WHEN** an admin, a member and a viewer call GET, then a caller with no session
 - **THEN** each of the three gets eight entries with `merge` off and `source: set` and the others `default`, and the caller with no session gets 401 (test: `apps/api/src/capabilities/decisions/routes.test.ts`)
