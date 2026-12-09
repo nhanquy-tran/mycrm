@@ -22,5 +22,6 @@ const aiUsage = {
   inWorkspace: ((id, fn, actor) => withWorkspace(pool, id, fn, actor)) as InWorkspace,
   defaultCapMicroUsd: parseDefaultCap(process.env.AI_DEFAULT_MONTHLY_CAP_USD),
 };
-serve({ fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage }).fetch, port });
+const aiEgress = { inWorkspace: aiUsage.inWorkspace };
+serve({ fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress }).fetch, port });
 console.warn(`api listening on ${port}`);
