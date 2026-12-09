@@ -24,8 +24,8 @@ import { backfillRoutes, firstValueRoutes, onboardingRoutes, type OnboardingDeps
 import { exclusionRoutes, pgExclusionStore, type ExclusionStore } from "./capabilities/capture";
 import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
-import { evidenceRoutes } from "./capabilities/evidence";
-import { decisionsRoutes } from "./capabilities/decisions";
+import { evidenceRoutes, removeQuotesForSources } from "./capabilities/evidence";
+import { decisionsRoutes, removeProposalQuotes } from "./capabilities/decisions";
 import { factCorrectionRoutes, factsRoutes, playbookRoutes, playbookReviewRoutes, type PlaybookDeps } from "./capabilities/memory";
 import { customisationRoutes, type CustomisationDeps } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
@@ -98,7 +98,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
       app.route("/", playbookRoutes(deps.memory));
       app.route("/", playbookReviewRoutes(deps.memory));
     }
-    app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
+    app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool, { evidence: removeQuotesForSources, decisions: removeProposalQuotes })));
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));

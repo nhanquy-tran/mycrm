@@ -1,6 +1,7 @@
 import type pg from "pg";
 import type { ExclusionKind, ExclusionRuleView } from "@mycrm/shared";
 import { withWorkspace } from "../workspaces";
+import type { QuoteRemovers } from "./purge";
 
 export type ExclusionStore = {
   listExclusions: (workspaceId: string) => Promise<ExclusionRuleView[]>;
@@ -17,7 +18,8 @@ const view = (r: Row): ExclusionRuleView => ({
   createdAt: new Date(r.created_at).toISOString(),
 });
 
-export function pgExclusionStore(pool: pg.Pool): ExclusionStore {
+export function pgExclusionStore(pool: pg.Pool, removers: QuoteRemovers): ExclusionStore {
+  void removers;
   return {
     listExclusions: (workspaceId) =>
       withWorkspace(pool, workspaceId, async (tx) =>

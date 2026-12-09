@@ -2,7 +2,16 @@ import type pg from "pg";
 
 export type PurgeCounts = { calendarEvents: number; heldMail: number; syncCursors: number };
 
-export async function purgeMailboxData(client: pg.PoolClient, workspaceId: string, accountEmail: string): Promise<PurgeCounts> {
+export type QuoteRemover = (client: pg.PoolClient, keys: readonly string[]) => Promise<number>;
+export type QuoteRemovers = { evidence: QuoteRemover; decisions: QuoteRemover };
+
+export async function purgeMailboxData(
+  client: pg.PoolClient,
+  workspaceId: string,
+  accountEmail: string,
+  removers: QuoteRemovers,
+): Promise<PurgeCounts> {
+  void removers;
   const events = await client.query("delete from capture_calendar_events where workspace_id = $1 and account_email = $2", [
     workspaceId,
     accountEmail,
