@@ -351,6 +351,43 @@ describe("Root pipeline interview route", () => {
   });
 });
 
+describe("Root merge suggestions route", () => {
+  it("ENT-55 the route and header link reach the page", async () => {
+    const member = { ...acme, role: "member" as const };
+    const dup = (id: string, firstName: string) => ({
+      id,
+      companyId: null,
+      firstName,
+      lastName: "Lopez",
+      email: null,
+      phone: null,
+      title: null,
+      createdAt: REC_STAMP,
+      updatedAt: REC_STAMP,
+    });
+    const suggestions = {
+      list: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: {
+          suggestions: [{ id: REC_ID, score: 95, reason: "same_email", status: "pending", keep: dup("k1", "Ana"), drop: dup("d1", "Anita"), createdAt: REC_STAMP }],
+          next: null,
+        },
+      })),
+      scan: vi.fn(),
+      accept: vi.fn(),
+      reject: vi.fn(),
+    };
+    at("/merge-suggestions");
+    render(
+      <Root api={fakeApi({ me: async () => ({ kind: "ok", me: member }) })} mergeSuggestions={suggestions} navigate={vi.fn()} />,
+    );
+    expect(await screen.findByRole("button", { name: "Merge into Ana Lopez" })).toBeTruthy();
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("link", { name: "Merge suggestions" }).getAttribute("href")).toBe("/merge-suggestions");
+    expect(suggestions.list).toHaveBeenCalled();
+  });
+});
+
 describe("Root pipeline route", () => {
   it("REC-43 the header links to the pipeline board", async () => {
     const member = { ...acme, role: "member" as const };

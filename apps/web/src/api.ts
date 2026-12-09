@@ -427,3 +427,25 @@ export function createExclusionsApi(fetchFn: typeof fetch = (...args) => fetch(.
     remove: (id) => call(`/api/capture/exclusions/${encodeURIComponent(id)}`, { method: "DELETE" }, 204, () => null),
   };
 }
+
+export type MergeSuggestionView = {
+  id: string;
+  score: number;
+  reason: string;
+  status: string;
+  keep: ContactView;
+  drop: ContactView;
+  createdAt: string;
+};
+export type MergeResult<T> = { kind: "ok"; value: T } | { kind: "gone" } | { kind: "conflict" } | { kind: "error"; message: string };
+export type MergeSuggestionsApi = {
+  list: (cursor?: string) => Promise<MergeResult<{ suggestions: MergeSuggestionView[]; next: string | null }>>;
+  scan: () => Promise<MergeResult<{ created: number }>>;
+  accept: (id: string) => Promise<MergeResult<{ keepId: string }>>;
+  reject: (id: string) => Promise<MergeResult<null>>;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function createMergeSuggestionsApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): MergeSuggestionsApi {
+  throw new Error("not implemented");
+}

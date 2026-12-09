@@ -41,6 +41,7 @@ export type RootProps = {
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   exclusions?: ExclusionsApi;
+  mergeSuggestions?: import("./api").MergeSuggestionsApi;
   navigate?: (path: string) => void;
 };
 
