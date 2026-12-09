@@ -1,7 +1,7 @@
 import type pg from "pg";
 import type { Actor } from "@mycrm/shared";
 import { decryptSecret } from "@mycrm/shared/secrets";
-import { withWorkspace } from "../workspaces";
+import { withAppRole, withWorkspace } from "../workspaces";
 import type { ConnectionStore, StoredConnection, Who } from "./types";
 
 type Row = {
@@ -87,6 +87,17 @@ export function createConnectionStore(pool: pg.Pool): ConnectionStore {
       return (r.rowCount ?? 0) > 0;
     },
   };
+}
+
+export type SyncTargetRow = { workspaceId: string; userId: string; accountEmail: string };
+
+export async function listSyncTargets(pool: pg.Pool): Promise<SyncTargetRow[]> {
+  const r = await withAppRole(pool, (c) =>
+    c.query<{ workspace_id: string; user_id: string; account_email: string }>(
+      "select workspace_id, user_id, account_email from public.list_sync_targets()",
+    ),
+  );
+  return r.rows.map((x) => ({ workspaceId: x.workspace_id, userId: x.user_id, accountEmail: x.account_email }));
 }
 
 export async function readRefreshToken(
