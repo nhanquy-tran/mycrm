@@ -20,6 +20,7 @@ export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: 
         <span className="muted">
           {me.user.displayName ?? me.user.email} · {ROLE_LABELS[me.role]}
         </span>
+        <a href="/">Brief</a>
         <a href="/contacts">Contacts</a>
         <a href="/companies">Companies</a>
         <a href="/deals">Deals</a>
@@ -27,6 +28,7 @@ export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: 
         <a href="/tasks">Tasks</a>
         <a href="/views">Views</a>
         <a href="/settings/connections">Connections</a>
+        <a href="/settings/autonomy">Autonomy</a>
         {(me.role === "admin" || me.role === "member") && <a href="/exclusions">Exclusions</a>}
         <a href="/merge-suggestions">Merge suggestions</a>
         {me.role === "admin" && <a href="/setup/pipeline">Pipeline setup</a>}
