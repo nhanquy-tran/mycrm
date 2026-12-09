@@ -16,11 +16,11 @@ export function createEgressRecorder(opts: { inWorkspace: InWorkspace }): CallRe
         (client) =>
           client.query(
             `insert into ai_egress_log (workspace_id, call_id, task, purpose, autonomy_class, data_classes, provider,
-               endpoint_host, model, tier_requested, tier_used, actor_kind, actor_user_id, started_at)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+               endpoint_host, model, tier_requested, tier_used, actor_kind, actor_user_id)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
             [
               call.workspaceId, call.callId, call.task, call.purpose, call.autonomy, call.dataClasses,
-              call.provider, call.host, call.model, call.tierAsked, call.tierUsed, actor.kind, actor.id, call.startedAt,
+              call.provider, call.host, call.model, call.tierAsked, call.tierUsed, actor.kind, actor.id,
             ],
           ),
         actor,

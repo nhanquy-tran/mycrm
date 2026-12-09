@@ -4,7 +4,6 @@ import type { Actor } from "@mycrm/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAiRouter, createFakeProvider, defineTask, testing, v } from "../router/index.ts";
 import type { ModelProvider, TaskSpec } from "../router/index.ts";
-import { fixtureFor } from "../cost/test-tasks.ts";
 import type { InWorkspace } from "../cost/index.ts";
 import { createEgressRecorder } from "./recorder.ts";
 
@@ -152,7 +151,7 @@ describe.skipIf(!enabled)("egress log (database, as mycrm_app)", () => {
     });
 
   const fakeOk = () =>
-    createFakeProvider({ fixtures: { [classify.name]: [fixtureFor(classify, "small", input, okText)] } });
+    createFakeProvider({ fixtures: { [classify.name]: [testing.fixtureFor(classify, "small", input, okText)] } });
 
   beforeAll(() => {
     if (!url) throw new Error("DATABASE_URL is required in CI");

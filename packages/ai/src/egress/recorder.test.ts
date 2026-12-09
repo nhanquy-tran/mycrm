@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAiRouter, createFakeProvider, defineTask, testing, v } from "../router/index.ts";
 import type { TaskSpec } from "../router/index.ts";
-import { fixtureFor } from "../cost/test-tasks.ts";
 import type { InWorkspace } from "../cost/index.ts";
 import { createEgressRecorder } from "./recorder.ts";
 
@@ -32,7 +31,7 @@ function stubPort(failOn: RegExp): InWorkspace {
 describe("egress recorder with a stub inWorkspace", () => {
   it("AIR-43 insert failure means no egress, update failure discards output", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const fixtures = { [task.name]: [fixtureFor(task, "small", input, '{"label":"x"}')] };
+    const fixtures = { [task.name]: [testing.fixtureFor(task, "small", input, '{"label":"x"}')] };
 
     const insertFake = createFakeProvider({ fixtures });
     const insertRouter = createAiRouter({
