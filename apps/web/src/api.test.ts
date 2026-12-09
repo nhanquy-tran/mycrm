@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
+  createAutonomyApi,
   createConnectionsApi,
   createEvidenceApi,
   createFactsApi,
@@ -433,5 +434,65 @@ describe("createFactsApi", () => {
     expect(first.searchParams.get("asOf")).toBe("2026-02-01T23:59:59.999Z");
     expect(first.searchParams.get("cursor")).toBe("c 1");
     expect(fetchFn.mock.calls[0]?.[1]?.credentials).toBe("same-origin");
+  });
+});
+
+describe("autonomy client", () => {
+  it("DEC-10 the client maps answers and fails safe", async () => {
+    const classes = ["read", "internal_write", "record_create", "merge", "stage_move", "external_send", "delete", "settings"];
+    const eight = classes.map((actionClass) => ({ actionClass, level: "suggest", source: "default" }));
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { settings: eight }))
+      .mockResolvedValueOnce(json(503, { error: "unavailable" }))
+      .mockResolvedValueOnce(json(200, { other: true }))
+      .mockRejectedValueOnce(new TypeError("network"))
+      .mockResolvedValueOnce(json(200, { actionClass: "merge", level: "off", source: "set" }))
+      .mockResolvedValueOnce(json(400, { error: "exceeds_plan" }))
+      .mockResolvedValueOnce(json(403, { error: "forbidden" }))
+      .mockResolvedValueOnce(json(503, { error: "unavailable" }));
+    const client = createAutonomyApi(fetchFn as unknown as typeof fetch);
+
+    expect(await client.list()).toEqual({ kind: "ok", settings: eight });
+    expect((await client.list()).kind).toBe("error");
+    expect((await client.list()).kind).toBe("error");
+    expect((await client.list()).kind).toBe("error");
+    expect(String(fetchFn.mock.calls[0]?.[0])).toBe("/api/settings/autonomy");
+
+    expect(await client.update("merge", "off")).toEqual({
+      kind: "ok",
+      setting: { actionClass: "merge", level: "off", source: "set" },
+    });
+    expect(await client.update("merge", "suggest")).toEqual({ kind: "error", reason: "exceeds_plan" });
+    expect(await client.update("merge", "do_silently")).toEqual({ kind: "error", reason: "forbidden" });
+    expect(await client.update("merge", "do_and_tell")).toEqual({ kind: "error", reason: "failed" });
+
+    const put = fetchFn.mock.calls[4] as [string, RequestInit];
+    expect(put[0]).toBe("/api/settings/autonomy");
+    expect(put[1].method).toBe("PUT");
+    expect(JSON.parse(String(put[1].body))).toEqual({ actionClass: "merge", level: "off" });
+    expect(JSON.parse(String((fetchFn.mock.calls[7] as [string, RequestInit])[1].body))).toEqual({
+      actionClass: "merge",
+      level: "do_and_tell",
+    });
+  });
+
+  it("DEC-10 a 200 with a malformed body is a failure", async () => {
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { settings: [{ actionClass: "merge" }] }))
+      .mockResolvedValueOnce(json(200, { settings: [null] }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { actionClass: "merge", level: "loud", source: "set" }))
+      .mockResolvedValueOnce(new Response("not json", { status: 200 }));
+    const client = createAutonomyApi(fetchFn as unknown as typeof fetch);
+
+    expect(await client.list()).toEqual({ kind: "error" });
+    expect(await client.list()).toEqual({ kind: "error" });
+    expect(await client.update("merge", "off")).toEqual({ kind: "error", reason: "failed" });
+    expect(await client.update("merge", "off")).toEqual({ kind: "error", reason: "failed" });
+    expect(await client.update("merge", "off")).toEqual({ kind: "error", reason: "failed" });
   });
 });

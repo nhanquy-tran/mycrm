@@ -3,6 +3,7 @@ import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
   createBackfillApi,
+  createAutonomyApi,
   createConnectionsApi,
   createEvidenceApi,
   createExclusionsApi,
@@ -14,6 +15,7 @@ import {
   createViewsApi,
   type ApiClient,
   type BackfillApi,
+  type AutonomyApi,
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
@@ -26,6 +28,7 @@ import {
 } from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
+import { AutonomyPage } from "./AutonomyPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ContactsPage } from "./ContactsPage";
@@ -54,6 +57,7 @@ export type RootProps = {
   firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
+  autonomy?: AutonomyApi;
   navigate?: (path: string) => void;
 };
 
@@ -70,6 +74,7 @@ const defaultConnections = createConnectionsApi();
 const defaultBackfill = createBackfillApi();
 const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
+const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
@@ -147,6 +152,7 @@ export function Root({
   firstValue = defaultFirstValue,
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
+  autonomy = defaultAutonomy,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -232,6 +238,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} firstValue={firstValue} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/autonomy\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <AutonomyPage role={me.role} autonomy={autonomy} />}
       </Shell>
     );
   }

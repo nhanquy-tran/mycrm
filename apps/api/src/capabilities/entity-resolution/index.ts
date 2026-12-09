@@ -1,5 +1,6 @@
 import type pg from "pg";
-import { recordsReader, recordsWriter } from "../records";
+import { admit } from "../decisions";
+import { NotAdmittedError, recordsReader, recordsWriter } from "../records";
 import { withWorkspace } from "../workspaces";
 
 export { mergeSuggestionRoutes } from "./merge-routes";
@@ -28,6 +29,8 @@ export type WrittenValue = {
 export type Resolved = { contactId: string; companyId: string | null; written: WrittenValue[] };
 
 export { resolveReleasedItem, ItemNotFoundError, ItemNotReleasedError } from "./captured";
+
+export { NotAdmittedError };
 
 export class InvalidAddressError extends Error {}
 
@@ -100,6 +103,11 @@ async function lock(client: pg.PoolClient, workspaceId: string, key: string): Pr
   await client.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [`${workspaceId}:${key}`]);
 }
 
+async function admitWrite(client: pg.PoolClient, workspaceId: string, actionClass: "record_create" | "internal_write"): Promise<void> {
+  const admission = await admit(client, { workspaceId, actor: { kind: "system", id: null }, actionClass });
+  if (admission.decision !== "run") throw new NotAdmittedError(admission.reason);
+}
+
 type Collector = {
   hook: boolean;
   sender: string;
@@ -134,11 +142,13 @@ async function resolveCompany(
     await lock(client, workspaceId, `company-name:${name.toLowerCase()}`);
     const existing = await reader.findCompanyByName(name);
     if (existing) return existing.id;
+    await admitWrite(client, workspaceId, "record_create");
     const id = await writer.insertCompany(workspaceId, name, domainValue);
     listCompany(c, id, "name", name, true, "created");
     return id;
   };
   const created = async (name: string): Promise<string> => {
+    await admitWrite(client, workspaceId, "record_create");
     const id = await writer.insertCompany(workspaceId, name, domain);
     listCompany(c, id, "name", name, false, "created");
     listCompany(c, id, "domain", domain, false, "created");
@@ -165,7 +175,10 @@ async function resolveCompany(
       const full = await reader.findCompanyByName(domain);
       if (full) {
         if (full.domain === null) {
-          if (!c.hook) await writer.fillCompanyDomain(full.id, domain);
+          if (!c.hook) {
+            await admitWrite(client, workspaceId, "internal_write");
+            await writer.fillCompanyDomain(full.id, domain);
+          }
           listCompany(c, full.id, "domain", domain, false, "fill");
         }
         companyId = full.id;
@@ -220,6 +233,7 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
             const current = (await client.query("select email, company_id, title from contacts where id = $1", [contactId])).rows[0] as
               | { email: string | null; company_id: string | null; title: string | null }
               | undefined;
+            if (!collector.hook) await admitWrite(client, workspaceId, "internal_write");
             if (!collector.hook) await writer.fillContact(contactId, { email: address, companyId, title: signature.title });
             if (current) {
               listContact(contactId, "fill", { email: current.email === null, company: current.company_id === null, title: current.title === null });
@@ -241,6 +255,7 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
             contactId = match.id;
             await fill(contactId);
           } else {
+            await admitWrite(client, workspaceId, "record_create");
             const { first, last } = splitName(input.displayName, local);
             contactId = await writer.insertContact({
               workspaceId,
