@@ -31,19 +31,59 @@ export type RecordsApi = {
   updateCompany: (id: string, input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
 };
 
-export function createRecordsApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): RecordsApi {
-  const notImplemented = (): never => {
-    throw new Error("not implemented");
-  };
+const RECORDS_ERRORS: Record<number, string> = {
+  400: "Check the fields and try again.",
+  403: "Your role can't change records.",
+  409: "A company with this name already exists.",
+  503: "mycrm is unavailable right now. Please try again shortly.",
+};
+
+export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): RecordsApi {
+  async function call<T>(
+    path: string,
+    init: RequestInit,
+    okStatuses: number[],
+    parse: (body: unknown) => T,
+  ): Promise<RecordsResult<T>> {
+    try {
+      const res = await fetchFn(path, { credentials: "same-origin", ...init });
+      if (res.status === 404) return { kind: "not_found" };
+      if (!okStatuses.includes(res.status)) {
+        return { kind: "error", message: RECORDS_ERRORS[res.status] ?? "Something went wrong. Please try again." };
+      }
+      return { kind: "ok", value: parse(await res.json()) };
+    } catch {
+      return { kind: "error", message: "Something went wrong. Please try again." };
+    }
+  }
+  const send = (method: string, body: unknown): RequestInit => ({
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const list = <T>(table: "contacts" | "companies", cursor: string | null | undefined) =>
+    call<RecordsPage<T>>(
+      `/api/records/${table}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+      {},
+      [200],
+      (body) => {
+        const b = body as Record<string, unknown>;
+        const items = b[table];
+        if (!Array.isArray(items)) throw new Error("bad page");
+        return { items: items as T[], next: typeof b.next === "string" ? b.next : null };
+      },
+    );
+  const one = <T>(path: string, init: RequestInit, ok: number[]) => call<T>(path, init, ok, (body) => body as T);
+  const url = (table: string, id?: string) => `/api/records/${table}${id === undefined ? "" : `/${encodeURIComponent(id)}`}`;
   return {
-    listContacts: notImplemented,
-    getContact: notImplemented,
-    createContact: notImplemented,
-    updateContact: notImplemented,
-    listCompanies: notImplemented,
-    getCompany: notImplemented,
-    createCompany: notImplemented,
-    updateCompany: notImplemented,
+    listContacts: (cursor) => list<ContactView>("contacts", cursor),
+    getContact: (id) => one<ContactView>(url("contacts", id), {}, [200]),
+    createContact: (input) => one<ContactView>(url("contacts"), send("POST", input), [201]),
+    updateContact: (id, input) => one<ContactView>(url("contacts", id), send("PATCH", input), [200]),
+    listCompanies: (cursor) => list<CompanyView>("companies", cursor),
+    getCompany: (id) => one<CompanyView>(url("companies", id), {}, [200]),
+    createCompany: (input) => one<CompanyView>(url("companies"), send("POST", input), [201]),
+    updateCompany: (id, input) => one<CompanyView>(url("companies", id), send("PATCH", input), [200]),
   };
 }
 
