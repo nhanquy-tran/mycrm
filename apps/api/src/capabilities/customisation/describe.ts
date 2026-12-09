@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { defineTask, v, type AiRouter, type TaskSpec } from "@mycrm/ai";
 import type pg from "pg";
 import { admit, createProposal, StaleProposalError, type ProposalHandler } from "../decisions";
+import { applyPlaybookProposal } from "../memory";
 import { withWorkspace } from "../workspaces";
 import { createDefinition } from "./definitions";
 import { applyBackfill } from "./fill";
@@ -86,6 +87,7 @@ export async function describeField(
 
 export const settingsHandler: ProposalHandler = async (client, proposal) => {
   if (proposal.payload.kind === "custom_field_backfill") return applyBackfill(client, proposal.workspaceId, proposal.payload);
+  if (proposal.payload.kind === "memory.playbook") return applyPlaybookProposal(client, proposal);
   if (proposal.payload.kind !== "custom_field") throw new Error("unknown settings kind");
   const input = parseDefinition(proposal.payload);
   if (!input) throw new Error("invalid custom field payload");

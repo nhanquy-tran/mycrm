@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enabled, useMemoryDb } from "./extract-kit.test";
-import { makeReviewKit, weekStart } from "./review-kit.test";
+import { makeReviewKit } from "./review-kit.test";
 
 describe.skipIf(!enabled)("memory_reviews schema (database)", () => {
   const mem = useMemoryDb();
@@ -34,7 +34,8 @@ describe.skipIf(!enabled)("memory_reviews schema (database)", () => {
         await c.query("begin");
         await c.query("set local role mycrm_app");
         await c.query("select set_config('app.workspace_id', $1, true)", [ws]);
-        return await c.query(sql, [ws, weekStart()]);
+        await c.query("select set_config('app.actor_kind', 'system', true)");
+        return await c.query(sql, [ws]);
       } finally {
         await c.query("rollback");
         c.release();
