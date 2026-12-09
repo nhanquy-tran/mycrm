@@ -109,7 +109,7 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 4. Decision inbox: approve, reject and undo; change an autonomy level; confirm sends need approval.
 5. Ask "which deals are at risk and why?"; check citations.
 6. Add a field by description; check the 5-record preview and the backfill approval.
-7. Connect Claude over MCP; approve a proposal from inside Claude.
+7. Connect Claude over MCP; propose a change from inside Claude, then approve it in the app's decision inbox (a token can never approve, ADR-0011).
 8. Read `docs/traceability/matrix.md`: no gaps for P0.
 
 ## 10. Status
