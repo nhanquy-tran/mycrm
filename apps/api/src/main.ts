@@ -9,7 +9,7 @@ import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
 import { registerHandler, sendMailHandler } from "./capabilities/decisions";
-import { existingContactEmails } from "./capabilities/records";
+import { createDealFromProposal, existingContactEmails } from "./capabilities/records";
 import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
@@ -57,6 +57,7 @@ const ask = { pool, ai };
 const memory = { pool };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
+registerHandler("record_create", createDealFromProposal);
 registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
 registerFactHandler();
 serve({

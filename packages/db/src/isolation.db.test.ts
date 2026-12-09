@@ -123,6 +123,17 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  deal_threads: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const sourceId = randomUUID();
+    await c.query("insert into capture_items (workspace_id, source_id, sender) values ($1, $2, 'iso@t.test')", [workspaceId, sourceId]);
+    const r = await c.query<{ id: string }>(
+      "insert into deal_threads (workspace_id, source_id, state) values ($1, $2, 'none') returning id",
+      [workspaceId, sourceId],
+    );
+    return r.rows[0]?.id;
+  },
   capture_exclusions: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
