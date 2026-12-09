@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: MEM-01 Facts table with forced RLS, append-only grants and audit
-The database SHALL have a `facts` table owned by `memory` with `workspace_id`, forced RLS on the `app.workspace_id` policy, the ADR-0010 audit trigger, a partial unique index allowing one active fact per workspace, subject type, subject and predicate, and a check that an `ai` fact has an `evidence_id`; `mycrm_app` MUST have only select, insert, update of `valid_to`, `retired_at`, `subject_id` (MEM-60) and `retired_by` (MEM-70), and no delete grant.
+The database SHALL have a `facts` table owned by `memory` with `workspace_id`, forced RLS on the `app.workspace_id` policy, the ADR-0010 audit trigger, a partial unique index allowing one active (`retired_at is null`) fact per workspace, subject type, subject and predicate, and a check that an `ai` fact has an `evidence_id`; `mycrm_app` MUST have only select, insert, update of `valid_to`, `retired_at`, `subject_id` (MEM-60) and `retired_by` (MEM-70), and no delete grant.
 
 #### Scenario: MEM-01 migration creates the table with forced RLS, column grants and the audit trigger
 - **GIVEN** all migrations have run
