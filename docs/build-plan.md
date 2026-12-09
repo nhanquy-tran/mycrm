@@ -116,8 +116,8 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 
 | Feature | Stories | Items planned | Specced | Built | Status |
 |---|---|---|---|---|---|
-| F-01 Workspaces | 5 | 22 | 0 | 0 | planned |
-| F-02 Onboarding | 5 | 18 | 0 | 0 | planned |
+| F-01 Workspaces | 5 | 22 | 13 | 3 | building |
+| F-02 Onboarding | 5 | 18 | 1 | 0 | specced (Microsoft #18 on hold) |
 | F-03 Capture | 4 | 16 | 0 | 0 | planned |
 | F-04 Entity resolution | 3 | 12 | 0 | 0 | planned |
 | F-05 Evidence | 4 | 16 | 0 | 0 | planned |
@@ -128,15 +128,16 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 | F-10 Customisation | 3 | 14 | 0 | 0 | planned |
 | F-11 Briefs | 3 | 10 | 0 | 0 | planned |
 | F-12 Agent surface | 4 | 14 | 0 | 0 | planned |
-| F-13 AI router | 4 | 10 | 0 | 0 | planned |
+| F-13 AI router | 4 | 10 | 6 | 1 | building |
 | F-14 Safety | 3 | 10 | 0 | 0 | planned |
 | F-15 Plans | 2 | 6 | 0 | 0 | planned |
 | F-16 Import | 2 | 8 | 0 | 0 | planned |
 | F-17 Meetings | 1 | 6 | 0 | 0 | planned |
-| **Total** | **60** | **232** | **0** | **0** | |
+| **Total** | **60** | **232** | **20** | **4** | |
 
 ## 11. Log
 
+- 2026-12-09 (afternoon): Day-1 wave specced and reviewed: 20 items (#2-#17, #25, #29, #32; #18 on hold) with spec-writer and spec-reviewer agents (up to 6 in parallel), architect findings folded in (spec PRs #36, #34). Merged builds: #2 (PR #22), #4 (#31), #12 (#35), #29 (#39). Post-merge architect review of #2 found 3 mediums: two fixed by #29, one tracked as hosting gate #30. Factory fixes found while building and released the same day: land crash (v1.12.1), land merged with pending runs (v1.13.1), architect verdict as a status (v1.13.3), scheduler ignored dependencies and locks with batch spec commits (v1.13.2), no Postgres in build jobs (v1.14.0), change lookup picked the wrong change for batch commits (v1.14.1). Rule: one issue per spec PR. Scheduler on at 6 lanes; actual parallelism is set by the dependency graph (2-5). A background lander lands green factory PRs with `land --require security`.
 - 2026-12-09: U6 released (ai-factory v1.13.0, eval gate); adopt with the golden set in M4. Owner decided O1b. Specs never fix migration numbers (CLAUDE.md rule 10). ADR-0010 audit log. Pilot build of #2 started.
 - 2026-12-09: Wave-1 spec review decisions (lead): (1) the app runs queries via `set local role mycrm_app` on the owner pool, guarded by WSP-03 tests; a separate non-superuser login role is required before any hosting (hosting gate H1). (2) docker-compose keeps dev-only defaults for SESSION_SECRET like POSTGRES_PASSWORD; self-host docs must tell people to override them (H2). (3) `sign_in_with_identity` stays callable by the app role, safe only after ID-token verification; covered by H1. ADR-0009 secrets at rest added.
 - 2026-12-09: U5 released (ai-factory v1.12.0, product check); adopted. Google OAuth client set up; Microsoft skipped, #18 on hold.
