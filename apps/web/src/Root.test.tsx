@@ -473,7 +473,7 @@ describe("Root pipeline route", () => {
     expect(await screen.findByRole("heading", { name: "Autonomy" })).toBeTruthy();
     expect(screen.getByRole("banner")).toBeTruthy();
     expect(await screen.findByText("Only admins can change autonomy levels.")).toBeTruthy();
-    for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
+    for (const radio of await screen.findAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
     expect(autonomy.update).not.toHaveBeenCalled();
   });
 
