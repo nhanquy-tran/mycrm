@@ -55,6 +55,8 @@ import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
 import { PipelinePage } from "./PipelinePage";
 import { SignInPage } from "./SignInPage";
 import { TasksPage } from "./TasksPage";
+import { PlaybookPage } from "./PlaybookPage";
+import { createPlaybookApi, type PlaybookApi } from "./playbookApi";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -77,6 +79,7 @@ export type RootProps = {
   customisation?: CustomisationApi;
   proposals?: ProposalsApi;
   ask?: AskApi;
+  playbook?: PlaybookApi;
   navigate?: (path: string) => void;
 };
 
@@ -100,6 +103,7 @@ const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultCustomisation = createCustomisationApi();
 const defaultProposals = createProposalsApi();
 const defaultAsk = createAskApi();
+const defaultPlaybook = createPlaybookApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -186,6 +190,7 @@ export function Root({
   customisation = defaultCustomisation,
   proposals = defaultProposals,
   ask = defaultAsk,
+  playbook = defaultPlaybook,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -239,6 +244,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <FieldsSettingsPage role={me.role} customisation={customisation} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/playbook\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {(me) => <PlaybookPage role={me.role} playbook={playbook} />}
       </Shell>
     );
   }

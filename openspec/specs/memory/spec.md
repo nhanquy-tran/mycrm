@@ -6,7 +6,7 @@ Living memory keeps facts about people, companies and deals with the time they w
 ## Requirements
 
 ### Requirement: MEM-01 Facts table with forced RLS, append-only grants and audit
-The database SHALL have a `facts` table owned by `memory` with `workspace_id`, forced RLS on the `app.workspace_id` policy, the ADR-0010 audit trigger, a partial unique index allowing one active (`retired_at is null`) fact per workspace, subject type, subject and predicate, and a check that a fact with source `ai` has an `evidence_id`; `mycrm_app` MUST have only select, insert, update of `valid_to` and `retired_at`, and update of `subject_id` (MEM-60), and no delete grant.
+The database SHALL have a `facts` table owned by `memory` with `workspace_id`, forced RLS on the `app.workspace_id` policy, the ADR-0010 audit trigger, a partial unique index allowing one active (`retired_at is null`) fact per workspace, subject type, subject and predicate, and a check that an `ai` fact has an `evidence_id`; `mycrm_app` MUST have only select, insert, update of `valid_to`, `retired_at`, `subject_id` (MEM-60) and `retired_by` (MEM-70), and no delete grant.
 
 #### Scenario: MEM-01 migration creates the table with forced RLS, column grants and the audit trigger
 - **GIVEN** all migrations have run
@@ -416,3 +416,162 @@ Extraction for workspace A MUST NOT read or write rows of workspace B, a foreign
 - **WHEN** workspace B runs `resolveReleasedItem` with A's item id, and A's extraction completes
 - **THEN** B gets `ItemNotFoundError` and no row changes, B's facts are unchanged, and A's egress row for `memory.extract` contains no subject or snippet text
 - Test: `apps/api/src/capabilities/entity-resolution/captured-facts.db.test.ts`
+
+### Requirement: MEM-40 The playbook has three sections and every edit is a new version
+The workspace playbook SHALL have the sections `audience`, `approach` and `stages`. Saving a section SHALL append a version one higher than the current one (the first is 1) and MUST NOT change or delete an earlier version. The body SHALL be trimmed and be 1 to 2000 characters. `mycrm_app` MUST hold no update or delete privilege on `playbook_versions`.
+
+#### Scenario: MEM-40 saving twice keeps both versions
+- **GIVEN** an admin of workspace A and an empty playbook
+- **WHEN** the admin saves `audience` with ` Dentists ` and then with `Dentists and vets`
+- **THEN** `playbook_versions` has versions 1 (`Dentists`) and 2 (`Dentists and vets`) for A, `readPlaybook` returns version 2, and an `update` or `delete` on the table as `mycrm_app` fails with SQLSTATE `42501` (test file `apps/api/src/capabilities/memory/playbook.db.test.ts`)
+
+### Requirement: MEM-41 Saving checks the version the editor saw
+`PUT /playbook/:section` SHALL take `expectedVersion` (0 when the section has none) and answer 409 `version_conflict` without writing when it differs from the current version. Concurrent saves with the same `expectedVersion` SHALL end with exactly one success, enforced by a transaction lock plus the unique index. Saving a body equal to the current one SHALL write nothing and answer 200 with the current version.
+
+#### Scenario: MEM-41 a stale save is refused and two concurrent saves leave one version
+- **GIVEN** `approach` at version 1 and two admins who both loaded version 1
+- **WHEN** both save concurrently with `expectedVersion` 1, and then one saves again with `expectedVersion` 1
+- **THEN** one answers 200 with version 2, the other and the later save answer 409 `version_conflict` with no body text in the response, and the table has versions 1 and 2 only (test file `apps/api/src/capabilities/memory/playbook.db.test.ts`)
+
+#### Scenario: MEM-41 saving the same text again writes nothing
+- **GIVEN** `approach` at version 1 with body `Demo first`
+- **WHEN** an admin saves `Demo first` with `expectedVersion` 1
+- **THEN** the response is 200 with version 1 and the table still has one row (test file `apps/api/src/capabilities/memory/playbook.db.test.ts`)
+
+### Requirement: MEM-42 Invalid input is refused before any query
+Before any query, the API SHALL answer 404 for a section other than the three, and 400 `invalid_playbook` for a malformed body, a missing, null, blank or non-string `body`, a body over 2000 characters, or an `expectedVersion` that is not an integer of 0 or more.
+
+#### Scenario: MEM-42 bad section and bad bodies
+- **GIVEN** an admin and a pool that records every query
+- **WHEN** the admin puts to `/playbook/pricing`, and to `/playbook/audience` a malformed body, `{"body":null,"expectedVersion":0}`, `{"body":"  ","expectedVersion":0}`, a 2001-character body, and `{"body":"x","expectedVersion":"1"}`
+- **THEN** the first answers 404, the rest answer 400 `invalid_playbook`, and the pool ran no query (test file `apps/api/src/capabilities/memory/playbook.test.ts`)
+
+### Requirement: MEM-43 Roles gate the playbook routes
+`GET /playbook` SHALL answer 200 for any signed-in member including a viewer and 401 without a session. `PUT /playbook/:section` SHALL answer 403 for a member or viewer and 401 without a session, before the handler runs. The workspace SHALL come from the session only.
+
+#### Scenario: MEM-43 admin, member, viewer and anonymous callers
+- **GIVEN** an admin, a member, a viewer and a caller without a session for workspace A
+- **WHEN** each calls GET and PUT
+- **THEN** GET answers 200 for the first three and 401 for the anonymous caller, PUT answers 200 for the admin, 403 for the member and viewer and 401 for the anonymous caller, and only the admin's PUT wrote a row (test file `apps/api/src/capabilities/memory/playbook.test.ts`)
+
+### Requirement: MEM-44 The playbook is isolated per workspace and writes are audited
+Rows in `playbook_versions` SHALL be visible and insertable only for the context workspace under row-level security, as `mycrm_app`. Each write SHALL record an audit event with actor kind `person` and the admin's id and no body text.
+
+#### Scenario: MEM-44 other workspaces and no context see nothing, writes are audited
+- **GIVEN** versions in workspace A and B, connected as `mycrm_app`
+- **WHEN** acting in A it selects all rows and inserts a row for B, then with no workspace set it selects all rows, and an admin of A saves `audience`
+- **THEN** A sees only its rows, the insert fails with SQLSTATE `42501`, the unset selection returns 0 rows, and the save has an audit event with actor kind `person`, the admin's id, and no body text in its data (test file `packages/db/src/isolation.db.test.ts`)
+
+### Requirement: MEM-45 The interview apply seeds the stages entry
+A successful first `POST /onboarding/pipeline-interview/apply` SHALL, in the same transaction, insert `stages` version 1 with source `seed` and the saved names in order, one per line. It MUST NOT replace an existing `stages` entry, and a refused apply (409 `stages_exist`, 400) MUST seed nothing. If the seed fails the apply SHALL answer 503 `unavailable` and roll back the stages too.
+
+#### Scenario: MEM-45 apply seeds version 1 and a failed seed rolls back
+- **GIVEN** an admin of workspace A with no stages, and separately a pool whose playbook insert fails
+- **WHEN** the admin applies `[" Lead ", "Quote", "Won"]`, and then applies in the failing case
+- **THEN** the first returns 201 and `stages` version 1 has body `Lead\nQuote\nWon` with source `seed`; the second returns 503 `unavailable` with no stage row and no playbook row (test file `apps/api/src/capabilities/onboarding/interview.db.test.ts`)
+
+#### Scenario: MEM-45 a refused apply seeds nothing
+- **GIVEN** workspace A with a stage `New` and no playbook
+- **WHEN** an admin applies `["Lead", "Won"]`
+- **THEN** the response is 409 `stages_exist` and `playbook_versions` has no row for A (test file `apps/api/src/capabilities/onboarding/interview.db.test.ts`)
+
+### Requirement: MEM-46 AI tasks read the playbook through one function, failing closed
+`readPlaybook(client)` SHALL return, inside the caller's workspace transaction, the current entry of each section (`null` when never written) and nothing from another workspace. A database error SHALL be thrown as `playbook_unavailable` and MUST NOT return defaults.
+
+#### Scenario: MEM-46 reads current entries and fails closed
+- **GIVEN** workspace A with `audience` at version 2 and no `approach`, workspace B with `approach`, and separately a client whose query throws
+- **WHEN** `readPlaybook` runs in A and in the failing client
+- **THEN** A's result has `audience` version 2, `approach` `null`, `stages` `null`, and the failing call throws `playbook_unavailable` (test file `apps/api/src/capabilities/memory/playbook.db.test.ts`)
+
+### Requirement: MEM-47 The running API serves the playbook routes
+`createApp` SHALL mount `playbookRoutes` when given the `memory` deps and `main.ts` SHALL pass them. A database failure on either route SHALL answer 503 `unavailable` and write nothing.
+
+#### Scenario: MEM-47 routes answer through createApp and a database error is 503
+- **GIVEN** an app built by `createApp` with the `workspaces` deps and the `memory` deps that `main.ts` passes, an admin, and a pool whose queries throw
+- **WHEN** the admin calls `GET /playbook` on a working pool, then GET and PUT on the failing pool, and GET on an app built without the `memory` deps
+- **THEN** the first answers 200, the failing calls answer 503 `unavailable`, and the app without the deps answers 404 (test file `apps/api/src/capabilities/memory/playbook.test.ts`)
+
+### Requirement: MEM-48 An admin edits the playbook on a settings page
+The web app SHALL serve `PlaybookPage` at `/settings/playbook`, reached from a "Playbook" header link shown to admins only. For an admin the page SHALL show one textarea per section filled with the current text, send `PUT` with the loaded version on "Save" for that section, and show "Saved" with the new version. A member or viewer SHALL see the text read-only and no Save button.
+
+#### Scenario: MEM-48 an admin edits and saves, a member reads only
+- **GIVEN** `Root` at `/settings/playbook` with a signed-in admin, a fake playbook client returning `audience` version 1 and a successful save, and a second render for a member
+- **WHEN** the admin sees the "Playbook" header link, edits `audience` and clicks its "Save"
+- **THEN** save was called once with that text and `expectedVersion` 1, the page shows "Saved", and the member's render shows the text, no header link and no Save button (test file `apps/web/src/PlaybookPage.test.tsx`)
+
+### Requirement: MEM-49 The playbook page shows failures and keeps the typed text
+A load failure SHALL show an alert and no form. A 409 SHALL say the playbook changed and to reload, a 400 SHALL show the 2000-character limit, and a 503 or network failure SHALL say nothing was saved. The typed text SHALL stay after every failure.
+
+#### Scenario: MEM-49 save failures show alerts and keep the text
+- **GIVEN** `PlaybookPage` for an admin with a fake client whose save answers 409, then 400, then 503, and a second render whose load fails
+- **WHEN** the admin edits `approach` and clicks "Save" three times
+- **THEN** the page shows the changed alert, then the limit alert, then the nothing-saved alert with the typed text in the field each time, and the second render shows an alert and no form (test file `apps/web/src/PlaybookPage.test.tsx`)
+
+### Requirement: MEM-70 A retired fact records whether a person or the AI retired it
+`facts` SHALL have a nullable `retired_by` (`person` or `ai`) that MUST be null unless `retired_at` is set; `mycrm_app` SHALL be able to update it and nothing else new; rows that exist before the migration have null.
+
+#### Scenario: MEM-70 the column, its checks and its grant exist
+- **GIVEN** all migrations have run, and an active fact and a retired fact written before the column existed
+- **WHEN** the test reads the catalog and, as `mycrm_app`, sets `retired_by` to `person` on the retired fact, to `robot`, and on the active fact, and tries to update `object`
+- **THEN** the old rows read null, the first update succeeds, the other two violate a check, and the `object` update fails with SQLSTATE 42501
+
+### Requirement: MEM-71 Every retire records who did it
+`retireFact` and an assert that retires the active fact SHALL set `retired_by` in the same statement that sets `retired_at`: `person` for `retireFact` and a `person` assert, `ai` for an `ai` assert; the merge collapse (MEM-62) MUST leave it null.
+
+#### Scenario: MEM-71 person retire and person correction record person, AI replacement records ai
+- **GIVEN** active `ai` facts A (C, `stage`, `Lead`), B (C, `phone`, `111`) and D (C, `city`, `Oslo`)
+- **WHEN** a member retires A, a member corrects B to `222`, and an `ai` assert replaces D with `Bergen`
+- **THEN** A and B have `retired_by` `person`, D has `ai`, and the new rows have null
+
+### Requirement: MEM-72 An AI assert of what a person removed is skipped
+An `ai` assert SHALL write nothing and return outcome `skipped_retired` when a fact with the same subject, predicate and trimmed object was retired by a person at or after the assert's evidence time (its `validFrom`, else the evidence row's `created_at`); it MUST NOT create a fact, and MUST NOT block a different object.
+
+#### Scenario: MEM-72 the same fact after a person retire is skipped
+- **GIVEN** an `ai` fact (C, `stage`, `Lead`) retired by a member at time T, and an AI assert whose `validFrom` is before T
+- **WHEN** `assertFact` is called with source `ai` for (C, `stage`, ` Lead `)
+- **THEN** it returns `skipped_retired`, `facts` has no new row and no active fact exists for C and `stage`
+
+#### Scenario: MEM-72 the object a person replaced stays gone but a new object is accepted
+- **GIVEN** a member corrected an `ai` fact (C, `title`, `Intern`) to `CEO` and then retired the `CEO` fact, both at or after time T
+- **WHEN** `ai` asserts with `validFrom` before T arrive for `Intern`, for `CEO` and for `Founder`
+- **THEN** `Intern` and `CEO` return `skipped_retired` with no row, and `Founder` is created active
+
+### Requirement: MEM-73 Newer evidence overrides a person's retire
+An `ai` assert whose evidence time is later than the person's `retired_at` SHALL be stored as for any other assert; an equal time MUST be skipped.
+
+#### Scenario: MEM-73 evidence after the retire creates the fact, evidence at the same instant does not
+- **GIVEN** an `ai` fact (C, `stage`, `Lead`) retired by a member at T
+- **WHEN** an `ai` assert for `Lead` has `validFrom` equal to T, then one has `validFrom` one second after T
+- **THEN** the first returns `skipped_retired`, the second returns `created` with source `ai`, and the earlier retired row still exists
+
+### Requirement: MEM-74 Only a person's retire blocks
+A fact retired by the AI, by a merge collapse or before the migration (`retired_by` null) MUST NOT cause a skip, and a `person` assert MUST NOT be skipped.
+
+#### Scenario: MEM-74 AI-retired and legacy-retired rows do not block
+- **GIVEN** retired rows (C, `city`, `Oslo`) with `retired_by` `ai`, (C, `phone`, `111`) with null, and (C, `stage`, `Lead`) retired by a person
+- **WHEN** `ai` asserts dated before each retire arrive for `Oslo` and `111`, and a `person` assert arrives for `Lead`
+- **THEN** `Oslo` and `111` are created and the `Lead` person assert is created active with source `person`
+
+### Requirement: MEM-75 Extraction counts skipped facts and stores nothing for them
+`extractMailFacts` SHALL check `personRetiredSince` before writing evidence, skip a fact a person retired, report the number as `skippedRetired` without mail text, and write no `field_values` or `facts` row for it; other kept facts of the same mail MUST still be written.
+
+#### Scenario: MEM-75 a mail that restates a retired fact leaves no trace of it
+- **GIVEN** a member retired (C, `stage`, `Lead`) after the mail's received time, and the fake provider returns facts `stage` = `Lead` and `city` = `Oslo` for that mail
+- **WHEN** `extractMailFacts` runs
+- **THEN** the result has `skippedRetired` 1, the `city` fact and its evidence are stored, and there is no `field_values` row with field `fact:stage` and no new `stage` fact
+
+### Requirement: MEM-76 A person's retire and an AI assert serialize
+`retireFact` SHALL take the advisory lock on workspace, subject and predicate before retiring, so a concurrent AI assert either runs first (and the retire then retires what it wrote) or sees the retire and is skipped.
+
+#### Scenario: MEM-76 a retire that takes the lock first makes the concurrent AI assert skip
+- **GIVEN** an active `ai` fact (C, `stage`, `Lead`) and an `ai` assert of `Lead` with `validFrom` before the retire
+- **WHEN** a member retires the fact and the AI assert runs at the same time, with the retire forced to take the lock first
+- **THEN** the AI assert returns `skipped_retired` and no active fact exists for C and `stage`
+
+### Requirement: MEM-77 A failing or foreign check blocks nothing and leaks nothing
+If the block lookup or the insert fails, the assert MUST throw `memory_unavailable` and write nothing; a retire in another workspace MUST NOT cause a skip, and a session with no tenant sees no retired rows.
+
+#### Scenario: MEM-77 a database failure writes nothing and another workspace does not block
+- **GIVEN** (C, `stage`, `Lead`) retired by a person in workspace A, the same text on contact C2 in workspace B, and a store whose lookup fails once
+- **WHEN** an `ai` assert in A runs with the failing lookup, then an `ai` assert in B for `Lead` runs, then a no-tenant session reads retired facts
+- **THEN** the first throws `memory_unavailable` with no row written, the second returns `created`, and the third sees no rows

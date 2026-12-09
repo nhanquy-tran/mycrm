@@ -23,7 +23,7 @@ describe.skipIf(!enabled)("pipeline interview apply (database)", () => {
     recorders: [],
   });
   const appOn = (p: pg.Pool = pool) =>
-    createApp({ dbReady: async () => true, workspaces: { pool: p, session }, onboarding: { pool: p, ai } });
+    createApp({ dbReady: async () => true, workspaces: { pool: p, session }, onboarding: { pool: p, ai }, memory: { pool: p } });
 
   const newWorkspace = async () => {
     const ws = randomUUID();
@@ -141,5 +141,51 @@ describe.skipIf(!enabled)("pipeline interview apply (database)", () => {
     expect([r1.status, r2.status].sort()).toEqual([201, 409]);
     const winner = r1.status === 201 ? first : second;
     expect((await stagesOf(ws)).map((s) => s.name)).toEqual(winner);
+  });
+
+  const playbookOf = async (ws: string) =>
+    (await pool.query("select section, version, body, source from playbook_versions where workspace_id = $1", [ws])).rows as {
+      section: string;
+      version: number;
+      body: string;
+      source: string;
+    }[];
+
+  it("MEM-45 apply seeds version 1 and a failed seed rolls back", async () => {
+    const ok = await newWorkspace();
+    const res = await apply(ok.cookie, { stages: [" Lead ", "Quote", "Won"] });
+    expect(res.status).toBe(201);
+    expect(await playbookOf(ok.ws)).toEqual([{ section: "stages", version: 1, body: "Lead\nQuote\nWon", source: "seed" }]);
+
+    const bad = await newWorkspace();
+    // a real database failure: inserting a playbook row into this workspace raises
+    const fn = `mem45_fail_${bad.ws.replaceAll("-", "")}`;
+    await pool.query(
+      `create function ${fn}() returns trigger language plpgsql as $$
+       begin
+         if new.workspace_id = '${bad.ws}' then raise exception 'seed failed'; end if;
+         return new;
+       end $$`,
+    );
+    await pool.query(`create trigger ${fn} before insert on playbook_versions for each row execute function ${fn}()`);
+    try {
+      const failed = await apply(bad.cookie, { stages: ["Lead", "Quote", "Won"] });
+      expect(failed.status).toBe(503);
+      expect(await failed.json()).toEqual({ error: "unavailable" });
+    } finally {
+      await pool.query(`drop trigger ${fn} on playbook_versions`);
+      await pool.query(`drop function ${fn}()`);
+    }
+    expect(await stagesOf(bad.ws)).toEqual([]);
+    expect(await playbookOf(bad.ws)).toEqual([]);
+  });
+
+  it("MEM-45 a refused apply seeds nothing", async () => {
+    const { ws, cookie } = await newWorkspace();
+    await pool.query("insert into pipeline_stages (workspace_id, name, position) values ($1, 'New', 0)", [ws]);
+    const res = await apply(cookie, { stages: ["Lead", "Won"] });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "stages_exist" });
+    expect(await playbookOf(ws)).toEqual([]);
   });
 });

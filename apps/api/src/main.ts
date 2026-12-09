@@ -10,7 +10,7 @@ import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
 import { registerHandler, sendMailHandler } from "./capabilities/decisions";
-import { existingContactEmails } from "./capabilities/records";
+import { createDealFromProposal, existingContactEmails } from "./capabilities/records";
 import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
@@ -57,12 +57,14 @@ const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
 const ask = { pool, ai };
+const memory = { pool };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
+registerHandler("record_create", createDealFromProposal);
 registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails, recordRefusedSend: (ws, actor, reason) => recordRefusedSend(refusalPool, ws, actor, reason) }));
 registerFactHandler();
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, customisation }).fetch,
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, memory, customisation }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);
