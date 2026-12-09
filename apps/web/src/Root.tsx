@@ -6,6 +6,8 @@ import {
   createAutonomyApi,
   createBriefApi,
   createConnectionsApi,
+  createAgentTokensApi,
+  type AgentTokensApi,
   createEvidenceApi,
   createExclusionsApi,
   createFactsApi,
@@ -38,6 +40,7 @@ import { AutonomyPage } from "./AutonomyPage";
 import { BriefPage } from "./BriefPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
+import { AgentTokensPage } from "./AgentTokensPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
 import { createCustomisationApi, type CustomisationApi } from "./customisationApi";
@@ -64,6 +67,7 @@ export type RootProps = {
   facts?: FactsApi;
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
+  agentTokens?: AgentTokensApi;
   backfill?: BackfillApi;
   brief?: BriefApi;
   firstValue?: FirstValueApi;
@@ -86,7 +90,8 @@ const defaultEvidence = createEvidenceApi();
 const defaultFacts = createFactsApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
-const defaultBackfill = createBackfillApi();
+const defaultAgentTokens = createAgentTokensApi();
+const defaultBackfill =createBackfillApi();
 const defaultBrief = createBriefApi();
 const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
@@ -171,6 +176,7 @@ export function Root({
   facts = defaultFacts,
   onboarding = defaultOnboarding,
   connections = defaultConnections,
+  agentTokens = defaultAgentTokens,
   backfill = defaultBackfill,
   brief = defaultBrief,
   firstValue = defaultFirstValue,
@@ -268,6 +274,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} firstValue={firstValue} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/agent-tokens\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {() => <AgentTokensPage tokens={agentTokens} />}
       </Shell>
     );
   }

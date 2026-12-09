@@ -38,6 +38,7 @@ const connections = {
   mailboxDataImpact,
   afterConnect: async (who: { workspaceId: string; userId: string }) => void (await startBackfill(pool, who)),
 };
+const agentTokens = { pool, session };
 const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
 const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey });
 const onboarding = { pool, ai };
@@ -46,7 +47,7 @@ const ask = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, aiSettings, onboarding, briefs, ask, customisation }).fetch,
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, aiSettings, onboarding, briefs, ask, customisation }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);
