@@ -51,3 +51,5 @@ Follows ADR-0001 (we secure our own Postgres) and CLAUDE.md rules 2 and 7 (works
 ## Other open changes
 
 `us-0103-isolation-harness` (#8) also modifies `workspaces` but adds new requirements (WSP-60 to WSP-67) in `packages/db/src/testing` and `packages/db/src/isolation.db.test.ts`; it touches none of this change's files or requirements, so the build order does not matter.
+
+`us-0201-google-connect` (#17) sets `app.user_id` and `us-0104-single-workspace-mode` (#9) sets `app.mode` through a helper client that is already `mycrm_app` inside a workspace transaction; the scan flags only `set_config('app.workspace_id'` outside `context.ts`, so both stay allowed.

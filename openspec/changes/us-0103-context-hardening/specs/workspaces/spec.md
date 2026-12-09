@@ -32,11 +32,11 @@ Under `withWorkspace`, the app role SHALL see only the workspace whose id is the
 
 #### Scenario: WSP-03 no API module queries the pool outside the context helpers
 - **GIVEN** the non-test `.ts` and `.tsx` files under `apps/api/src` and `apps/worker/src`
-- **WHEN** the test scans each file, case-insensitively, for `\b\w*(pool|db)\w*\s*\.\s*(query|connect)\s*(<[^>]*>)?\s*\(`, for a non-type import of `createPool` or any non-type import from `"pg"`, and for `reset role`, `set role`, `set local role`, `set session authorization` and `set_config('app.`
+- **WHEN** the test scans each file, case-insensitively, for `\b\w*(pool|db)\w*\s*\.\s*(query|connect)\s*(<[^>]*>)?\s*\(`, for a non-type import of `createPool` or any non-type import from `"pg"`, and for `reset role`, `set role`, `set local role`, `set session authorization` and `set_config('app.workspace_id'`
 - **THEN** every hit is on the allowlist: pool calls and role or setting SQL only in `apps/api/src/capabilities/workspaces/context.ts`, imports only in `apps/api/src/main.ts`, `apps/worker/src/main.ts` and `context.ts`; any other hit fails the test with its file and rule
 
 #### Scenario: WSP-03 the bypass scan flags each forbidden form
-- **GIVEN** fixture source strings `pool.query<Row>("select 1")`, `ownerDb . connect()`, `import { createPool } from "@mycrm/db"`, `import pg from "pg"`, `client.query("RESET ROLE")`, `client.query("SET LOCAL ROLE mycrm_app")`, `client.query("select set_config('app.workspace_id', $1, false)")`, and the allowed `import type pg from "pg"` and `client.query("select 1")`
+- **GIVEN** fixture source strings `pool.query<Row>("select 1")`, `ownerDb . connect()`, `import { createPool } from "@mycrm/db"`, `import pg from "pg"`, `client.query("RESET ROLE")`, `client.query("SET LOCAL ROLE mycrm_app")`, `client.query("select set_config('app.workspace_id'workspace_id', $1, false)")`, and the allowed `import type pg from "pg"` and `client.query("select 1")`
 - **WHEN** the scan's matcher runs on each string as if it were a file outside the allowlist
 - **THEN** each of the first seven is flagged with its rule and the two allowed strings are not flagged
 
