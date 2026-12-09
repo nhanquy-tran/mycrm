@@ -89,6 +89,13 @@ export function createConnectionStore(pool: pg.Pool): ConnectionStore {
   };
 }
 
+export type SyncTargetRow = { workspaceId: string; userId: string; accountEmail: string };
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub until implemented
+export async function listSyncTargets(_pool: pg.Pool): Promise<SyncTargetRow[]> {
+  throw new Error("not implemented");
+}
+
 export async function readRefreshToken(
   deps: { pool: pg.Pool; encryptionKey: Buffer },
   who: Who,
