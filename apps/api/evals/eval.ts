@@ -12,7 +12,7 @@ import {
 } from "@mycrm/ai";
 import { memoryExtractTask } from "../src/capabilities/memory/index";
 import type { GoldenCase, GoldenFact } from "./golden";
-import { loadRecordings, observe, replayProvider, type Observed } from "./replay";
+import { loadRecordings, observe, replayProvider, toRecording, type Observed } from "./replay";
 import { scoreFacts } from "./score";
 import type { TaskScores } from "./thresholds";
 
@@ -114,7 +114,7 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
   await writeFile(options.resultsPath, JSON.stringify(results, null, 2));
   if (options.mode === "record" && options.recordingsDir) {
     await mkdir(options.recordingsDir, { recursive: true });
-    await writeFile(join(options.recordingsDir, "extract.json"), JSON.stringify(recorded, null, 1));
+    await writeFile(join(options.recordingsDir, "extract.json"), JSON.stringify(recorded.map(toRecording), null, 1));
   }
 
   const scores: TaskScores = {

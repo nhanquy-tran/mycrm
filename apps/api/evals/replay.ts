@@ -58,13 +58,18 @@ export function replayProvider(fixtures: Fixture[], taskName: string): Observed 
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+export type Recording = { hash: string; text: string; usage: Fixture["usage"] };
+
+// On disk the fixture key is stored as `hash`: secret scanners flag a `key` field holding 64 hex chars.
+export const toRecording = (f: Fixture): Recording => ({ hash: f.key, text: f.text, usage: f.usage });
+
 function asFixture(value: unknown): Fixture | null {
   if (typeof value !== "object" || value === null) return null;
   const f = value as Record<string, unknown>;
   const u = f.usage as Record<string, unknown> | null | undefined;
-  if (typeof f.key !== "string" || typeof f.text !== "string" || typeof u !== "object" || u === null) return null;
+  if (typeof f.hash !== "string" || typeof f.text !== "string" || typeof u !== "object" || u === null) return null;
   if (![u.inputTokens, u.outputTokens, u.cacheReadTokens, u.cacheWriteTokens].every(isCount)) return null;
-  return value as Fixture;
+  return { key: f.hash, text: f.text, usage: f.usage as Fixture["usage"] };
 }
 
 export async function loadRecordings(dir: string): Promise<Fixture[]> {

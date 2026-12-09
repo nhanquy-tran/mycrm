@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { testing } from "@mycrm/ai";
 import { memoryExtractTask } from "../src/capabilities/memory/index";
+import { toRecording } from "./replay";
 
 type F = [string, string];
 type C = { id: string; kind: "mail" | "transcript"; tags: string[]; subject: string; snippet: string; facts: F[]; deals?: unknown[]; contacts?: unknown[] };
@@ -122,5 +123,5 @@ writeFileSync(dir + "transcripts.jsonl", cases.filter((c) => c.kind === "transcr
 writeFileSync(dir + "injection.jsonl", cases.filter((c) => c.tags.includes("injection")).map(line).join("\n") + "\n");
 const rdir = new URL("./recordings/", import.meta.url).pathname;
 mkdirSync(rdir, { recursive: true });
-writeFileSync(rdir + "extract.json", JSON.stringify(fixtures, null, 1) + "\n");
+writeFileSync(rdir + "extract.json", JSON.stringify(fixtures.map(toRecording), null, 1) + "\n");
 process.stdout.write(`cases=${cases.length}\n`);
