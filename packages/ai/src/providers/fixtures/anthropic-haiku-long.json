@@ -1,0 +1,1 @@
+{"id":"msg_03","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"{}"}],"stop_reason":"end_turn","usage":{"input_tokens":1500,"output_tokens":100}}
