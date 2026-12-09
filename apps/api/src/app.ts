@@ -1,16 +1,25 @@
 import { Hono } from "hono";
 import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
-import { googleRoutes, workspaceRoutes, type GoogleDeps, type SessionConfig } from "./capabilities/workspaces";
+import {
+  googleRoutes,
+  workspaceRoutes,
+  type GoogleDeps,
+  type SessionConfig,
+  type SessionContext,
+} from "./capabilities/workspaces";
+
+export type AppEnv = { Variables: { session: SessionContext } };
 
 export type Deps = {
   dbReady: () => Promise<boolean>;
   workspaces?: { pool: pg.Pool; session: SessionConfig };
   google?: GoogleDeps;
+  routes?: (app: Hono<AppEnv>) => void;
 };
 
-export function createApp(deps: Deps): Hono {
-  const app = new Hono();
+export function createApp(deps: Deps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
   app.get("/healthz", (c) => c.json({ status: "ok" }));
   app.get("/readyz", async (c) => {
     const checks: HealthStatus["checks"] = { db: (await deps.dbReady()) ? "ok" : "fail" };
