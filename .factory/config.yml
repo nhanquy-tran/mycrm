@@ -33,3 +33,6 @@ models:
 scheduler: { enabled: true, max_parallel: 6, web_lanes: 3, shared_lanes: 2, min_queue: 5 }
 dashboard: { colour: "#0a2540" }
 postgres: { tenant_column: workspace_id, migrate: "npm run db:migrate" }
+features:
+  spec_in_actions: true   # day 2 on: issues labelled needs-spec (or autopilot) get their spec written in Actions
+  watchdog: true          # revives missed cron slots so the queue never idles
