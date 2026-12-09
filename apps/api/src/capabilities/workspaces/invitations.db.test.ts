@@ -280,12 +280,16 @@ describe.skipIf(!enabled)("workspaces invitations (database)", () => {
     const t = await tenant();
     const email = fresh();
     const insert = () =>
-      withWorkspace(pool, t.ws, (c) =>
-        c.query("insert into invitations (workspace_id, email, role, token_hash) values ($1, $2, 'member', $3)", [
-          t.ws,
-          email,
-          randomUUID(),
-        ]),
+      withWorkspace(
+        pool,
+        t.ws,
+        (c) =>
+          c.query("insert into invitations (workspace_id, email, role, token_hash) values ($1, $2, 'member', $3)", [
+            t.ws,
+            email,
+            randomUUID(),
+          ]),
+        { kind: "person", id: randomUUID() },
       );
     const results = await Promise.allSettled([insert(), insert()]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);

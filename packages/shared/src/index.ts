@@ -21,3 +21,19 @@ export type MeResponse = {
   workspace: { id: string; name: string };
   role: WorkspaceRole;
 };
+
+export type ActorKind = "person" | "agent" | "system";
+
+export type Actor = { kind: ActorKind; id: string | null };
+
+export type AuditEventView = {
+  id: string;
+  occurredAt: string;
+  actorKind: ActorKind;
+  actorId: string | null;
+  actorName: string | null;
+  operation: "insert" | "update" | "delete";
+  table: string;
+  rowId: string;
+  changedColumns: string[];
+};

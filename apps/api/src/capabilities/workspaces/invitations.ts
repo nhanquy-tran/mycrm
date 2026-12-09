@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import type pg from "pg";
-import type { InvitationView, WorkspaceRole } from "@mycrm/shared";
+import type { Actor, InvitationView, WorkspaceRole } from "@mycrm/shared";
 import { withWorkspace } from "./context";
 import { requireRole } from "./roles";
 import { hashInviteToken, type SessionConfig, type SessionContext } from "./session";
@@ -12,6 +12,8 @@ const ROLES: readonly string[] = ["admin", "member", "viewer"] satisfies Workspa
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+const actor = (userId: string): Actor => ({ kind: "person", id: userId });
 
 export function parseInvite(value: string): { workspaceId: string; token: string } | null {
   const dot = value.indexOf(".");
@@ -47,7 +49,7 @@ export function invitationRoutes(pool: pg.Pool, config: SessionConfig, publicUrl
           [s.workspaceId, email, role, hashInviteToken(token, config.secret), s.userId],
         );
         return r.rows[0] as { id: string; expires_at: Date };
-      });
+      }, actor(s.userId));
       return c.json(
         {
           id: row.id,
@@ -99,7 +101,7 @@ export function invitationRoutes(pool: pg.Pool, config: SessionConfig, publicUrl
           [id],
         );
         return r.rowCount ?? 0;
-      });
+      }, actor(s.userId));
       if (count === 0) return c.json({ error: "not_found" }, 404);
       return c.body(null, 204);
     } catch {
