@@ -54,12 +54,13 @@ const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
 const ask = { pool, ai };
+const memory = { pool };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
 registerFactHandler();
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, customisation }).fetch,
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, memory, customisation }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);

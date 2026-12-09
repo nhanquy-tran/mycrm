@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AiRouter } from "@mycrm/ai";
 import type pg from "pg";
 import type { AppEnv } from "../../app";
+import { seedStagesEntry } from "../memory";
 import { applyPipelineStages } from "../records";
 import { requireRole, withWorkspace } from "../workspaces";
 import { cleanStageNames, MAX_ANSWER, proposePipelineStages, QUESTIONS, type InterviewAnswer } from "./tasks";
@@ -47,10 +48,16 @@ export function onboardingRoutes(deps: OnboardingDeps): Hono<AppEnv> {
     if (!names) return c.json({ error: "invalid_stages" }, 400);
     const session = c.get("session");
     try {
-      const result = await withWorkspace(deps.pool, session.workspaceId, (client) => applyPipelineStages(client, names), {
-        kind: "person",
-        id: session.userId,
-      });
+      const result = await withWorkspace(
+        deps.pool,
+        session.workspaceId,
+        async (client) => {
+          const applied = await applyPipelineStages(client, names);
+          if (applied.ok) await seedStagesEntry(client, names);
+          return applied;
+        },
+        { kind: "person", id: session.userId },
+      );
       if (!result.ok) return c.json({ error: "stages_exist" }, 409);
       return c.json({ stages: result.stages }, 201);
     } catch (err) {
