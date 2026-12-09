@@ -20,6 +20,8 @@ export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: 
         <span className="muted">
           {me.user.displayName ?? me.user.email} · {ROLE_LABELS[me.role]}
         </span>
+        <a href="/contacts">Contacts</a>
+        <a href="/companies">Companies</a>
         {me.role === "admin" && <a href="/members">Members</a>}
         {me.role === "admin" && <a href="/audit">Audit log</a>}
         <button type="button" className="button secondary" onClick={() => void signOut()}>
