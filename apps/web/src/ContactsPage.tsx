@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, ContactView, WorkspaceRole } from "@mycrm/shared";
 import type { ContactInput, EvidenceApi, FactsApi, RecordsApi } from "./api";
+import { CustomFieldsPanel } from "./CustomFieldsPanel";
+import type { CustomisationApi } from "./customisationApi";
 import { FactsPanel } from "./FactsPanel";
 import { SourcePopover } from "./SourcePopover";
 import { HistoryButton, ValueHistoryPanel } from "./ValueHistoryPanel";
@@ -131,12 +133,16 @@ function ContactDetail({
   evidence,
   facts,
   canWrite,
+  canAdmin,
+  customisation,
 }: {
   id: string;
   records: RecordsApi;
   evidence: EvidenceApi;
   facts: FactsApi;
   canWrite: boolean;
+  canAdmin: boolean;
+  customisation?: CustomisationApi | undefined;
 }) {
   const companies = useCompanies(records);
   const [state, setState] = useState<
@@ -221,6 +227,7 @@ function ContactDetail({
         <dd>{companyName(companies, c.companyId)}</dd>
       </dl>
       <FactsPanel api={facts} table="contacts" id={c.id} />
+      {customisation && <CustomFieldsPanel object="contacts" recordId={c.id} canWrite={canWrite} canAdmin={canAdmin} api={customisation} />}
       {canWrite && (
         <a className="button" href={`/contacts/${c.id}/edit`}>
           Edit
@@ -357,6 +364,7 @@ export function ContactsPage({
   records,
   evidence,
   facts,
+  customisation,
   navigate,
 }: {
   path: string;
@@ -364,6 +372,7 @@ export function ContactsPage({
   records: RecordsApi;
   evidence: EvidenceApi;
   facts: FactsApi;
+  customisation?: CustomisationApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -386,7 +395,19 @@ export function ContactsPage({
     );
     if (parts.length === 1 && first === "new") return canWrite ? <ContactForm id={null} records={records} navigate={navigate} /> : denied;
     if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-    if (parts.length === 1) return <ContactDetail id={first} records={records} evidence={evidence} facts={facts} canWrite={canWrite} />;
+    if (parts.length === 1) {
+      return (
+        <ContactDetail
+          id={first}
+          records={records}
+          evidence={evidence}
+          facts={facts}
+          canWrite={canWrite}
+          canAdmin={role === "admin"}
+          customisation={customisation}
+        />
+      );
+    }
     if (second !== "edit") return notFound;
     return canWrite ? <ContactForm id={first} records={records} navigate={navigate} /> : denied;
   }

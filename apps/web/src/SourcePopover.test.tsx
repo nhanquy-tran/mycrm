@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanyView, ContactView, FieldEvidenceView, MeResponse } from "@mycrm/shared";
 import type { ApiClient, EvidenceApi, EvidenceResult, RecordsApi } from "./api";
+import type { CustomisationApi } from "./customisationApi";
 import { Root } from "./Root";
 
 const ID1 = "11111111-1111-4111-8111-111111111111";
@@ -78,7 +79,14 @@ const evidenceApi = (...results: EvidenceResult[]): EvidenceApi => {
 function open(path: string, ev: EvidenceApi, c?: ContactView) {
   window.history.replaceState(null, "", path);
   const facts = { list: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })) };
-  render(<Root api={api()} records={records(c)} evidence={ev} facts={facts} navigate={vi.fn()} />);
+  const customisation: CustomisationApi = {
+    listFields: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
+    createField: vi.fn(unused),
+    deleteField: vi.fn(unused),
+    getValues: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
+    setValue: vi.fn(unused),
+  };
+  render(<Root api={api()} records={records(c)} evidence={ev} facts={facts} customisation={customisation} navigate={vi.fn()} />);
 }
 
 // the "Why?" button in the row of a label such as "Email": inside or right after the label's value

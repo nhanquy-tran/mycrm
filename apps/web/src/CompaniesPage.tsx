@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, WorkspaceRole } from "@mycrm/shared";
 import type { CompanyInput, EvidenceApi, FactsApi, RecordsApi } from "./api";
+import { CustomFieldsPanel } from "./CustomFieldsPanel";
+import type { CustomisationApi } from "./customisationApi";
 import { FactsPanel } from "./FactsPanel";
 import { SourcePopover } from "./SourcePopover";
 import { HistoryButton, ValueHistoryPanel } from "./ValueHistoryPanel";
@@ -110,12 +112,16 @@ function CompanyDetail({
   evidence,
   facts,
   canWrite,
+  canAdmin,
+  customisation,
 }: {
   id: string;
   records: RecordsApi;
   evidence: EvidenceApi;
   facts: FactsApi;
   canWrite: boolean;
+  canAdmin: boolean;
+  customisation?: CustomisationApi | undefined;
 }) {
   const [state, setState] = useState<
     { kind: "loading" } | { kind: "ok"; company: CompanyView } | { kind: "not_found" } | { kind: "error" }
@@ -195,6 +201,7 @@ function CompanyDetail({
         </dd>
       </dl>
       <FactsPanel api={facts} table="companies" id={c.id} />
+      {customisation && <CustomFieldsPanel object="companies" recordId={c.id} canWrite={canWrite} canAdmin={canAdmin} api={customisation} />}
       {canWrite && (
         <a className="button" href={`/companies/${c.id}/edit`}>
           Edit
@@ -296,6 +303,7 @@ export function CompaniesPage({
   records,
   evidence,
   facts,
+  customisation,
   navigate,
 }: {
   path: string;
@@ -303,6 +311,7 @@ export function CompaniesPage({
   records: RecordsApi;
   evidence: EvidenceApi;
   facts: FactsApi;
+  customisation?: CustomisationApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -325,7 +334,19 @@ export function CompaniesPage({
     return canWrite ? <CompanyForm id={null} records={records} navigate={navigate} /> : denied;
   }
   if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-  if (parts.length === 1) return <CompanyDetail id={first} records={records} evidence={evidence} facts={facts} canWrite={canWrite} />;
+  if (parts.length === 1) {
+    return (
+      <CompanyDetail
+        id={first}
+        records={records}
+        evidence={evidence}
+        facts={facts}
+        canWrite={canWrite}
+        canAdmin={role === "admin"}
+        customisation={customisation}
+      />
+    );
+  }
   if (second !== "edit") return notFound;
   return canWrite ? <CompanyForm id={first} records={records} navigate={navigate} /> : denied;
 }

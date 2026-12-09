@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, ContactView, DealView, PipelineStageView, WorkspaceRole } from "@mycrm/shared";
 import type { RecordsApi, RecordsResult, RecordsPage } from "./api";
 import { UUID } from "./ContactsPage";
+import { CustomFieldsPanel } from "./CustomFieldsPanel";
+import type { CustomisationApi } from "./customisationApi";
 
 function useFirstPage<T>(load: () => Promise<RecordsResult<RecordsPage<T>>>, deps: unknown[]): T[] {
   const [items, setItems] = useState<T[]>([]);
@@ -130,7 +132,19 @@ function DealList({ records, canWrite }: { records: RecordsApi; canWrite: boolea
   );
 }
 
-function DealDetail({ id, records, canWrite }: { id: string; records: RecordsApi; canWrite: boolean }) {
+function DealDetail({
+  id,
+  records,
+  canWrite,
+  canAdmin,
+  customisation,
+}: {
+  id: string;
+  records: RecordsApi;
+  canWrite: boolean;
+  canAdmin: boolean;
+  customisation?: CustomisationApi | undefined;
+}) {
   const { stages, companies, contacts } = useLookups(records);
   const [state, setState] = useState<
     { kind: "loading" } | { kind: "ok"; deal: DealView } | { kind: "not_found" } | { kind: "error" }
@@ -198,6 +212,7 @@ function DealDetail({ id, records, canWrite }: { id: string; records: RecordsApi
         <dt>Contact</dt>
         <dd>{contact ? contactName(contact) : ""}</dd>
       </dl>
+      {customisation && <CustomFieldsPanel object="deals" recordId={d.id} canWrite={canWrite} canAdmin={canAdmin} api={customisation} />}
       {canWrite && (
         <a className="button" href={`/deals/${d.id}/edit`}>
           Edit
@@ -342,11 +357,13 @@ export function DealsPage({
   path,
   role,
   records,
+  customisation,
   navigate,
 }: {
   path: string;
   role: WorkspaceRole;
   records: RecordsApi;
+  customisation?: CustomisationApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -370,7 +387,9 @@ export function DealsPage({
     return canWrite ? <DealForm id={null} records={records} navigate={navigate} /> : denied;
   }
   if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-  if (parts.length === 1) return <DealDetail id={first} records={records} canWrite={canWrite} />;
+  if (parts.length === 1) {
+    return <DealDetail id={first} records={records} canWrite={canWrite} canAdmin={role === "admin"} customisation={customisation} />;
+  }
   if (second !== "edit") return notFound;
   return canWrite ? <DealForm id={first} records={records} navigate={navigate} /> : denied;
 }
