@@ -47,13 +47,19 @@ A deal SHALL carry reason `overdue_tasks` when it has at least one open task pas
 - Test: `apps/api/src/capabilities/briefs/brief.db.test.ts`
 
 ### Requirement: BRF-05 At-risk deals are ranked, capped and carry their reasons
-The brief SHALL list at most 20 at-risk deals, ordered by number of reasons descending, then oldest last activity, then id, each with its reason codes, last activity kind and time, stage, company and amount.
+The brief SHALL list at most 20 at-risk deals, ordered by number of reasons descending, then oldest last activity, then id, each with its reason codes, last activity kind and time, stage, company and amount. It SHALL consider at most 200 candidate deals, chosen so that a deal with `stage_stale` or `overdue_tasks` ranks before one that only lacks record activity, and SHALL set `truncated` to true when more matched.
 
 #### Scenario: BRF-05 ranking and cap
 - **GIVEN** 25 at-risk deals, one with three reasons
 - **WHEN** the rules run
 - **THEN** 20 are returned and the three-reason deal is first
 - Test: `apps/api/src/capabilities/briefs/risk.test.ts`
+
+#### Scenario: BRF-05 mail-cleared deals do not hide an at-risk deal past the cap
+- **GIVEN** 201 deals edited 5 days ago with 20-day-old notes whose contacts sent released mail 2 days ago, and one deal edited yesterday with a recent note and an open task due yesterday
+- **WHEN** a member gets the brief
+- **THEN** `atRisk` holds only the overdue deal, with `overdue_tasks`, and `truncated` is true
+- Test: `apps/api/src/capabilities/briefs/brief.db.test.ts`
 
 ### Requirement: BRF-06 One AI sentence per at-risk deal cites the last activity
 For each of the first 10 at-risk deals the brief SHALL ask the small-tier `explain-risk` task for one sentence and return it with `reasonSource: "ai"` only when the output's `cites` equals the supplied last activity; the request SHALL carry the deal name, stage name, reason codes, day counts and last activity kind and date, and no mail or note text or email address.
@@ -64,19 +70,13 @@ For each of the first 10 at-risk deals the brief SHALL ask the small-tier `expla
 - **THEN** the deal has `reasonSource` `ai`, the sentence from the provider, and the recorded request does not contain the subject or the contact's email
 - Test: `apps/api/src/capabilities/briefs/explain.test.ts`
 
-#### Scenario: BRF-06 a citation that does not match is not returned
-- **GIVEN** a provider reply citing a different date than the last activity
-- **WHEN** a member gets the brief
-- **THEN** the deal has `reasonSource` `rules` and the model text is absent
-- Test: `apps/api/src/capabilities/briefs/explain.test.ts`
-
 ### Requirement: BRF-07 The brief survives an AI failure
 When the AI call fails for any reason (provider error, cost cap, invalid output, thrown error) the brief SHALL answer 200 with a deterministic rules sentence and `reasonSource: "rules"` for that deal.
 
 #### Scenario: BRF-07 a failing router still returns the list
-- **GIVEN** two at-risk deals and a router that rejects for the first and returns `cap_reached` for the second
+- **GIVEN** three at-risk deals and a router that rejects for the first, returns `cap_reached` for the second and cites a different date than the last activity for the third
 - **WHEN** a member gets the brief
-- **THEN** both deals are listed with `reasonSource` `rules` and a non-empty reason
+- **THEN** all three are listed with `reasonSource` `rules` and a non-empty reason, and the third's model text is absent
 - Test: `apps/api/src/capabilities/briefs/explain.test.ts`
 
 ### Requirement: BRF-08 A failed data read fails the brief closed
