@@ -1,5 +1,8 @@
 import type pg from "pg";
+import type { Actor } from "@mycrm/shared";
 import type { AiRouter } from "@mycrm/ai";
+import { withWorkspace } from "../workspaces";
+import { checkSender, checkThread } from "./tasks";
 
 export type CaptureItemInput = {
   sourceId: string;
@@ -13,11 +16,77 @@ export type CaptureStore = {
   processHeldItem(workspaceId: string, sourceId: string): Promise<void>;
 };
 
+const SYSTEM: Actor = { kind: "system", id: null };
+
 export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
-  void pool;
-  void ai;
+  const hold = (workspaceId: string, sourceId: string, senderVerdict: string | null, threadVerdict: string | null, reason: string) =>
+    withWorkspace(
+      pool,
+      workspaceId,
+      (c) =>
+        c.query(
+          `update capture_items set sender_verdict = $3, thread_verdict = $4, held_reason = $5
+           where workspace_id = $1 and source_id = $2 and status = 'held'`,
+          [workspaceId, sourceId, senderVerdict, threadVerdict, reason],
+        ),
+      SYSTEM,
+    ).then(() => undefined);
+
   return {
-    insertHeldItem: () => Promise.reject(new Error("not implemented")),
-    processHeldItem: () => Promise.reject(new Error("not implemented")),
+    async insertHeldItem(workspaceId, item) {
+      await withWorkspace(
+        pool,
+        workspaceId,
+        (c) =>
+          c.query(
+            `insert into capture_items (workspace_id, source_id, sender, subject, snippet)
+             values ($1, $2, $3, $4, $5)
+             on conflict (workspace_id, source_id) do nothing`,
+            [workspaceId, item.sourceId, item.sender, item.subject, item.snippet],
+          ),
+        SYSTEM,
+      );
+    },
+
+    async processHeldItem(workspaceId, sourceId) {
+      const row = await withWorkspace(
+        pool,
+        workspaceId,
+        async (c) =>
+          (
+            await c.query<{ sender: string; subject: string | null; snippet: string | null }>(
+              "select sender, subject, snippet from capture_items where workspace_id = $1 and source_id = $2 and status = 'held'",
+              [workspaceId, sourceId],
+            )
+          ).rows[0],
+        SYSTEM,
+      );
+      if (!row) return;
+
+      const sender = await ai.run(checkSender, { sender: row.sender }, { workspaceId });
+      if (!sender.ok) return hold(workspaceId, sourceId, null, null, sender.error);
+      if (sender.output.verdict !== "allow") return hold(workspaceId, sourceId, "hold", null, "sender");
+
+      const thread = await ai.run(
+        checkThread,
+        { subject: row.subject ?? "", snippet: row.snippet ?? "" },
+        { workspaceId },
+      );
+      if (!thread.ok) return hold(workspaceId, sourceId, "allow", null, thread.error);
+      if (thread.output.verdict !== "allow") return hold(workspaceId, sourceId, "allow", "hold", "thread");
+
+      await withWorkspace(
+        pool,
+        workspaceId,
+        (c) =>
+          c.query(
+            `update capture_items set status = 'released', sender_verdict = 'allow', thread_verdict = 'allow',
+               held_reason = null, released_at = now()
+             where workspace_id = $1 and source_id = $2 and status = 'held'`,
+            [workspaceId, sourceId],
+          ),
+        SYSTEM,
+      );
+    },
   };
 }
