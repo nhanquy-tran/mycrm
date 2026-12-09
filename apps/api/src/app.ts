@@ -19,7 +19,7 @@ import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
-import { backfillRoutes, onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
+import { backfillRoutes, firstValueRoutes, onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
 import { exclusionRoutes, pgExclusionStore, type ExclusionStore } from "./capabilities/capture";
 import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
@@ -72,6 +72,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.onboarding) {
       app.route("/", onboardingRoutes(deps.onboarding));
       app.route("/", backfillRoutes(deps.onboarding));
+      app.route("/", firstValueRoutes(deps.onboarding));
     }
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
     app.route("/", recordsRoutes(deps.workspaces.pool));

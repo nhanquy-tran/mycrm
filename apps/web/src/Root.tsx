@@ -6,6 +6,7 @@ import {
   createConnectionsApi,
   createEvidenceApi,
   createExclusionsApi,
+  createFirstValueApi,
   createInvitationsApi,
   createMergeSuggestionsApi,
   createRecordsApi,
@@ -15,6 +16,7 @@ import {
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
+  type FirstValueApi,
   type InvitationsApi,
   type MergeSuggestionsApi,
   type RecordsApi,
@@ -46,6 +48,7 @@ export type RootProps = {
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   backfill?: BackfillApi;
+  firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
   navigate?: (path: string) => void;
@@ -61,6 +64,7 @@ const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
 const defaultBackfill = createBackfillApi();
+const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
@@ -135,6 +139,7 @@ export function Root({
   onboarding = defaultOnboarding,
   connections = defaultConnections,
   backfill = defaultBackfill,
+  firstValue = defaultFirstValue,
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
   navigate = defaultNavigate,
@@ -221,7 +226,7 @@ export function Root({
   if (/^\/settings\/connections\/?$/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} />}
+        {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} firstValue={firstValue} />}
       </Shell>
     );
   }
