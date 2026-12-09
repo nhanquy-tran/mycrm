@@ -95,6 +95,16 @@ const fixtures: IsolationFixtures = {
     ]);
     return r.rows[0]?.id;
   },
+  field_values: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
+       values ($1, 'contacts', $2, 'email', 'a@t.test', 'message', 'm-1', 'q', 'model-x', 'task-x', 0.5) returning id`,
+      [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(

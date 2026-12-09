@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import type { ApiClient, MeResult } from "./api";
+import type { ApiClient, MeResult, RecordsApi } from "./api";
 import { Root } from "./Root";
 
 const acme: MeResponse = {
@@ -130,5 +130,79 @@ describe("Root", () => {
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/");
     expect(api.me).not.toHaveBeenCalled();
+  });
+});
+
+const REC_ID = "11111111-1111-4111-8111-111111111111";
+const REC_STAMP = "2026-12-01T00:00:00.000Z";
+
+function fakeRecords(): RecordsApi {
+  const contact = {
+    id: REC_ID,
+    companyId: null,
+    firstName: "Ana",
+    lastName: "Lee",
+    email: "ana@acme.test",
+    phone: null,
+    title: null,
+    createdAt: REC_STAMP,
+    updatedAt: REC_STAMP,
+  };
+  const company = { id: REC_ID, name: "Globex", domain: null, createdAt: REC_STAMP, updatedAt: REC_STAMP };
+  return {
+    listContacts: vi.fn(async () => ({ kind: "ok" as const, value: { items: [contact], next: null } })),
+    getContact: vi.fn(async () => ({ kind: "ok" as const, value: contact })),
+    createContact: vi.fn(async () => ({ kind: "ok" as const, value: contact })),
+    updateContact: vi.fn(async () => ({ kind: "ok" as const, value: contact })),
+    listCompanies: vi.fn(async () => ({ kind: "ok" as const, value: { items: [company], next: null } })),
+    getCompany: vi.fn(async () => ({ kind: "ok" as const, value: company })),
+    createCompany: vi.fn(async () => ({ kind: "ok" as const, value: company })),
+    updateCompany: vi.fn(async () => ({ kind: "ok" as const, value: company })),
+  };
+}
+
+describe("Root records routes", () => {
+  it("REC-14 the header links and routes reach the records pages", async () => {
+    const member = { ...acme, role: "member" as const };
+    const memberApi = () => fakeApi({ me: async () => ({ kind: "ok", me: member }) });
+    at("/");
+    render(<Root api={memberApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    const header = await screen.findByRole("banner");
+    expect(within(header).getByRole("link", { name: "Contacts" }).getAttribute("href")).toBe("/contacts");
+    expect(within(header).getByRole("link", { name: "Companies" }).getAttribute("href")).toBe("/companies");
+    cleanup();
+
+    at("/contacts");
+    render(<Root api={memberApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Ana Lee")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    cleanup();
+
+    at("/companies");
+    render(<Root api={memberApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Globex")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+  });
+
+  it("REC-14 a viewer reads but sees no create or edit controls", async () => {
+    const viewerApi = () => fakeApi();
+    at("/contacts");
+    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Ana Lee")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^new/i })).toBeNull();
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Contacts" })).toBeTruthy();
+    cleanup();
+
+    at(`/contacts/${REC_ID}`);
+    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Ana Lee")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /edit/i })).toBeNull();
+    cleanup();
+
+    at("/contacts/new");
+    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    await screen.findByRole("banner");
+    expect(screen.queryByLabelText(/first name/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /save|create/i })).toBeNull();
   });
 });
