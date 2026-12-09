@@ -42,6 +42,19 @@ async function messageFor(res: Response): Promise<string> {
   return STATUS_MESSAGES[res.status] ?? GENERIC;
 }
 
+const DESCRIBE_MESSAGES: Record<number, string> = {
+  400: "Enter a sentence of 1 to 500 characters.",
+  401: "Only admins can describe fields.",
+  403: "Only admins can describe fields.",
+  422: "We couldn't turn that into a field. Try describing it differently.",
+  503: "mycrm is unavailable right now. Please try again shortly.",
+};
+
+async function describeMessage(res: Response): Promise<string> {
+  if (res.status === 409) return messageFor(res);
+  return DESCRIBE_MESSAGES[res.status] ?? GENERIC;
+}
+
 export function createCustomisationApi(fetchFn: typeof fetch = (...args) => fetch(...args)): CustomisationApi {
   async function call<T>(path: string, init: RequestInit, ok: number, parse: (body: unknown) => T): Promise<CustomisationResult<T>> {
     try {
@@ -68,8 +81,16 @@ export function createCustomisationApi(fetchFn: typeof fetch = (...args) => fetc
     listFields: (object) => call(`${base}/fields?object=${encodeURIComponent(object)}`, {}, 200, fields<FieldDefinition[]>),
     createField: (input) => call(`${base}/fields`, json("POST", input), 201, (b) => b as FieldDefinition),
     deleteField: (id, confirmKey) => call(`${base}/fields/${encodeURIComponent(id)}`, json("DELETE", { confirmKey }), 204, () => null),
-    describeField: () => {
-      throw new Error("not implemented");
+    describeField: async (sentence) => {
+      try {
+        const res = await fetchFn(`${base}/fields/describe`, { credentials: "same-origin", ...json("POST", { sentence }) });
+        if (res.status !== 201) return { kind: "error", message: await describeMessage(res) };
+        const body = (await res.json()) as { id?: unknown; summary?: unknown } | null;
+        if (typeof body?.id !== "string" || typeof body.summary !== "string") return { kind: "error", message: GENERIC };
+        return { kind: "ok", value: { id: body.id, summary: body.summary } };
+      } catch {
+        return { kind: "error", message: GENERIC };
+      }
     },
     getValues: (object, recordId) =>
       call(`${base}/values/${encodeURIComponent(object)}/${encodeURIComponent(recordId)}`, {}, 200, fields<CustomValue[]>),

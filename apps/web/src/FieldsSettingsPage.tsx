@@ -24,6 +24,64 @@ export function FieldsSettingsPage({ role, customisation }: { role: WorkspaceRol
   return <AdminFields customisation={customisation} />;
 }
 
+function DescribeFieldForm({ customisation }: { customisation: CustomisationApi }) {
+  const [sentence, setSentence] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [proposed, setProposed] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (pending) return;
+    const trimmed = sentence.trim();
+    setProposed(null);
+    if (trimmed === "") {
+      setError("Enter a sentence first.");
+      return;
+    }
+    setError(null);
+    setPending(true);
+    const r = await customisation.describeField(trimmed);
+    setPending(false);
+    if (r.kind === "ok") {
+      setProposed(r.value.summary);
+      setSentence("");
+    } else setError(r.kind === "error" ? r.message : "Something went wrong. Please try again.");
+  };
+
+  return (
+    <>
+      <h2>Describe a field</h2>
+      <form onSubmit={(e) => void submit(e)}>
+        <label>
+          Describe the field you want
+          <textarea
+            maxLength={500}
+            value={sentence}
+            onChange={(e) => {
+              setSentence(e.target.value);
+              setError(null);
+            }}
+          />
+        </label>
+        <button type="submit" className="button" disabled={pending}>
+          Describe field
+        </button>
+      </form>
+      {error !== null && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {proposed !== null && (
+        <p role="status">
+          {`Proposed: ${proposed}. Waiting for approval in the inbox.`} <a href="/inbox">Open the inbox</a>
+        </p>
+      )}
+    </>
+  );
+}
+
 function AdminFields({ customisation }: { customisation: CustomisationApi }) {
   const [object, setObject] = useState<CustomFieldObject>("contacts");
   const [list, setList] = useState<ListState>({ kind: "loading" });
@@ -193,6 +251,7 @@ function AdminFields({ customisation }: { customisation: CustomisationApi }) {
           )}
         </div>
       )}
+      <DescribeFieldForm customisation={customisation} />
       <h2>Add a field</h2>
       <form onSubmit={(e) => void add(e)}>
         <label>
