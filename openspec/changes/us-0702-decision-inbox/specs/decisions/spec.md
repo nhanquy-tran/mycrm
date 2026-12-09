@@ -25,15 +25,15 @@ The database SHALL have a `proposals` table with forced RLS, a `workspace_id` te
 - **THEN** the answers are 400 `invalid_cursor` and 400 `invalid_request` (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
 
 ### Requirement: DEC-32 Approve runs the class handler in the same transaction
-`POST /proposals/:id/approve` SHALL, on a `pending` proposal, set `approved` with `decided_by` and `decided_at`, check `admit` for the deciding person and the proposal's class, run the handler registered for that class on the same transaction, set `done` and answer 200; the status change MUST use `where status = 'pending'`.
+`POST /proposals/:id/approve` SHALL, inside the workspace transaction with the session person as actor, on a `pending` proposal, set `approved` with `decided_by` and `decided_at`, call `admit` on the same transaction for the deciding person and the proposal's class, treat both `run` and `propose` as allowed (the person's approval is the decision), run the handler registered for that class on the same transaction, set `done` and answer 200; the status change MUST use `where status = 'pending'`.
 
-#### Scenario: DEC-32 approve runs the handler once and ends done
-- **GIVEN** a `pending` proposal with a registered handler that writes a marker row
-- **WHEN** a member approves it, and two members approve another proposal at the same time
-- **THEN** the first ends `done` with `decided_by` set and the marker written; of the two concurrent calls one answers 200 and the other 409 `not_pending`, and the handler ran once (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+#### Scenario: DEC-32 approve runs the handler once and ends done, external send included
+- **GIVEN** a `pending` `internal_write` proposal and a `pending` `external_send` proposal, each with a registered handler that writes a marker row
+- **WHEN** a member approves both, and two members approve another proposal at the same time
+- **THEN** both end `done` with `decided_by` set and their markers written (the `external_send` one although `admit` answered propose); of the two concurrent calls one answers 200 and the other 409 `not_pending`, and the handler ran once (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
 
 ### Requirement: DEC-33 A failed approval leaves the proposal pending
-If the handler throws, no handler is registered for the class, or `admit` refuses the person, the system MUST roll the unit back: the proposal stays `pending`, nothing the handler wrote persists, and the answer is 503 `handler_failed`, 409 `no_handler` or 403 `admission_refused`.
+If the handler throws, no handler is registered for the class, or `admit` refuses the person, the system MUST roll the unit back: the proposal stays `pending`, nothing the handler wrote persists, and the answer is 503 `handler_failed`, 409 `no_handler`, 403 `admission_refused` for the refuse reasons `role`, `not_a_member`, `unknown_class` and `workspace_mismatch`, or 503 `unavailable` for the refuse reason `unavailable`.
 
 #### Scenario: DEC-33 handler failure, missing handler and refused admission change nothing
 - **GIVEN** `pending` proposals whose handler throws after writing, with no handler, and for `delete` approved by a member
@@ -77,13 +77,13 @@ The inbox routes SHALL answer 401 without a session and 403 to a viewer for ever
 - **WHEN** a member rejects it with a body naming another user as `decided_by`, a past `decided_at` and another `workspace_id`
 - **THEN** `decided_by` is the member, `decided_at` is now and the workspace is unchanged (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
 
-### Requirement: DEC-38 Proposals are isolated per workspace
-Proposals SHALL be visible and changeable only inside their workspace, and with no tenant set the app role MUST see and change no rows.
+### Requirement: DEC-38 Proposals are isolated per workspace and decided rows stay fixed
+Proposals SHALL be visible and changeable only inside their workspace, and with no tenant set the app role MUST see and change no rows. The app role MUST be able to update only `status`, `decided_by` and `decided_at`, and the database MUST allow only the status changes `pending` to `approved` or `rejected` and `approved` to `done`, with `decided_by` and `decided_at` set when a row leaves `pending`.
 
-#### Scenario: DEC-38 another workspace and no tenant see nothing
-- **GIVEN** proposals in workspaces A and B
-- **WHEN** the app role reads and updates as workspace A, then with no tenant set
-- **THEN** A sees only its rows, B's update changes 0 rows, and no tenant sees 0 rows (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+#### Scenario: DEC-38 another workspace and no tenant see nothing, and a done row cannot be reopened or rewritten
+- **GIVEN** proposals in workspaces A and B, and a `done` proposal in A
+- **WHEN** the app role reads and updates as workspace A, then with no tenant set, then as A sets the `done` row's status to `pending` and, separately, changes its `payload`
+- **THEN** A sees only its rows, B's update changes 0 rows, no tenant sees 0 rows, the status change fails with a check violation, the `payload` change fails with permission denied, and the row is unchanged (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
 
 ### Requirement: DEC-39 A database failure answers 503 and decides nothing
 If the database fails on any inbox route, the system MUST answer 503 `unavailable` and leave every proposal unchanged.
