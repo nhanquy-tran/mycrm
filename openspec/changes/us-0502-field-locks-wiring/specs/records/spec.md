@@ -22,17 +22,18 @@ A POST or PATCH that answers 400, 403, 404 or 503 MUST leave no person edit and 
 - **THEN** the answers are 403, 404, 400, 503 and 503, no person edit exists, the contact is unchanged and no new contact exists
 
 ### Requirement: EVD-74 applyAiValue writes the column when the field is not locked
-`applyAiValue` SHALL append the evidence value through the evidence transaction form and, when the field has no person edit, write the value to the record column. Given a caller's client inside `withWorkspace`, it SHALL run on that client in the caller's transaction and open none of its own.
+`applyAiValue` SHALL append the evidence value through the evidence transaction form and, when the field has no person edit, write the value to the record column. It MUST decide the lock from person edits only, never by comparing AI evidence rows, so the last AI value applied under the row lock is the column value whatever the evidence timestamps. Given a caller's client inside `withWorkspace`, it SHALL run on that client in the caller's transaction and open none of its own.
 
-#### Scenario: EVD-74 an AI value for an unlocked field is stored and applied
-- **GIVEN** a contact whose `title` has no person edit
-- **WHEN** `applyAiValue` is called for `title` with full evidence
-- **THEN** one evidence row exists, the contact's `title` holds the value, and the result is `{ applied: true }`
+#### Scenario: EVD-74 an AI write applies even when an earlier-started transaction writes last
+- **GIVEN** a contact whose `title` has no person edit, and a transaction T1 opened with `withWorkspace` before any write
+- **WHEN** `applyAiValue` writes `title` `CEO` in its own transaction and commits, then `applyAiValue` writes `title` `CTO` on T1's client and T1 commits
+- **THEN** both results are `{ applied: true }`, two evidence rows exist, and `title` is `CTO` although T1's evidence row has the older `created_at`
 
-#### Scenario: EVD-74 on a caller's client the AI write joins the caller's transaction
+#### Scenario: EVD-74 two AI writes on a caller's client join the caller's transaction
 - **GIVEN** a contact whose `title` has no person edit and a test transaction opened with `withWorkspace` for its workspace
-- **WHEN** `applyAiValue` is called for `title` with that client, the test reads the contact on the same client, then rolls the transaction back
-- **THEN** the read inside the transaction shows the AI value, and after the rollback no evidence row exists and `title` is unchanged
+- **WHEN** `applyAiValue` is called twice for `title` with that client, `A` then `B`, the test reads the contact on the same client, then rolls the transaction back
+- **THEN** both results are `{ applied: true }`, the read inside the transaction shows `B`, and after the rollback no evidence row exists and `title` is unchanged
+
 ### Requirement: EVD-75 A person's edit wins and stays over later AI writes
 When a field has a person edit, `applyAiValue` MUST append the evidence value but MUST NOT change the record column, and a person's edit after an AI value MUST replace it, including a cleared field.
 
@@ -50,11 +51,11 @@ When a field has a person edit, `applyAiValue` MUST append the evidence value bu
 - **THEN** both finish and the contact's `title` is M's value
 
 ### Requirement: EVD-77 applyAiValue validates before it writes
-`applyAiValue` MUST reject an unknown field, a value the records POST and PATCH validation helper rejects for that field (non-uuid `companyId`, an `amount` not matching `^\d{1,12}(\.\d{1,2})?$`, empty `firstName`) or missing evidence, before any query, and write no evidence and no column.
+`applyAiValue` MUST reject a call without `options.admitted` set to `true`, an unknown field, a value the records POST and PATCH validation helper rejects for that field (non-uuid `companyId`, an `amount` not matching `^\d{1,12}(\.\d{1,2})?$`, empty `firstName`) or missing evidence, before any query, and write no evidence and no column.
 
 #### Scenario: EVD-77 an invalid AI value writes nothing
 - **GIVEN** a contact and a deal
-- **WHEN** `applyAiValue` is called with `first_name`, with `companyId` `nope`, with `amount` `abc` and `1.234`, and with an empty quote
+- **WHEN** `applyAiValue` is called without `admitted`, with `first_name`, with `companyId` `nope`, with `amount` `abc` and `1.234`, and with an empty quote
 - **THEN** each call rejects and no evidence row, column change or audit event exists
 
 ### Requirement: EVD-78 applyAiValue fails closed

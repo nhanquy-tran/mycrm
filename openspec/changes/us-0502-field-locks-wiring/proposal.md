@@ -27,6 +27,7 @@ Touches: evidence, records
 ## Impact
 
 - Changed: `apps/api/src/capabilities/evidence/` (store, index), `apps/api/src/capabilities/records/` (routes, new `ai-value.ts`, index).
-- Order: builds after #65 (store), #57 and #58 (routes, and #58's shared validation helper); #118 builds before #76. #96 is unaffected: no trigger or function changes.
-- #76 (spec PR #117): must call `applyAiValue` with its transaction client instead of its own evidence writer export and winner read (design, Contracts).
+- Order: the build is blocked until #58 merges (build PR #123: the deals table, its routes and `readFields` in `records/helpers.ts`); it also builds after #65 (store) and #57, and before #76. #96 is unaffected: no trigger or function changes.
+- #76 (spec PR #117): must call `applyAiValue` with its transaction client and `admitted: true` instead of its own evidence writer export and winner read (design, Contracts), with a task to switch the marker to the admission call when US-0701 lands.
+- US-0701 (admission function): replaces the `admitted` marker with the admission call (design, Admission).
 - #67 (`us-0504-review-queue`): its EVD-43 scenario uses `deals` as the rejected `record_table`; with `deals` in `RECORD_TABLES` it must use `tasks` instead (never a record table in this change). If #67 is built first, this change's builder swaps that one test input from `deals` to `tasks`, keeping the assertion.
