@@ -3,3 +3,5 @@ export type { AdmitRequest } from "./admit";
 export { decisionsRoutes } from "./routes";
 export { createProposal, registerHandler, StaleProposalError } from "./proposals";
 export type { ProposalInput, ProposalHandler, StoredProposal } from "./proposals";
+export { registerUndo, recordDone, UndoConflict } from "./undo";
+export type { UndoFunction, DoneInput } from "./undo";

@@ -19,7 +19,7 @@ export type StoredProposal = {
   status: ProposalStatus;
 };
 
-export type ProposalHandler = (client: pg.PoolClient, proposal: StoredProposal) => Promise<void>;
+export type ProposalHandler = (client: pg.PoolClient, proposal: StoredProposal) => Promise<void> | Promise<{ inverse: Record<string, unknown> }>;
 
 const REASON_CODE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
