@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pgEntityResolver } from "./index";
-import { enabled, useDatabase } from "./testkit";
+import { enabled, useDatabase } from "./testkit.test";
 
 describe.skipIf(!enabled)("entity resolution isolation", () => {
   const kit = useDatabase();

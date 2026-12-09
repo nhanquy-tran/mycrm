@@ -61,12 +61,12 @@ function scanSource(text: string, file: string): Hit[] {
 const CONTEXT = "api/src/capabilities/workspaces/context.ts";
 // each entry: the one reason the file may do what the rule forbids
 const ALLOWLIST: Record<string, string[]> = {
-  "pool-call": [CONTEXT, "api/src/capabilities/entity-resolution/testkit.ts"], // the helpers own pool.connect; the testkit is a test-only database helper
+  "pool-call": [CONTEXT], // the helpers own pool.connect
   "reset-role": [CONTEXT],
   "set-role": [CONTEXT], // set local role mycrm_app
   "set-session-authorization": [CONTEXT],
   "set-app-setting": [CONTEXT], // set_config('app.workspace_id', ...)
-  "create-pool-import": ["api/src/main.ts", "worker/src/main.ts", "api/src/capabilities/entity-resolution/testkit.ts"], // entry points build the owner pool; the testkit builds one for tests
+  "create-pool-import": ["api/src/main.ts", "worker/src/main.ts"], // entry points build the owner pool
   "pg-import": [],
 };
 

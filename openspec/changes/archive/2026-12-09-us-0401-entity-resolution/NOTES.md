@@ -39,3 +39,8 @@ Four failures, all verdict **test** (the code behaves as the spec says). `npm ru
 ## Docs to update
 
 - `docs/architecture.md` / capability list: add `entity-resolution` (identity table, resolver contract).
+
+## Lead fix (PR #136)
+
+- `testkit.ts` renamed to `testkit.test.ts` (excluded from the run in `apps/api/vitest.config.ts`): it is test code, so the module-boundary gate and the WSP-03 scan skip it like every other test helper. The WSP-03 allowlist entries for it are reverted.
+- ENT-08: the audit count is taken before the resolver calls and must be unchanged afterwards (lead-approved; `newWorkspace()` writes one audit row).

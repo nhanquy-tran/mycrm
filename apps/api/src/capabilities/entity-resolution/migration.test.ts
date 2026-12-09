@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkAuditCoverage } from "../audit";
-import { enabled, useDatabase } from "./testkit";
+import { enabled, useDatabase } from "./testkit.test";
 
 describe.skipIf(!enabled)("entity-resolution migration", () => {
   const kit = useDatabase();

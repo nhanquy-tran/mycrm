@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InvalidAddressError, pgEntityResolver } from "./index";
-import { enabled, useDatabase } from "./testkit";
+import { enabled, useDatabase } from "./testkit.test";
 
 describe.skipIf(!enabled)("entity resolution (database)", () => {
   const kit = useDatabase();
@@ -95,10 +95,11 @@ describe.skipIf(!enabled)("entity resolution (database)", () => {
     const ws = await kit.newWorkspace();
     const long = `${"a".repeat(246)}@acme.com`;
     expect(long).toHaveLength(255);
+    const auditBefore = await kit.count("audit_events", ws);
     for (const address of ["nope", "a@b@c.com", "@acme.com", "ana@", long]) {
       await expect(resolver().resolveParticipant(input(ws, address))).rejects.toBeInstanceOf(InvalidAddressError);
     }
     for (const table of ["contacts", "companies", "entity_identities"]) expect(await kit.count(table, ws)).toBe(0);
-    expect(await kit.count("audit_events", ws, "table_name in ('contacts','companies','entity_identities')")).toBe(0);
+    expect(await kit.count("audit_events", ws)).toBe(auditBefore);
   });
 });

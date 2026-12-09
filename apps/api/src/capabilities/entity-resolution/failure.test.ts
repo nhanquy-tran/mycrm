@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { pgEntityResolver } from "./index";
-import { enabled, useDatabase } from "./testkit";
+import { enabled, useDatabase } from "./testkit.test";
 
 // wraps a pool so any insert into entity_identities fails
 const failingPool = (pool: pg.Pool): pg.Pool =>
