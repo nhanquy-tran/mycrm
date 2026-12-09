@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "@mycrm/shared";
 import { createApiClient, createInvitationsApi, type ApiClient, type InvitationsApi } from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
+import { AuditPage } from "./AuditPage";
 import { MembersPage } from "./MembersPage";
 import { SignInPage } from "./SignInPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
@@ -96,6 +97,13 @@ export function Root({ api = defaultApi, invitations = defaultInvitations, navig
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <MembersPage role={me.role} invitations={invitations} />}
+      </Shell>
+    );
+  }
+  if (location.path === "/audit") {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <AuditPage role={me.role} api={api} />}
       </Shell>
     );
   }

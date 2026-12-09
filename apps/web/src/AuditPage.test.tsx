@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { AuditEventView, MeResponse, WorkspaceRole } from "@mycrm/shared";
 import type { ApiClient, AuditResult } from "./api";
 import { Root } from "./Root";
@@ -45,6 +45,13 @@ function setup(role: WorkspaceRole, auditEvents: ApiClient["auditEvents"], path 
 
 const dataRows = () => screen.getAllByRole("row").length - 1;
 
+function at<T>(list: readonly T[], index: number): T {
+  const item = list.at(index);
+  if (item === undefined) throw new Error(`no item at ${index}`);
+  return item;
+}
+const queryOfCall = (mock: Mock<ApiClient["auditEvents"]>, index: number) => at(mock.mock.calls, index)[0];
+
 afterEach(cleanup);
 
 describe("AuditPage", () => {
@@ -59,11 +66,11 @@ describe("AuditPage", () => {
     await screen.findByText("Sam Lee");
     expect(dataRows()).toBe(3);
     const rows = screen.getAllByRole("row").slice(1);
-    expect(within(rows[0]!).getByText("Sam Lee")).toBeTruthy();
-    expect(within(rows[0]!).getByText("name, slug")).toBeTruthy();
-    expect(within(rows[0]!).getByText("row-1")).toBeTruthy();
-    expect(within(rows[1]!).getByText("Agent")).toBeTruthy();
-    expect(within(rows[2]!).getByText("System")).toBeTruthy();
+    expect(within(at(rows, 0)).getByText("Sam Lee")).toBeTruthy();
+    expect(within(at(rows, 0)).getByText("name, slug")).toBeTruthy();
+    expect(within(at(rows, 0)).getByText("row-1")).toBeTruthy();
+    expect(within(at(rows, 1)).getByText("Agent")).toBeTruthy();
+    expect(within(at(rows, 2)).getByText("System")).toBeTruthy();
   });
 
   it("WSP-90 a person who left shows as a former member", async () => {
@@ -82,7 +89,7 @@ describe("AuditPage", () => {
     fireEvent.change(await screen.findByLabelText("Table"), { target: { value: "invitations" } });
 
     await waitFor(() => expect(dataRows()).toBe(1));
-    const last = auditEvents.mock.calls.at(-1)![0];
+    const last = queryOfCall(auditEvents, -1);
     expect(last).toEqual(expect.objectContaining({ actorKind: "system", table: "invitations" }));
     expect(last.before).toBeUndefined();
     expect(window.location.search).toBe("?actorKind=system&table=invitations");
@@ -97,7 +104,7 @@ describe("AuditPage", () => {
     expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("2026-12-01");
     expect((screen.getByLabelText("To") as HTMLInputElement).value).toBe("2026-12-09");
     // start of 1 December and end of 9 December in the browser's time zone
-    expect(auditEvents.mock.calls[0]![0]).toEqual(
+    expect(queryOfCall(auditEvents, 0)).toEqual(
       expect.objectContaining({
         actorKind: "agent",
         from: new Date(2026, 11, 1, 0, 0, 0, 0).toISOString(),
@@ -116,7 +123,7 @@ describe("AuditPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
 
     await waitFor(() => expect(dataRows()).toBe(60));
-    expect(auditEvents.mock.calls[1]![0]).toEqual(expect.objectContaining({ before: "c50" }));
+    expect(queryOfCall(auditEvents, 1)).toEqual(expect.objectContaining({ before: "c50" }));
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
@@ -131,7 +138,7 @@ describe("AuditPage", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(dataRows()).toBe(50);
-    expect(auditEvents.mock.calls[1]![0]).toEqual(expect.objectContaining({ before: "c50" }));
+    expect(queryOfCall(auditEvents, 1)).toEqual(expect.objectContaining({ before: "c50" }));
   });
 
   it("WSP-93 a member gets the admins-only message", async () => {

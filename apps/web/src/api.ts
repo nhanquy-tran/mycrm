@@ -63,8 +63,24 @@ export type ApiClient = {
 
 export function createApiClient(fetchFn: typeof fetch = (...args) => fetch(...args)): ApiClient {
   return {
-    async auditEvents() {
-      throw new Error("not implemented");
+    async auditEvents(query) {
+      const p = new URLSearchParams();
+      if (query.actorKind) p.set("actorKind", query.actorKind);
+      if (query.table) p.set("table", query.table);
+      if (query.from) p.set("from", query.from);
+      if (query.to) p.set("to", query.to);
+      if (query.before) p.set("before", query.before);
+      p.set("limit", "50");
+      try {
+        const res = await fetchFn(`/api/audit?${p.toString()}`, { credentials: "same-origin" });
+        if (res.status === 403) return { kind: "forbidden" };
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { events: AuditEventView[]; nextCursor: string | null };
+        if (!Array.isArray(body.events)) return { kind: "error" };
+        return { kind: "ok", events: body.events, nextCursor: body.nextCursor ?? null };
+      } catch {
+        return { kind: "error" };
+      }
     },
     async me() {
       try {
