@@ -25,6 +25,7 @@ import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
 import { decisionsRoutes } from "./capabilities/decisions";
+import type { BriefDeps } from "./capabilities/briefs";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -38,6 +39,7 @@ export type Deps = {
   connections?: ConnectionDeps;
   aiSettings?: AiSettingsDeps;
   onboarding?: OnboardingDeps;
+  briefs?: BriefDeps;
   captureExclusions?: ExclusionStore;
   routes?: (app: Hono<AppEnv>) => void;
 };
