@@ -1,5 +1,5 @@
 Depends on: #166
-Touches: agent-surface, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/capabilities/decisions/admit.ts, packages/shared/src/index.ts, apps/web/src/Root.tsx, apps/web/src/WorkspaceHeader.tsx, apps/web/src/api.ts
+Touches: agent-surface, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/capabilities/decisions/admit.ts, packages/shared/src/index.ts, apps/web/src/Root.tsx, apps/web/src/WorkspaceHeader.tsx, apps/web/src/api.ts, packages/db/migrations, packages/db/src/isolation.db.test.ts, docs/decisions/README.md, docs/decisions/0011-agent-tokens.md, docs/platform-notes.md
 
 Story: US-1202
 Feature: F-12

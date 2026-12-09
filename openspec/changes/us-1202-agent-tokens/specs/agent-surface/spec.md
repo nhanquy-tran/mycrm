@@ -60,12 +60,12 @@ The create route MUST answer 400 `invalid_request` for a malformed body, a name 
 - **THEN** the answers are propose, refuse `role`, refuse `not_a_member`, refuse `token_invalid`, refuse `token_invalid` and refuse `token_invalid` (test: `apps/api/src/capabilities/decisions/admit-token.test.ts`)
 
 ### Requirement: AGT-08 Tokens are isolated, owner-bound and immutable
-Rows of `agent_tokens` SHALL be visible and writable only inside their workspace and only to their owner or a workspace admin; a person MUST be able to insert only a row owned by themselves while an admin or member; with no workspace set a query MUST see nothing, and the app role MUST NOT be able to update any column but `revoked_at`.
+Rows of `agent_tokens` SHALL be visible and writable only inside their workspace and only to their owner or a workspace admin; a person MUST be able to insert only a row owned by themselves while an admin or member; with no workspace set a query MUST see nothing, and the app role MUST NOT update any column but `revoked_at`, nor clear or change it once set.
 
 #### Scenario: AGT-08 another workspace sees nothing and scopes cannot be widened
 - **GIVEN** workspaces A and B, a token of member M1 in A, a second member M2 and an admin in A
-- **WHEN** a query runs as B, with no tenant, as B inserting with A's id, as M2 inserting a row with M1's `user_id`, as M2 selecting and setting `revoked_at` on M1's token, as the admin selecting it, and as M1 updating `scopes` and `user_id`
-- **THEN** B and the unset query see no rows, both inserts fail with `42501`, M2 sees no row and updates none, the admin sees the row, and both updates fail with a permission error (test: `apps/api/src/capabilities/agent-surface/tokens.db.test.ts`)
+- **WHEN** a query runs as B, with no tenant, as B inserting with A's id, as M2 inserting a row with M1's `user_id`, as M2 selecting and setting `revoked_at` on M1's token, as the admin selecting it, as M1 updating `scopes` and `user_id`, and as M1 setting `revoked_at = null` on a revoked token of theirs
+- **THEN** B and the unset query see no rows, both inserts fail with `42501`, M2 sees no row and updates none, the admin sees the row, both column updates fail with a permission error, and the un-revoke matches no row (test: `apps/api/src/capabilities/agent-surface/tokens.db.test.ts`)
 
 ### Requirement: AGT-09 The settings page creates and revokes tokens
 `AgentTokensPage` SHALL list the person's tokens, create one with chosen scopes showing the secret once, and revoke one, showing an error line when a call fails; the workspace header SHALL link to it for admins and members.
