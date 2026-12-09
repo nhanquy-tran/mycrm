@@ -33,7 +33,7 @@ The decisions capability holds each workspace's autonomy level per action class 
 - **THEN** both answers are propose (test: `apps/api/src/capabilities/decisions/admit.test.ts`)
 
 ### Requirement: DEC-04 Admission checks the role of a person
-For a person actor `admit` SHALL read the role from `workspace_members` and refuse a non-member with `not_a_member`, a viewer for every class but `read` with `role`, and a member for `delete` and `settings` with `role`; an allowed person gets `run`.
+For a person actor `admit` SHALL read the role from `workspace_members` in the same statement and under the same tenant setting as the stored level, never from a passed or cached role, and refuse a non-member with `not_a_member`, a viewer for every class but `read` with `role`, and a member for `delete` and `settings` with `role`; an allowed person gets `run`.
 
 #### Scenario: DEC-04 roles limit what a person may do
 - **GIVEN** an admin, a member, a viewer and a user outside the workspace
@@ -41,12 +41,17 @@ For a person actor `admit` SHALL read the role from `workspace_members` and refu
 - **THEN** the viewer is refused `merge` and `delete`, the member is refused `delete`, the admin runs all three and the outsider is refused all (test: `apps/api/src/capabilities/decisions/admit.test.ts`)
 
 ### Requirement: DEC-05 Admission fails closed
-`admit` SHALL return `refuse` with reason `unknown_class` for an unknown class and `unavailable` when a database read fails, and MUST NOT throw or return `run` in either case.
+`admit` SHALL return `refuse` with reason `unknown_class` for an unknown class, `unavailable` when a database read fails, and `workspace_mismatch` when the transaction's `app.workspace_id` is unset or differs from `workspaceId`; it MUST read that setting in the same statement as the role and level, MUST NOT fall back to the defaults for a missing tenant, and MUST NOT throw or return `run` in any of these cases.
 
 #### Scenario: DEC-05 a failing read or an unknown class refuses
 - **GIVEN** a client whose query throws, and a class name `shred`
 - **WHEN** `admit` runs for an agent with each
 - **THEN** both answers are refuse with `unavailable` and `unknown_class`, with no exception (test: `apps/api/src/capabilities/decisions/admit.test.ts`)
+
+#### Scenario: DEC-05 a missing or different tenant refuses instead of using defaults
+- **GIVEN** workspaces A and B, with `internal_write` set to `off` in A
+- **WHEN** `admit` runs for an agent, `workspaceId` A and `internal_write` on a real app-role transaction with no tenant set, then with tenant B, then with tenant A
+- **THEN** the first two answers are refuse `workspace_mismatch` (not the `do_and_tell` default) and the third is refuse with level `off` (test: `apps/api/src/capabilities/decisions/decisions.db.test.ts`)
 
 ### Requirement: DEC-06 Admins read all settings
 `GET /settings/autonomy` SHALL return all eight classes with level and `source` (`default` or `set`) for admins only; no session MUST answer 401, a member or viewer 403 and a database failure 503.
@@ -61,8 +66,8 @@ For a person actor `admit` SHALL read the role from `workspace_members` and refu
 
 #### Scenario: DEC-07 a PUT is stored, audited and repeatable
 - **GIVEN** an admin
-- **WHEN** the admin sends the same PUT twice and two concurrent PUTs with different levels
-- **THEN** one row exists with the last level, `updated_by` is the admin and the audit log holds events with actor kind `person` (test: `apps/api/src/capabilities/decisions/decisions.db.test.ts`)
+- **WHEN** the admin sends the same PUT for `merge` twice and two concurrent PUTs for `merge` with different levels
+- **THEN** one row exists with the last level, `updated_by` is the admin and the audit log holds events for table `autonomy_settings` with `row_id` `merge`, the workspace's id and actor kind `person` with the admin's id (test: `apps/api/src/capabilities/decisions/decisions.db.test.ts`)
 
 #### Scenario: DEC-07 a member cannot change a level
 - **GIVEN** a member session
