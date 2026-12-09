@@ -1,24 +1,24 @@
 ## Purpose
 
-The evidence ledger stores every AI-written field value with the evidence that backs it so a member can check any value (ADR-0004). This capability also lets a member read a field's value history over HTTP and see it on record pages.
+The evidence ledger stores every AI-written field value with the evidence that backs it so a member can check any value (ADR-0004). This capability also lets a member read a field's full value history, AI values and person edits, over HTTP and see it on record pages.
 
 ## ADDED Requirements
 
-### Requirement: EVD-30 A field's value history is returned newest first with evidence
-`GET /records/:table/:id/fields/:field/history` SHALL return the field's AI-written values newest first, each with `value`, `sourceType`, `sourceId`, `quote`, `model`, `task`, `confidence` (a number) and `createdAt`, in keyset pages on `(created_at, id)` with a `next` cursor.
+### Requirement: EVD-30 A field's value history is returned newest first with evidence and person edits
+`GET /records/:table/:id/fields/:field/history` SHALL return the field's AI-written values (`field_values`) and person edits (`person_edits`) merged newest first, in keyset pages on `(created_at, id)` with a `next` cursor. An entry with `kind` `ai` SHALL have `value`, `sourceType`, `sourceId`, `quote`, `model`, `task`, `confidence` (a number) and `createdAt`; an entry with `kind` `person` SHALL have `value`, `editedBy` and `createdAt` and no quote, model or confidence.
 
-#### Scenario: EVD-30 history lists values newest first with evidence
-- **GIVEN** a contact with three `field_values` rows for `email` and one for `phone`
+#### Scenario: EVD-30 history merges AI values and person edits newest first
+- **GIVEN** a contact with, for `email` in time order, an AI value, a person edit, then a later AI value, and one AI value for `phone`
 - **WHEN** a member requests the `email` history
-- **THEN** the response is 200 with the three `email` entries newest first, each with its evidence and a numeric `confidence`, and `next` null
+- **THEN** the response is 200 with three `email` entries newest first: `ai` with its evidence and a numeric `confidence`, `person` with `editedBy` and no `quote`, `model` or `confidence`, then `ai`; and `next` null
 
-#### Scenario: EVD-30 history pages at the limit without repeats and a bad cursor answers 400
-- **GIVEN** five `email` values and `limit=2`
-- **WHEN** the member follows `next` until it is null, then sends a malformed cursor
-- **THEN** the pages hold 2, 2 and 1 distinct entries in order, and the malformed cursor answers 400 `invalid_cursor`
+#### Scenario: EVD-30 history pages across both tables without repeats and a bad cursor answers 400
+- **GIVEN** three AI values and two person edits for `email`, interleaved in time, and `limit=2`
+- **WHEN** the member follows `next` until it is null, then sends a cursor whose time is not an ISO timestamp and one whose id is not a uuid
+- **THEN** the pages hold 2, 2 and 1 distinct entries in `(created_at, id)` descending order, and both bad cursors answer 400 `invalid_cursor` without a query
 
 ### Requirement: EVD-31 Invalid input and store failures have a clear answer
-The route SHALL answer 404 `not_found` for a non-uuid `:id`, a `:table` other than `contacts` or `companies` and a `:field` outside that table's fields, 400 `invalid_request` for a bad `limit`, 401 without a session and 503 `unavailable` on a database failure, and SHALL run no query for the 404 cases.
+The route SHALL answer 404 `not_found` for a non-uuid `:id`, a `:table` other than `contacts` or `companies` and a `:field` outside that table's fields, 400 `invalid_request` for a bad `limit`, 400 `invalid_cursor` for a malformed cursor, 401 without a session and 503 `unavailable` on a database failure, and SHALL run no query for the 404 and 400 cases.
 
 #### Scenario: EVD-31 bad id, table, field and limit answer 404 and 400 without a query
 - **GIVEN** a signed-in member and a pool whose `connect` is a spy
@@ -39,10 +39,10 @@ The route SHALL be readable by every signed-in role, including `viewer`.
 - **THEN** the response is 200 with that entry
 
 ### Requirement: EVD-33 History is isolated per workspace and empty when nothing exists
-The route SHALL return only rows of the session's workspace and SHALL answer 200 with an empty page for a record with no values.
+The route SHALL return only rows of the session's workspace, from both `field_values` and `person_edits`, and SHALL answer 200 with an empty page for a record with no values.
 
 #### Scenario: EVD-33 another workspace's values and a record with none give an empty page
-- **GIVEN** workspace B has `email` values for record R, and workspace A has none, connected as `mycrm_app`
+- **GIVEN** workspace B has an `email` AI value and an `email` person edit for record R, and workspace A has none, connected as `mycrm_app`
 - **WHEN** a member of A requests the `email` history of R, and of a record id that does not exist
 - **THEN** both answer 200 with `items` empty and `next` null
 
@@ -55,25 +55,25 @@ The route SHALL return only rows of the session's workspace and SHALL answer 200
 - **THEN** the results are ok with the page, then an error with a message each, and nothing throws
 
 ### Requirement: EVD-35 The history panel shows entries, empty and error states
-`ValueHistoryPanel` SHALL list each entry's value, confidence, model, source type, time and quote, offer "Load more" while `next` is set, show "No AI-written values for this field yet." when empty, and show an alert with Retry on a failed first load.
+`ValueHistoryPanel` SHALL list each AI entry's value, confidence, model, source type, time and quote and each person entry's value, "Edited by a person" and time, offer "Load more" while `next` is set, show "No values for this field yet." when empty, and show an alert with Retry on a failed first load.
 
 #### Scenario: EVD-35 the panel lists entries and loads more
-- **GIVEN** a client returning two entries with a `next` cursor, then one more
+- **GIVEN** a client returning a person entry and an AI entry with a `next` cursor, then one more AI entry
 - **WHEN** the panel opens and the member clicks "Load more"
-- **THEN** it shows the two entries with value, confidence as a percentage, model, source type and quote, then three entries, and no "Load more" button
+- **THEN** it shows the person entry with its value and "Edited by a person" and no confidence, the AI entry with value, confidence as a percentage, model, source type and quote, then three entries, and no "Load more" button
 
 #### Scenario: EVD-35 the panel shows a retryable error and the empty state
 - **GIVEN** a client that first fails, then returns an empty page
 - **WHEN** the panel opens and the member clicks Retry
-- **THEN** an alert with Retry is shown first, then "No AI-written values for this field yet."
+- **THEN** an alert with Retry is shown first, then "No values for this field yet."
 
 ### Requirement: EVD-36 Detail pages open the panel per field
-The contact and company detail pages SHALL show a "History" button on each field that opens the panel for that field and closes any other open panel.
+The contact and company detail pages SHALL show a "History" button on each field that opens the panel for that field, requested by its column name, and closes any other open panel.
 
 #### Scenario: EVD-36 the History button on a contact field opens that field's panel
 - **GIVEN** the contact detail page with a fake client
-- **WHEN** the member clicks "History" on `email`, then on `phone`
-- **THEN** the client was asked for `email` then `phone`, and only the `phone` panel is shown
+- **WHEN** the member clicks "History" on `firstName`, then on `phone`
+- **THEN** the client was asked for `first_name` then `phone`, and only the `phone` panel is shown
 
 ### Requirement: EVD-37 Quoted mail text is shown as text
 The panel MUST render `quote` and `value` as plain text, never as HTML.
