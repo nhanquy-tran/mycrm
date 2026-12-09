@@ -64,10 +64,10 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 |---|---|---|---|
 | O1 | Decisions: private repo, TypeScript + Postgres, local Docker demo, BSL 1.1 | owner | done 2026-12-09 |
 | O1b | Tell the AI Factory session it may build and release U1-U6 in nhanquy-tran/ai-factory, and whether a personal Claude subscription token may run unattended in Actions for 5 days | owner | open |
-| O2 | `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R nhanquy-tran/mycrm` (value from `claude setup-token`) | owner | open |
+| O2 | `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R nhanquy-tran/mycrm` (value from `claude setup-token`) | owner | done 2026-12-09 |
 | O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | done 2026-12-09 |
-| O4 | `gh secret set CLAUDE_API_KEY -R nhanquy-tran/mycrm` as fallback (cap $80) | owner | done 2026-12-09 |
-| O5 | `gh secret set FACTORY_TOKEN -R nhanquy-tran/mycrm` (PAT with repo and workflow scopes) so bot PRs run CI | owner | open |
+| O4 | `CLAUDE_API_KEY` (paid API fallback, cap $80) | owner | not needed: reviews, architect and risk-high builds use the subscription token; add it only if subscription limits stall lanes |
+| O5 | `FACTORY_TOKEN` (PAT with repo and workflow scopes) | owner | optional: the private repo's CI has `workflow_dispatch` and builds dispatch it; add it only if factory PRs show no CI |
 | O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only | owner | open, needed by day 1 afternoon |
 | O7 | A test mailbox with realistic sales mail for the day-5 walk-through | owner | open, needed by day 5 |
 | O8 | Approve any migration that drops, renames or retypes (`migration-approved`) | owner | as needed |
@@ -82,8 +82,8 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 | Normal builds on DeepSeek (~120) | $25-40 | $25-40 | DeepSeek |
 | Reviews | $70-130 | $0-25 | subscription, API fallback |
 | Lead session, 6 days | $600-900 | $0 | subscription |
-| API fallback when limits hit | - | $0-80 | Anthropic API, capped |
-| **Total** | **$2,200-3,400** | **$25-145** | |
+| API fallback when limits hit | - | $0 (none set) | Anthropic API only if added later |
+| **Total** | **$2,200-3,400** | **$25-65** | |
 
 GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,000-4,000 minutes over the run. The lead checks usage each evening and moves builds to the laptop if the quota runs low.
 
