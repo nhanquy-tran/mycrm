@@ -7,6 +7,7 @@ import type {
   FieldEvidenceView,
   HistoryPage,
   InvitationView,
+  MailboxConnectionView,
   MeResponse,
   PipelineStageView,
   TaskView,
@@ -277,4 +278,31 @@ export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...
       }
     },
   };
+}
+
+export type ConnectionsResult<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "unauthenticated" }
+  | { kind: "not_connected" }
+  | { kind: "error"; message: string };
+export type ConnectionImpact = {
+  accountEmail: string;
+  calendarEvents: number;
+  heldMail: number;
+  syncCursors: number;
+  shared: boolean;
+};
+export type DisconnectResult = {
+  revoked: boolean;
+  purged: { calendarEvents: number; heldMail: number; syncCursors: number };
+};
+export type ConnectionsApi = {
+  list: () => Promise<ConnectionsResult<MailboxConnectionView[]>>;
+  impact: () => Promise<ConnectionsResult<ConnectionImpact>>;
+  disconnect: () => Promise<ConnectionsResult<DisconnectResult>>;
+};
+
+export function createConnectionsApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): ConnectionsApi {
+  void _fetchFn;
+  throw new Error("not implemented");
 }

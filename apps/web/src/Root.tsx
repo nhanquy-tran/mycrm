@@ -6,6 +6,7 @@ import {
   createInvitationsApi,
   createRecordsApi,
   type ApiClient,
+  type ConnectionsApi,
   type EvidenceApi,
   type InvitationsApi,
   type RecordsApi,
@@ -29,6 +30,7 @@ export type RootProps = {
   records?: RecordsApi;
   evidence?: EvidenceApi;
   onboarding?: OnboardingApi;
+  connections?: ConnectionsApi;
   navigate?: (path: string) => void;
 };
 
