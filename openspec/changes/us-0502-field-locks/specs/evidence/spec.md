@@ -87,7 +87,7 @@ When two person edits of one field commit concurrently, both SHALL be stored and
 - **THEN** two `person_edits` rows exist and both reads return the value of the row with the greater `(created_at, id)`
 
 ### Requirement: EVD-29 Deleting a record deletes its person edits
-When a contact or company row is deleted, the same transaction SHALL delete that record's `person_edits` rows through `evidence_delete_for_record()`, each delete SHALL be audited, the function MUST keep its existing `field_values` delete, rows of other records or workspaces MUST stay, and `mycrm_app` MUST still have no delete grant on `person_edits`.
+When a record row with the `evidence_delete_for_record()` trigger from #96 is deleted (`contacts`, `companies`, `deals`, `tasks`, `notes`), the same transaction SHALL delete that record's `person_edits` rows through `evidence_delete_for_record()`, each delete SHALL be audited, the function MUST keep its existing `field_values` delete, rows of other records or workspaces MUST stay, and `mycrm_app` MUST still have no delete grant on `person_edits`.
 
 #### Scenario: EVD-29 deleting a contact deletes its person edits with an audit event
 - **GIVEN** contact R in workspace A with a person edit and an AI value, contact S in A with a person edit, and a `person_edits` row in workspace B with `record_id` R
