@@ -5,6 +5,7 @@ import type { ActionClass, ProposalSourceType, ProposalStatus, ProposalView } fr
 import type { AppEnv } from "../../app";
 import { requireRole, withWorkspace } from "../workspaces";
 import { decide, decideInSavepoint, type Outcome } from "./decide";
+import { hasUndo, undoProposal } from "./undo";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-]\d\d(:\d\d)?$/;
@@ -26,6 +27,9 @@ type ListRow = {
   decided_by: string | null;
   decided_at: Date | null;
   reject_reason: string | null;
+  has_inverse: boolean;
+  undone_by: string | null;
+  undone_at: Date | null;
 };
 
 const view = (r: ListRow): ProposalView => ({
@@ -40,6 +44,9 @@ const view = (r: ListRow): ProposalView => ({
   decidedBy: r.decided_by,
   decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
   rejectReason: r.reject_reason,
+  undoable: r.status === "done" && r.has_inverse && hasUndo(r.action_class),
+  undoneBy: r.undone_by,
+  undoneAt: r.undone_at ? r.undone_at.toISOString() : null,
 });
 
 const encodeCursor = (r: ListRow) => Buffer.from(`${r.created_text}|${r.id}`).toString("base64url");
@@ -101,7 +108,8 @@ export function inboxRoutes(pool: pg.Pool): Hono<AppEnv> {
           (
             await client.query<ListRow>(
               `select id, action_class, summary, source_type, source_id, evidence_quote, status, created_at,
-                      created_at::text as created_text, decided_by, decided_at, reject_reason
+                      created_at::text as created_text, decided_by, decided_at, reject_reason,
+                      inverse is not null as has_inverse, undone_by, undone_at
                  from proposals
                 where ($1::text is null or status = $1)
                   and ($2::timestamptz is null or (created_at, id) < ($2::timestamptz, $3::uuid))
@@ -118,6 +126,38 @@ export function inboxRoutes(pool: pg.Pool): Hono<AppEnv> {
         proposals: page.map(view),
         nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
       });
+    } catch {
+      return unavailable(c);
+    }
+  });
+
+  app.post("/proposals/:id/undo", requireRole("member"), async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json({ error: "not_found" }, 404);
+    const session = c.get("session");
+    try {
+      const result = await withWorkspace(
+        pool,
+        session.workspaceId,
+        (client) => undoProposal(client, session.userId, id.toLowerCase()),
+        { kind: "person", id: session.userId },
+      );
+      switch (result.outcome) {
+        case "undone":
+          return c.json({ id, status: "undone" });
+        case "not_found":
+          return c.json({ error: "not_found" }, 404);
+        case "not_undoable":
+        case "no_undo":
+        case "changed_since":
+          return c.json({ error: result.outcome }, 409);
+        case "refused":
+          return c.json({ error: "admission_refused" }, 403);
+        case "failed":
+          return c.json({ error: "undo_failed" }, 503);
+        case "unavailable":
+          return unavailable(c);
+      }
     } catch {
       return unavailable(c);
     }
