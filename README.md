@@ -27,6 +27,8 @@ npm run build
 | What | Where |
 |---|---|
 | Build plan and status | [docs/build-plan.md](docs/build-plan.md) |
+| Architecture (modules, data, deployment) | [docs/architecture.md](docs/architecture.md) |
+| How the AI factory builds mycrm | [docs/factory-workflow.md](docs/factory-workflow.md) |
 | Features and stories (source of truth) | [docs/product/feature-map.yml](docs/product/feature-map.yml) |
 | Traceability model and matrix | [docs/traceability/](docs/traceability/README.md) |
 | Decisions | [docs/decisions/](docs/decisions/README.md) |
