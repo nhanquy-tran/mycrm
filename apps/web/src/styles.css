@@ -9,4 +9,6 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, san
 .filters label { display: flex; flex-direction: column; gap: 4px; }
 .alert { color: #b42318; }
 .muted { color: #667085; }
+.banner { margin: 12px 0; }
+.dialog { position: fixed; top: 25%; left: 50%; transform: translateX(-50%); max-width: 480px; padding: 24px; border: 1px solid #ddd; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
 .popover { margin-top: 6px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; background: #fff; }

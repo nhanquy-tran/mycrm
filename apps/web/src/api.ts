@@ -302,7 +302,27 @@ export type ConnectionsApi = {
   disconnect: () => Promise<ConnectionsResult<DisconnectResult>>;
 };
 
-export function createConnectionsApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): ConnectionsApi {
-  void _fetchFn;
-  throw new Error("not implemented");
+const CONNECTIONS_UNAVAILABLE = "mycrm is unavailable right now. Please try again shortly.";
+const CONNECTIONS_MESSAGES: Record<number, string> = {
+  400: "Disconnecting needs your confirmation. Please try again.",
+  503: CONNECTIONS_UNAVAILABLE,
+};
+
+export function createConnectionsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ConnectionsApi {
+  const call = async <T>(url: string, method: "GET" | "DELETE"): Promise<ConnectionsResult<T>> => {
+    try {
+      const res = await fetchFn(url, { method, credentials: "same-origin" });
+      if (res.status === 401) return { kind: "unauthenticated" };
+      if (res.status === 404) return { kind: "not_connected" };
+      if (!res.ok) return { kind: "error", message: CONNECTIONS_MESSAGES[res.status] ?? "Something went wrong. Please try again." };
+      return { kind: "ok", value: (await res.json()) as T };
+    } catch {
+      return { kind: "error", message: "We can't reach mycrm right now. Please try again." };
+    }
+  };
+  return {
+    list: () => call<MailboxConnectionView[]>("/api/connections", "GET"),
+    impact: () => call<ConnectionImpact>("/api/connections/google/impact", "GET"),
+    disconnect: () => call<DisconnectResult>("/api/connections/google?confirm=true", "DELETE"),
+  };
 }
