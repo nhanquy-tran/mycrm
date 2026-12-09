@@ -1,3 +1,6 @@
+## 0. Gate
+- [ ] Check that `apps/api/src/capabilities/connections/routes.ts` serves `/connections/google/impact` and that DELETE reads `confirm=true` before starting; if not, #101 is not merged: stop and report, do not add the routes
+
 ## 1. API client
 - [ ] `ConnectionsApi` and `createConnectionsApi` in `apps/web/src/api.ts` (list, impact, disconnect; status mapping)
 
