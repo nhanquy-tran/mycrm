@@ -3,5 +3,5 @@
 ## Docs to update
 None.
 
-## Open point for the lead
-A pending proposal's summary holds a quote of at most 200 characters from a released mail. The mailbox purge (US-0304) removes `deal_threads` by cascade but does not know about proposals. A follow-up should reject or redact pending proposals whose `source_id` was purged.
+## Note for the lead
+A pending proposal's evidence quote holds at most 200 characters from a released mail. The mailbox purge (US-0304, `capture/purge.ts`) deletes only `held` items, and `deal_threads` rows come from released items, so the cascade from `capture_items` fires only when the workspace is deleted, which removes the proposal too. Nothing is left behind today; if a later change purges released mail, it should also reject or redact pending proposals with that `source_id`.

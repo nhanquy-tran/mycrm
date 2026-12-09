@@ -12,8 +12,8 @@
 - [ ] 3.1 `listRecentBusinessItems` in `capture/reader.ts`, exported from `capture/index.ts`.
 
 ## 4. Records
-- [ ] 4.1 `records/deal-propose.ts`: task `deal.propose`, `proposeDeals`, `createDealFromProposal`, `runDealProposeTick`; export from `records/index.ts`.
+- [ ] 4.1 `records/deal-propose.ts`: task `deal.propose`, `proposeDeals` (passes the verified quote as the evidence quote), `createDealFromProposal` (throws `StaleProposalError('contact-deleted')` from `decisions/index.ts` for a deleted contact), `runDealProposeTick`; export from `records/index.ts`.
 
 ## 5. Wiring
 - [ ] 5.1 `apps/api/src/main.ts`: register the `record_create` handler.
-- [ ] 5.2 `apps/worker/src/main.ts`: run the tick on the existing interval with the capture router.
+- [ ] 5.2 `apps/api/package.json`: add `"./records": "./src/capabilities/records/index.ts"` to `exports`; `apps/worker/src/main.ts`: import `runDealProposeTick` from `@mycrm/api/records` and run it on the existing interval with the capture router.

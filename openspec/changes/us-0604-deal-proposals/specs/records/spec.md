@@ -22,12 +22,12 @@ Task `deal.propose` SHALL be declared with tier `small`, the egress classes `mai
 - **THEN** the first request has the fixed system prompt without the snippet and the snippet inside `<data>`, and the second result is `invalid_output` (test: `apps/api/src/capabilities/records/deal-propose.test.ts`)
 
 ### Requirement: REC-82 A likely deal becomes one pending proposal with its quote
-For a released, resolved business item whose sender matches a contact, `proposeDeals` SHALL, when the task answers `deal: true` with a name and a quote found in the subject or snippet, create one `pending` `record_create` proposal (source type `message`, dedupe key `deal.propose:<source_id>`, summary with the name and quote, payload naming the contact and company) and mark the thread `proposed` in the same transaction; a rerun MUST NOT call the model or add a proposal.
+When the task answers `deal: true` with a name and a quote found in the subject or snippet of a resolved business item from a known contact, `proposeDeals` SHALL create one `pending` `record_create` proposal (source `message` and the item's `source_id`, the quote as evidence quote, dedupe key `deal.propose:<source_id>`) and mark the thread `proposed` in the same transaction; a rerun MUST NOT call the model or add a proposal.
 
 #### Scenario: REC-82 a thread yields one proposal and a rerun adds nothing
 - **GIVEN** a released business item from `ana@acme.test`, a contact Ana linked to company Acme, and a fixture answering a deal named "Acme rollout" with a quote taken from the snippet
 - **WHEN** `proposeDeals` runs twice
-- **THEN** one `pending` `record_create` proposal exists with source id the item's `source_id`, a summary containing "Acme rollout" and the quote, the thread is `proposed`, and the provider received one request (test: `apps/api/src/capabilities/records/deal-propose.db.test.ts`)
+- **THEN** one `pending` `record_create` proposal exists with source type `message`, source id the item's `source_id`, `evidence_quote` equal to the quote, a summary containing "Acme rollout", the thread is `proposed`, and the provider received one request (test: `apps/api/src/capabilities/records/deal-propose.db.test.ts`)
 
 ### Requirement: REC-83 No evidence, no contact, no text or no admission means no proposal
 `proposeDeals` MUST create no proposal when the task answers `deal: false`, the name is blank, or the quote is not found in the subject or snippet (thread state `none`), when the sender matches no contact (state `none`), or when the subject and snippet are both null or blank (state `none`, no model call); when `admit` refuses `record_create` it MUST make no model call and write no row.
@@ -43,17 +43,17 @@ For a released, resolved business item whose sender matches a contact, `proposeD
 - **THEN** the provider received no request, no proposal and no `deal_threads` row exists, and a later run with the default level proposes it (test: `apps/api/src/capabilities/records/deal-propose.db.test.ts`)
 
 ### Requirement: REC-84 Approving the proposal creates the deal linked to the contact and company
-The `record_create` handler SHALL, for a payload of kind `deal.create`, insert a deal in the approving workspace with the payload's name, linked to the contact and company when they still exist and to null when they do not, with no stage and no amount, writing only through the passed client; an unknown payload kind MUST throw so the proposal stays `pending`.
+The `record_create` handler SHALL, for a payload of kind `deal.create`, insert through the passed client a deal with the payload's name, the contact and the company (null if deleted), no stage and no amount; a deleted contact MUST throw `StaleProposalError('contact-deleted')` with no deal written, and an unknown payload kind MUST throw a plain error so the proposal stays `pending`.
 
 #### Scenario: REC-84 approving creates the linked deal
 - **GIVEN** the pending proposal of REC-82
 - **WHEN** a member approves it through `POST /proposals/:id/approve`
 - **THEN** the answer is 200, the proposal is `done`, one deal named "Acme rollout" exists with Ana as contact and Acme as company and null stage and amount, and its audit event has actor kind `person` with the member's id (test: `apps/api/src/capabilities/records/deal-propose.db.test.ts`)
 
-#### Scenario: REC-84 a deleted contact links as null and an unknown kind creates nothing
+#### Scenario: REC-84 a deleted contact makes the proposal stale and an unknown kind creates nothing
 - **GIVEN** the contact of a pending proposal deleted before approval, and a pending `record_create` proposal with payload kind `other`
 - **WHEN** a member approves both
-- **THEN** the first answers 200 with a deal whose contact is null, and the second answers 503 `handler_failed`, stays `pending` and creates no deal (test: `apps/api/src/capabilities/records/deal-propose.db.test.ts`)
+- **THEN** the first answers 409 `stale` with reason `contact-deleted`, is `rejected` with `reject_reason` `contact-deleted` and creates no deal, and the second answers 503 `handler_failed`, stays `pending` and creates no deal (test: `apps/api/src/capabilities/records/deal-propose.db.test.ts`)
 
 ### Requirement: REC-85 Model and store failures retry, then give up closed
 When the model call fails or returns invalid output, `proposeDeals` MUST create no proposal, increase `attempts`, keep the claim for a retry after 5 minutes, and after 3 attempts set the thread `failed` with an error code that holds no mail text; a claim older than 5 minutes MUST be taken again.
