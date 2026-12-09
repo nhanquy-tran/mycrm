@@ -368,4 +368,21 @@ describe("Root pipeline route", () => {
       cleanup();
     }
   });
+
+  it("ONB-55 route and header link", async () => {
+    const connections = {
+      list: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
+      impact: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    for (const role of ["viewer", "admin"] as const) {
+      at("/settings/connections");
+      const me: MeResponse = { ...acme, role };
+      render(<Root api={fakeApi({ me: async () => ({ kind: "ok", me }) })} connections={connections} navigate={vi.fn()} />);
+      expect(await screen.findByRole("heading", { name: "Connections" })).toBeTruthy();
+      const header = screen.getByRole("banner");
+      expect(within(header).getByRole("link", { name: "Connections" }).getAttribute("href")).toBe("/settings/connections");
+      cleanup();
+    }
+  });
 });

@@ -21,4 +21,12 @@ describe("WorkspaceHeader", () => {
     render(<WorkspaceHeader me={meAs("admin")} onSignOut={vi.fn(async () => {})} />);
     expect(screen.getByRole("link", { name: "Audit log" }).getAttribute("href")).toBe("/audit");
   });
+
+  it("ONB-55 route and header link", () => {
+    for (const role of ["viewer", "member", "admin"] as const) {
+      render(<WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} />);
+      expect(screen.getByRole("link", { name: "Connections" }).getAttribute("href")).toBe("/settings/connections");
+      cleanup();
+    }
+  });
 });

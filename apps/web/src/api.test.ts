@@ -1,12 +1,81 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, createEvidenceApi, createRecordsApi } from "./api";
+import { createApiClient, createConnectionsApi, createEvidenceApi, createRecordsApi } from "./api";
 
 const me: MeResponse = {
   user: { id: "u1", email: "ana@acme.test", displayName: "Ana" },
   workspace: { id: "w1", name: "Acme" },
   role: "admin",
 };
+
+describe("connections client", () => {
+  it("ONB-54 status mapping", async () => {
+    const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
+    const connection = {
+      provider: "google",
+      accountEmail: "owner@example.com",
+      scopes: [],
+      status: "active",
+      connectedAt: "2026-11-03T09:30:00.000Z",
+    };
+    const impact = { accountEmail: "owner@example.com", calendarEvents: 1, heldMail: 2, syncCursors: 3, shared: false };
+    const purged = { revoked: true, purged: { calendarEvents: 1, heldMail: 2, syncCursors: 3 } };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      // list: 200, 401, 503, malformed, network
+      .mockResolvedValueOnce(json([connection], 200))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response("not json", { status: 200 }))
+      .mockRejectedValueOnce(new Error("offline"))
+      // impact: 200, 404, 503, malformed
+      .mockResolvedValueOnce(json(impact, 200))
+      .mockResolvedValueOnce(json({ error: "not_connected" }, 404))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response("not json", { status: 200 }))
+      // disconnect: 200, 400, 401, 404, 503, malformed, network
+      .mockResolvedValueOnce(json(purged, 200))
+      .mockResolvedValueOnce(json({ error: "confirmation_required" }, 400))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(json({ error: "not_connected" }, 404))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockResolvedValueOnce(new Response("not json", { status: 200 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createConnectionsApi(fetchFn);
+    const isError = (r: { kind: string }) => r.kind === "error";
+
+    expect(await api.list()).toEqual({ kind: "ok", value: [connection] });
+    expect(await api.list()).toEqual({ kind: "unauthenticated" });
+    expect(isError(await api.list())).toBe(true);
+    expect(isError(await api.list())).toBe(true);
+    const offline = await api.list();
+    expect(offline.kind === "error" && offline.message.length > 0).toBe(true);
+
+    expect(await api.impact()).toEqual({ kind: "ok", value: impact });
+    expect((await api.impact()).kind).toBe("not_connected");
+    expect(isError(await api.impact())).toBe(true);
+    expect(isError(await api.impact())).toBe(true);
+
+    expect(await api.disconnect()).toEqual({ kind: "ok", value: purged });
+    expect(isError(await api.disconnect())).toBe(true);
+    expect((await api.disconnect()).kind).toBe("unauthenticated");
+    expect((await api.disconnect()).kind).toBe("not_connected");
+    const unavailable = await api.disconnect();
+    expect(unavailable.kind === "error" && unavailable.message.length > 0).toBe(true);
+    expect(isError(await api.disconnect())).toBe(true);
+    expect(isError(await api.disconnect())).toBe(true);
+
+    const calls = fetchFn.mock.calls;
+    expect(calls).toHaveLength(16);
+    for (const [, init] of calls) expect(init?.credentials).toBe("same-origin");
+    for (const [url] of calls.slice(0, 5)) expect(String(url)).toBe("/api/connections");
+    for (const [url] of calls.slice(5, 9)) expect(String(url)).toBe("/api/connections/google/impact");
+    for (const [url, init] of calls.slice(9)) {
+      expect(String(url)).toBe("/api/connections/google?confirm=true");
+      expect(init?.method).toBe("DELETE");
+    }
+  });
+});
 
 describe("api client", () => {
   it("WSP-39 the API client maps /api/me and sign-out responses", async () => {

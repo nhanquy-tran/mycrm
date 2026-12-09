@@ -7,4 +7,6 @@ export { runSyncTick, syncGmail, syncCalendar, refreshAccessToken } from "./sync
 export { captureSyncStore } from "./sync-store";
 export { purgeMailboxData, mailboxDataImpact } from "./purge";
 export type { PurgeCounts } from "./purge";
+export { captureReader } from "./reader";
+export type { CaptureItem } from "./reader";
 export { listReleasedMail } from "./timeline-read";
