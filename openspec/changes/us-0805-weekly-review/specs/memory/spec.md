@@ -31,7 +31,7 @@ Each kept change MUST become one `pending` `settings` proposal through `createPr
 
 #### Scenario: MEM-52 a settings class that is off stops the review before the model call
 - **GIVEN** workspace A with the default `settings` level (`off`)
-- **WHEN** `runPlaybookReview` runs
+- **WHEN** `runPlaybookReview` runs with the `system` actor (the job)
 - **THEN** the provider is not called, no proposal exists and the review row is `skipped` with code `not_admitted`
 
 ### Requirement: MEM-53 Approving a proposal appends a playbook version unless a person edited since

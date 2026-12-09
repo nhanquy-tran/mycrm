@@ -3,7 +3,7 @@
 ## Docs to update
 
 - `docs/platform-notes.md`: add "The `settings` action class has one approval handler, registered by customisation (#186); a new `settings` proposer adds a `payload.kind` case to that dispatch (memory adds `memory.playbook`)."
-- `docs/platform-notes.md`: add "A worker job that runs with no tenant lists workspaces through a security-definer function returning ids only (capture: `list_held_workspaces`, memory: `list_review_workspaces`)."
+- `docs/platform-notes.md`: add "A worker job that runs with no tenant lists workspaces through a security-definer function returning ids only (capture: `list_held_workspaces`, memory: `list_review_workspaces`). Such a function works only while its owner bypasses RLS (hosting gate #30)."
 
 ## For other changes
 
