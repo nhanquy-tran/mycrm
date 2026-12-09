@@ -13,9 +13,9 @@ US-0501: a member must check any AI-written value in one click. #64 stores the e
 ## What changes
 
 - `evidenceRoutes(pool)`: `GET /evidence/value?recordTable=&recordId=&field=` returns the newest ledger value for that record field as `FieldEvidenceView`, or `null`, using the #64 evidence store. Mounted in `apps/api/src/app.ts`.
-- `FieldEvidenceView` in `@mycrm/shared`: `value`, `quote`, `model`, `task`, `sourceType`, `confidence`, `createdAt`.
+- `FieldEvidenceView` in `@mycrm/shared`: `value`, `quote`, `model`, `task`, sourceType, `confidence`, createdAt.
 - `createEvidenceApi` in `apps/web/src/api.ts`: typed call to the route, ok/error result, never throws.
-- `SourcePopover`: a "Why?" button beside each scalar field on the contact (`firstName`, `lastName`, `email`, `phone`, `title`) and company (`name`, `domain`) detail views (#59). It shows the quote, model, time and confidence of the AI value, or "No AI source recorded for this value."
+- `SourcePopover`: a "Why?" button beside each scalar field on the contact (firstName, lastName, `email`, `phone`, `title`) and company (`name`, `domain`) detail views (#59). It shows the quote, model, time and confidence of the AI value, or "No AI source recorded for this value."
 
 ## Out of scope
 

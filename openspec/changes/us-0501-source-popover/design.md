@@ -3,11 +3,11 @@
 Builds on #64 (the evidence store, its record table list, `field_values`) and #59 (detail views, the ok/error client pattern).
 
 - **Only evidence for the value on screen is shown.** The ledger holds AI values only; a person's edit through the records API is not in it (US-0502 adds that). The popover shows evidence only when the newest ledger `value` equals the field's displayed value, both trimmed and both non-empty. A `null`, empty or blank ledger value, or an empty displayed field, never matches. In every non-match case it says "No AI source recorded for this value." and shows no quote. A stale AI quote is never presented as the source of a person's value (ADR-0004: people win).
-- **Fields with a "Why?" button.** Contact detail: `firstName`, `lastName`, `email`, `phone`, `title`. Company detail: `name`, `domain`. The `field` query parameter is that `ContactView` or `CompanyView` property name, and `recordTable` is `contacts` or `companies`. The contact's company link and the edit link get no button. A button shows even when the field is empty; it then answers "No AI source recorded for this value." without a request.
+- **Fields with a "Why?" button.** Contact detail: firstName, lastName, `email`, `phone`, `title`. Company detail: `name`, `domain`. The `field` query parameter is that ContactView or CompanyView property name, and recordTable is `contacts` or `companies`. The contact's company link and the edit link get no button. A button shows even when the field is empty; it then answers "No AI source recorded for this value." without a request.
 - **Build order with US-0503 (#102).** This change creates `apps/api/src/capabilities/evidence/routes.ts` with `evidenceRoutes` and mounts it in `app.ts`. #102 extends that module with its history route rather than creating it, so it builds after this change: #64, #59, #68, #102. #98 (US-0502) adds no route and no `app.ts` mount, so it does not clash.
 - **The route returns the newest value only** (the first row of the store read), as `{ value: FieldEvidenceView | null }`. History is US-0503.
-- **Route statuses:** missing or blank `field` (or longer than 100 characters), a `recordTable` outside the store's record table list or a non-uuid `recordId` → 400 `invalid_request` before any query; no evidence row → 200 `{ value: null }`; another workspace's record → 200 `{ value: null }` (RLS hides rows; no existence leak); no session 401 (session middleware); database failure → 503 `unavailable`. Read needs role `viewer` (GET default). The workspace comes from the session, never the query.
-- **`confidence` is a number 0–1; the popover shows it as a whole percent** (0.9 → "90%"); `createdAt` is shown as a local date and time.
+- **Route statuses:** missing or blank `field` (or longer than 100 characters), a recordTable outside the store's record table list or a non-uuid recordId → 400 `invalid_request` before any query; no evidence row → 200 `{ value: null }`; another workspace's record → 200 `{ value: null }` (RLS hides rows; no existence leak); no session 401 (session middleware); database failure → 503 `unavailable`. Read needs role `viewer` (GET default). The workspace comes from the session, never the query.
+- **`confidence` is a number 0–1; the popover shows it as a whole percent** (0.9 → "90%"); createdAt is shown as a local date and time.
 - **Quotes are mail text, so they are data.** Rendered as plain text only (no HTML, markdown or links), the response is `cache-control: no-store`, and the quote never reaches logs or errors.
 - **The popover loads on click, not with the page.** One request per open; a failed request shows an inline alert with Retry and leaves the page working. The button is a real `<button>` with `aria-expanded`; Escape and a second click close it.
 - Styling reuses `.button`, `.alert` and `.muted`; plus at most one `.popover` rule in `styles.css`. No new ADR; follows ADR-0001, ADR-0004, ADR-0007 (no model call here).
@@ -15,7 +15,7 @@ Builds on #64 (the evidence store, its record table list, `field_values`) and #5
 ## Wiring
 
 - Forms: none; the "Why?" button calls `createEvidenceApi` and shows the evidence on success, or an alert with Retry on failure.
-- Navigation: no new page; the button sits beside each listed field on the `ContactsPage` and `CompaniesPage` detail views (#59), not on the lists or forms.
+- Navigation: no new page; the button sits beside each listed field on the ContactsPage and CompaniesPage detail views (#59), not on the lists or forms.
 
 ## Access
 
