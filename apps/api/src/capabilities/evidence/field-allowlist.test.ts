@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
-import { pgEvidenceStore, RECORD_FIELDS, RECORD_TABLES } from "./index";
+import { evidenceTx, pgEvidenceStore, RECORD_FIELDS, RECORD_TABLES } from "./index";
 
 const fakePool = () => {
   const sqls: string[] = [];
@@ -85,5 +85,43 @@ describe("record field allow-list", () => {
     expect(custom.inserts()).toHaveLength(1);
     const winner = await customStore.getWinningValue(ws, { recordTable: "contacts", recordId, field: "custom.renewal_date" });
     expect(winner?.source).toBe("person");
+  });
+
+  it("EVD-71 a custom field is accepted by the transaction insertValue only", async () => {
+    const ws = randomUUID();
+    const recordId = randomUUID();
+    const user = { kind: "person", id: randomUUID() } as const;
+    const evidence = (field: string) => ({
+      recordTable: "contacts",
+      recordId,
+      field,
+      value: "Retail",
+      sourceType: "message",
+      sourceId: "m-1",
+      quote: "industry is Retail",
+      model: "m",
+      task: "field-fill",
+      confidence: 0.9,
+    });
+    const named = /contacts.*custom\.|custom\..*contacts/;
+
+    const tx = fakePool();
+    const client = await tx.pool.connect();
+    const store = evidenceTx(client);
+    await store.insertValue(ws, evidence("custom.industry"));
+    expect(tx.inserts().filter((s) => s.includes("field_values"))).toHaveLength(1);
+    const before = tx.inserts().length;
+    await expect(store.insertValue(ws, evidence("custom.Bad Key"))).rejects.toThrow(named);
+    await expect(
+      store.findValue(ws, { recordTable: "contacts", recordId, field: "custom.industry", sourceId: "m-1", value: "Retail" }),
+    ).rejects.toThrow(named);
+    expect(tx.inserts()).toHaveLength(before);
+
+    const pool = fakePool();
+    const poolStore = pgEvidenceStore(pool.pool);
+    await expect(poolStore.insertValue(ws, evidence("custom.industry"), user)).rejects.toThrow(named);
+    await expect(poolStore.recordValue(ws, evidence("custom.industry"))).rejects.toThrow(named);
+    expect(pool.connect).not.toHaveBeenCalled();
+    expect(pool.inserts()).toEqual([]);
   });
 });

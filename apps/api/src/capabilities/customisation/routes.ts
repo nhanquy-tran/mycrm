@@ -6,6 +6,7 @@ import type { CustomValue } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { COLUMNS, createDefinition, view, type DefRow } from "./definitions";
 import { describeField } from "./describe";
+import { backfillField, previewField } from "./fill";
 import { RECORD_TABLES, evidenceTx } from "../evidence";
 import { requireRole, withWorkspace } from "../workspaces";
 import { KEY_PATTERN, OBJECTS, UUID, parseDefinition, validateCustomValue } from "./validate";
@@ -64,6 +65,15 @@ export function customisationRoutes(pool: pg.Pool, deps: Partial<CustomisationDe
     const out = await describeField(pool, deps.ai, { workspaceId: s.workspaceId, userId: s.userId }, body?.sentence);
     return c.json(out.body, out.status);
   });
+
+  for (const [name, handle] of [["preview", previewField], ["backfill", backfillField]] as const) {
+    app.post(`/customisation/fields/:id/${name}`, requireRole("admin"), async (c) => {
+      const s = c.get("session");
+      const res = await handle(pool, deps.ai, { workspaceId: s.workspaceId, userId: s.userId }, c.req.param("id"));
+      c.header("cache-control", "no-store");
+      return c.json(res.body, res.status);
+    });
+  }
 
   app.get("/customisation/fields", async (c) => {
     try {
