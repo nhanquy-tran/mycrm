@@ -1,0 +1,36 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: mycrm, POSTGRES_PASSWORD: mycrm, POSTGRES_DB: mycrm }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mycrm" --health-interval 2s --health-retries 30
+    env:
+      DATABASE_URL: postgres://mycrm:mycrm@localhost:5432/mycrm
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run check:ci
+      - run: npm run build
+  stack-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up -d --build --wait db api web
+      - run: curl -fsS http://localhost:8090/api/readyz
+      - if: failure()
+        run: docker compose logs --no-color

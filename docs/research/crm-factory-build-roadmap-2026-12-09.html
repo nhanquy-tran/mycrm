@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-native CRM build roadmap</title>
+<meta name="claude:search" content="A roadmap report for building an AI-native, self-hosted CRM similar to Margince with an AI software factory in five days. It contains a static analysis of Margince's code size and build speed, a comparison with the factory's past throughput, the scoped feature set, a day-by-day plan, the factory upgrades needed, token and cost estimates, the recommended setup and the risks. A long-form planning document with velocity bars, tables and a day strip.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a build plan an engineering lead signs off: the answer first, the numbers that justify it, then the plan and the risks.
+   IDEA: an atlas plate continued from report 1: one ruler (lines of product code per day) that every team and plan is measured on.
+   PICTURE: velocity bars: the factory's past apps, Margince's team, the 5-day core target, and parity off the scale.
+   COLOUR and TYPE: deep sea #0a2540 ground, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk 300 large + 400 text.
+   LAYOUT: full-width bands; the first strip holds the finding and the bars; then tables, a five-day strip and checklists. */
+:root{color-scheme:light dark;--bg:#0a2540;--band:#0e2d4d;--card:#123659;--ink:#f2f7fc;--mut:#a9c1d9;--line:#24496e;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#9ff0c0;--amb:#ffd36e}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.alt{background:var(--band)}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-weight:300;font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0;text-wrap:balance}
+h3{font-weight:600;font-size:18px;margin:0}
+p{margin:0;max-width:72ch}
+.lede{font-size:19px;color:var(--mut);max-width:72ch}
+.meta,.tag{font-size:14px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpi{background:var(--bg);padding:16px 18px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-weight:300;font-size:clamp(28px,3.4vw,40px);line-height:1.1;color:var(--sky);font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mut)}
+.bars{display:flex;flex-direction:column;gap:10px;background:var(--band);border:1px solid var(--line);padding:18px}
+.bar{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:15px}
+.bar .t{height:18px;background:#ffffff0d}.bar .f{height:100%;background:var(--sky)}
+.bar .f.m{background:var(--amb)}.bar .f.g{background:var(--pink)}.bar .f.x{background:repeating-linear-gradient(90deg,var(--pink) 0 10px,transparent 10px 16px)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto;display:flex;gap:18px;white-space:nowrap;font-size:14.5px;padding-bottom:4px}
+.scroll a{flex:none;text-decoration:none;color:var(--mut)}.scroll a:hover{color:var(--sky)}
+nav.scroll{padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2;background:var(--bg)}}
+.tbl{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:600;border-top:2px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);padding:18px;display:flex;flex-direction:column;gap:8px}
+.card ul,section ul,section ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:76ch}
+.verdict{border-left:4px solid var(--pink);background:var(--card);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.verdict p{font-size:18px}
+.days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.day{background:var(--bg);padding:14px;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.day b{font-weight:600;color:var(--sky)}
+.day .k{font-size:13px;color:var(--mut)}
+.day ul{padding-left:16px;margin:0;display:flex;flex-direction:column;gap:3px}
+@media(max-width:900px){.days{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.days{grid-template-columns:1fr}}
+.pill{display:inline-block;font-size:12.5px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.hi{color:var(--pink);border-color:var(--pink)}.md{color:var(--amb);border-color:var(--amb)}.lo{color:var(--ok);border-color:var(--ok)}
+code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 80px}.bar .t{grid-column:1/-1;grid-row:2}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<p class="meta">Report 2 of 2 · 9 December 2026 · building an AI-native CRM with the AI factory</p>
+<h1>A Margince-class CRM core in five days is a stretch the factory can reach, but only after six upgrades. Full parity is a two-month job.</h1>
+<p class="lede">Margince is not 1 million lines. It is 1.9 million lines of hand-written product code and 2.15 million lines of tests, written in 157 active days, about 12,400 product lines a day. To match that in five days, the factory would have to run 58 times faster than its best app so far. That is not a plan. The plan is to build the core that Margince sells on: records, mail and calendar capture, an AI router, approvals with evidence, an MCP agent surface, briefs and forecasts, and self-hosting. That is about 220 factory items and 70–90k product lines, 2.2 times the factory's record pace. Getting there needs cloud build lanes, a module-and-contract layout so parallel builders don't collide, faster spec waves, and a check that the product works before merge. The work runs on your Claude subscription plus about $50–150 of DeepSeek and API. Counted at API prices it is worth about $2,100–3,200.</p>
+<div class="kpis">
+<div class="kpi"><b>1.94M</b><span>Margince hand-written product lines (Go 1.14M + TS 0.80M), plus 2.15M test lines</span></div>
+<div class="kpi"><b>58×</b><span>the factory's best pace, needed to rebuild all of Margince in 5 days</span></div>
+<div class="kpi"><b>~220</b><span>factory items for the 5-day core; ~44 merged a day (record: 21)</span></div>
+<div class="kpi"><b>$50–150</b><span>cash beyond the Claude subscription; $2.1–3.2k of work at API prices</span></div>
+</div>
+<div class="bars" role="img" aria-label="Product lines of code per active day: Family Guardian 780, Waypoint 2890, PulsePath 6670, Margince team 12350, five-day core target 15000, five-day parity 388000">
+<div class="bar"><span>Family Guardian (factory)</span><div class="t"><div class="f" style="width:4.3%"></div></div><span class="v">780 / day</span></div>
+<div class="bar"><span>Waypoint (factory, one night)</span><div class="t"><div class="f" style="width:16%"></div></div><span class="v">2,890 / day</span></div>
+<div class="bar"><span>PulsePath (factory record)</span><div class="t"><div class="f" style="width:37%"></div></div><span class="v">6,670 / day</span></div>
+<div class="bar"><span>Margince team (~8 people + Claude)</span><div class="t"><div class="f m" style="width:68.6%"></div></div><span class="v">12,350 / day</span></div>
+<div class="bar"><span>5-day core target (this plan)</span><div class="t"><div class="f g" style="width:83%"></div></div><span class="v">~15,000 / day</span></div>
+<div class="bar"><span>5-day full parity</span><div class="t"><div class="f x" style="width:100%"></div></div><span class="v">388,000 / day</span></div>
+<p class="tag">Product lines of code per active day: non-blank, hand-written, excluding tests and generated code. The parity bar is cut off: at scale it would be 26 times longer than the target bar. Factory figures come from the 3 Dec portfolio review.</p>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#static">Static analysis</a><a href="#speed">How fast it was built</a><a href="#scope">What to build</a><a href="#plan">Five-day plan</a><a href="#factory">Factory upgrades</a><a href="#setup">Best setup</a><a href="#cost">Cost</a><a href="#after">After day 5</a><a href="#risks">Risks</a><a href="#owner">Owner decisions</a><a href="#method">Method</a>
+</nav>
+
+<section class="band" id="static">
+<div class="in">
+<h2>Static analysis: 4.45 million code lines, of which under half is product</h2>
+<p>A clone of github.com/margince/margince at its 9 Dec 2026 head (commit 1ee795ca7). Lines are non-blank and include comments, unless marked as cloc "code" lines. Nothing from the repository was built or run.</p>
+<div class="tbl"><table>
+<thead><tr><th>Part</th><th class="n">Files</th><th class="n">Lines</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Go product code (hand-written)</td><td class="n">7,791</td><td class="n">1,142,060</td><td>38 modules, 76 platform packages, ~250 composition packages</td></tr>
+<tr><td>Go tests</td><td class="n">9,487</td><td class="n">1,611,038</td><td>4,348 integration tests on real Postgres; 904 architecture and "fitness" gates</td></tr>
+<tr><td>Go generated</td><td class="n">24</td><td class="n">169,653</td><td>Server interfaces generated from the OpenAPI contract</td></tr>
+<tr><td>TypeScript product code (hand-written)</td><td class="n">4,492</td><td class="n">797,206</td><td>React 19 + Vite; 21 feature areas; 231 design-system components; includes 1,281 Storybook stories</td></tr>
+<tr><td>TypeScript tests</td><td class="n">2,505</td><td class="n">543,872</td><td>2,245 Vitest files, 53 Playwright specs</td></tr>
+<tr><td>TypeScript generated</td><td class="n">9</td><td class="n">118,038</td><td>API types from the contract</td></tr>
+<tr><td>SQL</td><td class="n">2,668</td><td class="n">82,877</td><td>1,294 migration pairs; about 375 tables</td></tr>
+<tr><td>Contracts (YAML)</td><td class="n">—</td><td class="n">~194,000</td><td>OpenAPI: 92,928 lines, 1,226 operations, 902 exposed as MCP tools; 151 webhook events; 140 jobs; 39 AI tasks</td></tr>
+<tr><td>Docs (Markdown)</td><td class="n">667</td><td class="n">107,887</td><td>Diataxis layout: 109 reference, 92 how-to, 56 explanation; about 75 ADRs cited but not in the tree</td></tr>
+</tbody>
+<tfoot><tr><td>All languages (cloc, code lines only)</td><td class="n">31,467</td><td class="n">4,449,702</td><td>Plus 860k comment lines and 419k blank lines</td></tr></tfoot>
+</table></div>
+<div class="grid">
+<div class="card"><h3>Where the backend volume sits</h3>
+<ul>
+<li>Composition and wiring: 381k lines (33% of Go product). This is cross-module features plus AI certification (1,278 files).</li>
+<li>contacts 98k · capture 79k · activities 74k · platform 75k · agents 46k · deals 43k · ai 38k · consent 35k · shared 36k · identity 33k · privacy 21k.</li>
+<li>The other 27 modules have 0.2–13k lines each: search, approvals, automation, reporting, migration, forecasting, deal rooms, webhooks, finance and more.</li>
+</ul></div>
+<div class="card"><h3>Where the frontend volume sits</h3>
+<ul>
+<li>settings 52k · analytics 48k · deals 36k · companies 31k · contacts 30k · capture 26k · onboarding 23k · worklist 22k · mail 20k.</li>
+<li>Then lists, brief, automations, records, AI, leads, projects, sign-in, privacy, voice and knowledge, booking and import, at 7–17k each.</li>
+<li>Three languages (EN, DE, VI), a PWA, and MCP apps (approval, forecast and attention widgets inside Claude).</li>
+</ul></div>
+<div class="card"><h3>What the size says</h3>
+<ul>
+<li>Much of the volume is governance, not features: about 900 gate tests, generated contracts, AI certification, docs-prose gates, and 80-line-function and 500-line-file limits that produce many small files.</li>
+<li>Test to code is 1.1 : 1, close to the factory's apps (0.8–2.2).</li>
+<li>A functional equivalent of the core needs far fewer lines than Margince's total. Lines are the wrong target; capabilities are the right one.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="speed">
+<div class="in">
+<h2>How fast Margince was built, and how that compares with the factory</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Measure</th><th>Margince team</th><th>Factory best (PulsePath)</th><th>Factory (Waypoint)</th></tr></thead>
+<tbody>
+<tr><td>Span</td><td>4 Jul → 18 Nov 2026 GA (157 active days to 9 Dec)</td><td>3 active days</td><td>One night (~10.6 h)</td></tr>
+<tr><td>People</td><td>~8 core, 24 authors; founder wrote about half the commits</td><td>One owner + Claude lead session</td><td>One owner + Claude lead session</td></tr>
+<tr><td>Merged changes</td><td>8,910 commits; about 7,500 squashed PRs (PR numbers past #14,500)</td><td>~63 build PRs</td><td>57 build PRs + 56 spec PRs</td></tr>
+<tr><td>Product lines per active day</td><td>~12,350</td><td>6,670</td><td>2,890</td></tr>
+<tr><td>Test lines per active day</td><td>~13,700</td><td>~10,200</td><td>~2,400</td></tr>
+<tr><td>AI share</td><td>3,145 commits (35%) carry Claude co-author trailers; about 13,000 trailers in all</td><td>~100% agent-written</td><td>~100% agent-written</td></tr>
+<tr><td>Cost signal</td><td>~5,000 recorded hours for 1.0, compared with an estimated 25 person-years (founder's post, unverified)</td><td>~$11 per build at API prices</td><td>~$0.30 per item (DeepSeek + Sonnet review)</td></tr>
+</tbody></table></div>
+<p>Margince shows the frontier for a small, expert team working with Claude: about 1,500 product lines per person per day, and twice the factory's best daily pace with many humans steering. The factory's advantage is that it runs unattended and cheaply. Its limits so far are parallelism (one laptop, about one build at a time on average in Waypoint), writing specs, and checking the product as a user would.</p>
+</div>
+</section>
+
+<section class="band" id="scope">
+<div class="in">
+<h2>What to build in five days: the core Margince sells on, not its line count</h2>
+<p>Fourteen capability areas covering the loop in Margince's pitch: the CRM fills itself in, AI proposes with evidence, a human approves, and agents work in it with the user's rights. In Margince these areas span about 14 of its 38 modules. A lean build of them is about 4% of Margince's product lines and about 40% of its user-facing capability areas.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>#</th><th>Capability (milestone)</th><th>What is in it</th><th class="n">Items</th><th>Risk</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Foundation (M0)</td><td>Monorepo, Postgres + pgvector, migrations, email and Google/Microsoft sign-in, 4 roles, teams, append-only audit log, outbox events, job queue, Docker Compose self-host</td><td class="n">22</td><td><span class="pill hi">high</span></td></tr>
+<tr><td>2</td><td>Records (M1)</td><td>Contacts, companies, leads; dedupe and merge with a reason; custom fields (JSONB); tags, lists, saved views; record timeline</td><td class="n">24</td><td><span class="pill md">medium</span></td></tr>
+<tr><td>3</td><td>Deals (M1)</td><td>Pipelines, stages and exit criteria, products and price lists, simple quotes</td><td class="n">16</td><td><span class="pill lo">normal</span></td></tr>
+<tr><td>4</td><td>Activities (M1)</td><td>Tasks, notes, meetings, mail drafts, worklist</td><td class="n">12</td><td><span class="pill lo">normal</span></td></tr>
+<tr><td>5</td><td>Import and search (M1)</td><td>CSV import with dry run, approve and undo; full-text + vector hybrid search; natural-language "ask"</td><td class="n">12</td><td><span class="pill md">medium</span></td></tr>
+<tr><td>6</td><td>Capture (M2)</td><td>Gmail and Microsoft Graph mail and calendar via OAuth, IMAP fallback; held queue with three gates (owner rules, sender, thread); auto-proposed contacts, companies and deals; fails closed</td><td class="n">24</td><td><span class="pill hi">high</span></td></tr>
+<tr><td>7</td><td>AI router (M2)</td><td>Providers: Anthropic, OpenAI-compatible (incl. Mistral and OpenRouter), Ollama; about 12 tasks with model tiers; monthly budget; per-task egress log; sovereign profile; fake provider for tests</td><td class="n">16</td><td><span class="pill hi">high</span></td></tr>
+<tr><td>8</td><td>Approvals and evidence (M2)</td><td>Proposals citing their source sentence; undo; decision deck; autonomy tiers (runs now / needs approval)</td><td class="n">12</td><td><span class="pill hi">high</span></td></tr>
+<tr><td>9</td><td>Agent surface (M2)</td><td>OpenAPI contract, REST API, MCP server with OAuth; passports (user-issued tokens with read, draft, write and send scopes); daily send limits; agents can't approve their own work</td><td class="n">18</td><td><span class="pill hi">high</span></td></tr>
+<tr><td>10</td><td>Briefs and forecast (M3)</td><td>Morning brief, at-risk deals sweep, meeting brief, deal health; forecast with evidence for each committed deal</td><td class="n">16</td><td><span class="pill md">medium</span></td></tr>
+<tr><td>11</td><td>Reporting (M3)</td><td>Pipeline dashboard, win/loss, activity reports, "explain this number"</td><td class="n">10</td><td><span class="pill lo">normal</span></td></tr>
+<tr><td>12</td><td>Webhooks and privacy (M3)</td><td>Signed outbound webhooks; GDPR access export and erasure; consent and suppression; retention</td><td class="n">14</td><td><span class="pill hi">high</span></td></tr>
+<tr><td>13</td><td>App shell (M3)</td><td>Design system, navigation, settings, onboarding, EN/DE/VI scaffolding</td><td class="n">14</td><td><span class="pill lo">normal</span></td></tr>
+<tr><td>14</td><td>Hardening (M4)</td><td>End-to-end journeys, AI evals with an LLM judge, security scan fixes, backup and restore, install docs, completion review</td><td class="n">10</td><td><span class="pill md">medium</span></td></tr>
+</tbody>
+<tfoot><tr><td></td><td>Total</td><td>About 220 build items + 220 specs; ~70–90k product lines, ~90–120k test lines</td><td class="n">220</td><td></td></tr></tfoot>
+</table></div>
+<p class="tag">Left out of the 5-day core: workflow automation, deal rooms, contracts and renewals, projects, chat channels (Slack, Teams, WhatsApp, Zalo), enrichment providers, knowledge RAG, writing-voice learning, booking pages, commissions, finance, the extension SDK and a Salesforce/HubSpot migration. See "After day 5".</p>
+</div>
+</section>
+
+<section class="band alt" id="plan">
+<div class="in">
+<h2>The five-day plan: one setup day, four build days, one hardening day</h2>
+<p>"Day 0" can start the evening you approve: factory upgrades and the product map run first. Each build day merges about 44 items over 10 parallel lanes. Spec waves are written a day ahead, so builds never wait.</p>
+<div class="days">
+<div class="day"><b>Day 0 · setup</b><span class="k">~10 h · factory + product map</span><ul><li>Owner decisions and secrets</li><li>Factory upgrades U1–U6</li><li>Product map: 14 capabilities, ~60 requirements each</li><li>Contract and schema skeleton, design tokens</li><li>Specs for M0 and M1</li></ul></div>
+<div class="day"><b>Day 1 · M0</b><span class="k">~35 items · mostly serial</span><ul><li>Foundation, auth, roles, audit and outbox</li><li>Compose self-host boots</li><li>Preview + smoke on every PR from here on</li><li>Specs for M2</li></ul></div>
+<div class="day"><b>Day 2 · M1</b><span class="k">~60 items · 10 lanes</span><ul><li>Records, deals, activities</li><li>Import, search</li><li>App shell screens for each</li><li>Specs for M3</li></ul></div>
+<div class="day"><b>Day 3 · M2</b><span class="k">~55 items · architect on all</span><ul><li>Capture (Gmail, Graph, IMAP)</li><li>AI router, approvals with evidence</li><li>REST + MCP, passports</li></ul></div>
+<div class="day"><b>Day 4 · M3</b><span class="k">~55 items · 10 lanes</span><ul><li>Briefs, forecast, reporting</li><li>Webhooks, GDPR, consent</li><li>Settings, onboarding</li></ul></div>
+<div class="day"><b>Day 5 · M4</b><span class="k">~15 items + checks</span><ul><li>E2E journeys, AI evals</li><li>Security scans, backup/restore</li><li>Completion review vs product map</li><li>Owner walk-through on a real mailbox</li></ul></div>
+</div>
+<p>Expected landing: on past runs, about 75–85% of the 220 items merge by the end of day 5 (Waypoint's first-pass rate was 79%; larger page-level items needed narrowing). The rest of M3 slips into days 6–7. The plan's checkpoints are the evenings of day 2 and day 4. If fewer than 40 items a day merge, move M3's reporting and the app-shell polish behind the hardening work, so that day 5 still delivers a working, verified core.</p>
+</div>
+</section>
+
+<section class="band" id="factory">
+<div class="in">
+<h2>Six factory upgrades this build needs, and that the factory keeps afterwards</h2>
+<p>Your main objective is a factory that can build at this size. These upgrades are ordered by how much each lifts throughput or trust. U1–U4 are needed before day 1. U5–U6 can land on day 1. Each goes into nhanquy-tran/ai-factory as a normal tooling PR, following the rule that tooling work skips the factory flow.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>#</th><th>Upgrade</th><th>Why this build needs it</th><th>Factory score it moves (3 Dec)</th></tr></thead>
+<tbody>
+<tr><td>U1</td><td>Cloud build lanes: Claude Code builders in GitHub Actions (CLAUDE_CODE_OAUTH_TOKEN) and DeepSeek builders side by side, 10 lanes; a usage-aware scheduler that drops to DeepSeek when the subscription limit hits and resumes after it</td><td>44 items a day is twice the laptop record; Waypoint had builds idle for 2.1 hours</td><td>Throughput 6.0 → 8.0; Autonomy 7.5 → 8.5</td></tr>
+<tr><td>U2</td><td>A <code>node-postgres</code> stack pack: plain Postgres + pgvector, a job queue on Postgres, Docker Compose, Testcontainers integration tests; gates for migrations, table ownership and audit-on-write</td><td>A self-hosted, sovereign product can't depend on Supabase's hosted services; the factory has no pack for it</td><td>Code quality, security gates</td></tr>
+<tr><td>U3</td><td>Module and contract gates: modules never import each other; each table has one owning module; OpenAPI is the single contract, with types generated; a "Touches" lane lock per module; GitHub merge queue with auto-rebase</td><td>Ten parallel builders in one repo collide without hard boundaries. Margince enforces the same rules with 904 gate tests.</td><td>Throughput, review depth</td></tr>
+<tr><td>U4</td><td>Spec waves from a product map: a planner turns each capability into stories; spec writers produce 5–10 specs per run; the architect reviews only risk-high ones; specs are written one milestone ahead</td><td>Specs, not builds, set the pace in every run so far (Waypoint, PulsePath)</td><td>Spec quality 8.0 → 8.5; throughput</td></tr>
+<tr><td>U5</td><td>Check the product before merge: Docker Compose preview in Actions, a Playwright smoke run (every screen opens, sign-in works, forms submit), screenshots attached to the PR</td><td>The weakest dimension in every factory report; Waypoint was unusable until morning fixes</td><td>Product verification 3.5 → 7.0</td></tr>
+<tr><td>U6</td><td>Security scanning and AI evals: CodeQL, gitleaks and dependency review on every agent PR; a fake LLM provider for unit tests; a nightly LLM-judge eval lane for AI tasks</td><td>An AI CRM reads customer mail and acts on it. Prompt injection and data leaks are the top risks.</td><td>Security gates 7.5 → 8.5</td></tr>
+</tbody></table></div>
+<p>Expected factory score after this build: about 8.4 out of 10 against December 2026 practice, up from 7.6. The largest gains are in throughput and product verification.</p>
+</div>
+</section>
+
+<section class="band alt" id="setup">
+<div class="in">
+<h2>Best setup</h2>
+<div class="grid">
+<div class="card"><h3>Stack: TypeScript end to end</h3>
+<ul>
+<li>React + Vite web app; a Node API (Hono or Fastify) and a worker; Drizzle; Postgres 16 + pgvector; pg-boss for jobs (no Redis); Docker Compose.</li>
+<li>Why not Go like Margince: the factory's gates, packs and cheap DeepSeek builders are proven on TypeScript. A Go pack would cost one more setup day and weaker cheap-model output.</li>
+<li>Why not Supabase: self-hosting it is heavy (10+ containers), and sovereignty buyers want a small footprint. Margince ships 5 containers.</li>
+<li>Recorded as ADR 0001 in the new repo.</li>
+</ul></div>
+<div class="card"><h3>Agents and models</h3>
+<ul>
+<li>Lead session on the laptop: Claude Opus 5.5 (subscription). It plans waves, merges and handles escalations.</li>
+<li>Spec writer and architect: Opus 5.5 for risk-high, Sonnet 5.5 for the rest (subscription).</li>
+<li>Builders: Claude Sonnet 5.5 in Actions lanes for risk-high items (capture, AI, agents, auth, privacy). DeepSeek V4 Pro for normal items (screens, CRUD, reports), about 60% of items.</li>
+<li>Review: Sonnet 5.5 for DeepSeek builds (cross-family); Opus 5.5 second stage for risk-high.</li>
+</ul></div>
+<div class="card"><h3>Repository and rules</h3>
+<ul>
+<li>A new repo, nhanquy-tran/&lt;name&gt;, onboarded with <code>ai-factory init</code>. If it is public, GitHub Actions minutes are free.</li>
+<li>Clean-room build: Margince is BSL-licensed. Specs come from public product descriptions and the functional inventory, never from its code. Agents get no access to the clone, and the name and brand must differ.</li>
+<li>Privacy and security ADRs on day 0: mail content stays in the customer's database, per-task AI egress, a fail-closed capture queue, RLS-equivalent access checks in one admission point.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="cost">
+<div class="in">
+<h2>Cost: your subscription carries most of it; cash stays under $150</h2>
+<p>Per-item costs come from the factory's real runs. Waypoint's DeepSeek builds cost $0.19 and Sonnet reviews $0.09. PulsePath's Claude Code work cost about $11 per build at API prices, all-in.</p>
+<div class="tbl"><table>
+<thead><tr><th>Work</th><th class="n">Items</th><th class="n">At API prices</th><th class="n">Cash</th><th>Paid by</th></tr></thead>
+<tbody>
+<tr><td>Day 0 factory upgrades and product map</td><td class="n">—</td><td class="n">$250–400</td><td class="n">$0</td><td>Subscription</td></tr>
+<tr><td>Specs and architect reviews</td><td class="n">220</td><td class="n">$450–700</td><td class="n">$0</td><td>Subscription</td></tr>
+<tr><td>Risk-high builds on Claude Sonnet (~40%)</td><td class="n">88</td><td class="n">$700–1,000</td><td class="n">$0</td><td>Subscription (Actions via OAuth token)</td></tr>
+<tr><td>Normal builds on DeepSeek (~60%)</td><td class="n">132</td><td class="n">$25–40</td><td class="n">$25–40</td><td>DeepSeek API</td></tr>
+<tr><td>Reviews (Sonnet; Opus second stage for risk-high)</td><td class="n">~260</td><td class="n">$60–120</td><td class="n">$0–25</td><td>Subscription, API if limited</td></tr>
+<tr><td>Lead session, 6 days</td><td class="n">—</td><td class="n">$600–900</td><td class="n">$0</td><td>Subscription</td></tr>
+<tr><td>Fallback when subscription limits hit</td><td class="n">—</td><td class="n">—</td><td class="n">$0–80</td><td>Anthropic API, capped by the budget gate</td></tr>
+</tbody>
+<tfoot><tr><td>Total</td><td class="n">220</td><td class="n">$2,100–3,200</td><td class="n">$25–145</td><td></td></tr></tfoot>
+</table></div>
+<div class="grid">
+<div class="card"><h3>The subscription is the real limit</h3><p>Ten parallel lanes plus a lead session use roughly $350–550 of API-priced work a day. PulsePath hit a session limit once at four to six parallel agents. Expect usage limits on days 2–4. The usage-aware scheduler (U1) moves normal items to DeepSeek while Claude is limited, so builds keep running. The cap on API fallback is set in <code>.factory/config.yml</code>.</p></div>
+<div class="card"><h3>If you want it faster or with less risk</h3><p>An all-Claude run (every build on Sonnet) costs about $3,000–4,000 at API prices and raises first-pass quality on UI-heavy items. It would exhaust a single subscription in about two days, so it would need API credit. Not recommended, given your aim of minimising API spend.</p></div>
+<div class="card"><h3>Running the product</h3><p>For a self-hosted customer with 50 seats (estimate): a 4 vCPU / 8 GB server at about $40 a month, plus their own LLM key at roughly $2–10 per acting seat a month, depending on mail volume and the models chosen. Local models (Ollama) bring that to zero, at lower quality.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="after">
+<div class="in">
+<h2>After day 5: the path to rough functional parity</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Phase</th><th>Scope</th><th class="n">Items</th><th>Time at 40 items/day</th><th>At API prices</th></tr></thead>
+<tbody>
+<tr><td>Core (this plan)</td><td>14 capability areas above</td><td class="n">220</td><td>5–7 days</td><td>$2.1–3.2k</td></tr>
+<tr><td>Breadth</td><td>Workflow automation catalog, deal rooms, contracts and renewals, projects, Slack/Teams/WhatsApp/Zalo, enrichment, knowledge RAG, writing voice, booking pages, HubSpot and Salesforce migration</td><td class="n">~330</td><td>~2 weeks</td><td>$3–4.5k</td></tr>
+<tr><td>Depth and trust</td><td>Extension SDK and country packs (EU/US/APAC), AI certification across providers, CRA and SBOM compliance, 375-table-scale data model, performance budgets, PWA, MCP apps</td><td class="n">~450</td><td>~3 weeks</td><td>$4–6k</td></tr>
+<tr><td>Total to rough parity</td><td>About 1,000 items; ~350–450k product lines, which is a lean equivalent, not 1.9M</td><td class="n">~1,000</td><td>6–8 weeks</td><td>$9–14k</td></tr>
+</tbody></table></div>
+<p>Margince's team needed 157 active days. A factory at 40 items a day would need about a third of that, at a fraction of the labour cost. But parity is the wrong goal: report 1 argues that the winning moves are distribution, a stable licence, a hosted option and references, not more modules.</p>
+</div>
+</section>
+
+<section class="band" id="risks">
+<div class="in">
+<h2>Risks and how the plan handles them</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Risk</th><th>Likelihood</th><th>Effect</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>Subscription limits stop the lanes</td><td><span class="pill hi">high</span></td><td>Lost hours on days 2–4</td><td>U1 scheduler falls back to DeepSeek; capped API fallback; risk-high items queued for after the reset</td></tr>
+<tr><td>Parallel builders collide in shared files</td><td><span class="pill hi">high</span></td><td>Rebase loops, broken main</td><td>U3 module boundaries, contract-first, a lane lock per module, merge queue</td></tr>
+<tr><td>Specs become the bottleneck again</td><td><span class="pill md">medium</span></td><td>Idle lanes</td><td>U4 product map and spec waves one milestone ahead</td></tr>
+<tr><td>Merged but not working</td><td><span class="pill md">medium</span></td><td>A demo that fails on first use</td><td>U5 preview + smoke on every PR; the owner walks through on day 5</td></tr>
+<tr><td>Google restricts Gmail scopes</td><td><span class="pill md">medium</span></td><td>Production Gmail capture needs Google's security assessment</td><td>Test users during development; IMAP and Microsoft Graph as alternatives; assessment only if it becomes a product</td></tr>
+<tr><td>Prompt injection through captured mail</td><td><span class="pill md">medium</span></td><td>An agent acting on attacker text</td><td>Grounding marked as data; approval required for sends; AI eval lane with injection cases</td></tr>
+<tr><td>Licence contamination from Margince</td><td><span class="pill lo">low</span></td><td>A BSL licence breach</td><td>Clean-room rule; agents never see the clone; the clone is deleted after the reports</td></tr>
+<tr><td>Laptop as a single point of failure</td><td><span class="pill lo">low</span></td><td>The lead session stops</td><td>Builds run in Actions; the lead resumes from factory state and the issue labels</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="owner">
+<div class="in">
+<h2>What the owner decides or does before day 0</h2>
+<div class="verdict"><p>With these settled, the build can run unattended for five days. The lead session merges PRs whose gates and reviews are green, under the factory's rules, and stops for anything irreversible.</p></div>
+<ol>
+<li><b>Go or no-go</b>, and whether "done" means the 5-day core (recommended) or something else.</li>
+<li><b>Repository</b>: name (not Margince-like), public or private (public means free Actions minutes), licence (AGPL plus a commercial tier, BSL, or proprietary).</li>
+<li><b>Stack</b>: confirm TypeScript + Postgres (recommended) or ask for Go.</li>
+<li><b>Secrets</b>: CLAUDE_CODE_OAUTH_TOKEN, a DeepSeek key with a $50 cap, an Anthropic API fallback cap (suggested $80), and FACTORY_TOKEN for bot PR runs.</li>
+<li><b>Integrations</b>: a Google Cloud OAuth client and an Entra (Microsoft) app registration for mail and calendar, with test users. Only you can create these.</li>
+<li><b>Day-5 check</b>: about an hour to walk through it with a test mailbox.</li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="method">
+<div class="in">
+<h2>Method and limits</h2>
+<ul>
+<li>Static analysis: a blob-less clone of github.com/margince/margince at commit 1ee795ca7 (9 Dec 2026). Line counts from <code>git ls-files</code> with non-blank counting; generated files identified by their "Code generated" or "auto-generated" headers; totals cross-checked with cloc 2.x. Module and feature inventory from a read-only pass over the tree. Nothing from the repository was built or executed.</li>
+<li>Build speed: git history (first commit 4 Jul 2026, 157 active commit days, 8,910 non-merge commits). Margince's own effort claim comes from a search-result summary of a LinkedIn post and is unverified.</li>
+<li>Factory baselines: the AI factory portfolio review of 3 Dec 2026, the Waypoint run report of 28 Nov 2026 and the PathFinder estimate. Items per line (about 320–400 product lines per item) come from PulsePath and Waypoint.</li>
+<li>Estimates are planning ranges, not commitments. The largest uncertainty is throughput at 10 lanes, which the factory has not yet run; the day-2 checkpoint tests it.</li>
+<li>Prices are API list prices as recorded in the factory's metrics. Subscription limits are not published as token counts, so the fallback cap is a guess to revisit after day 1.</li>
+</ul>
+</div>
+</section>
+
+</body>
+</html>

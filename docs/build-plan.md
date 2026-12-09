@@ -1,0 +1,138 @@
+# mycrm build plan
+
+Owner: nhanquy-tran · Lead: Claude (desktop lead session "CRM project") · Started: 2026-12-09 · Target: core live in local Docker by day 5
+
+This file is the plan of record. The lead session updates the **Status** table and the **Log** at every checkpoint. Scope comes from `docs/product/feature-map.yml`; the reasoning is in `docs/research/` (three reports, 9 Dec 2026).
+
+## 1. Goal and definition of done
+
+Build the 5-day core of an AI-native CRM for first-time small-business buyers: it fills itself from mail and calendar, every AI-written value shows its evidence and confidence, the AI acts within an autonomy level per action class, memory keeps history and learns from corrections, and agents work in it over MCP with the user's rights.
+
+Done means, for each P0 feature:
+- every story specced, built, reviewed and merged through the factory;
+- every requirement named by at least one test (`traceability` gate) and `npm run trace -- --check` clean;
+- `npm run check:ci`, `npm run build` and the Docker stack smoke test pass on `main`;
+- the owner's day-5 walk-through with a test mailbox passes (checklist in section 9).
+
+Success measures built into the product from day 1: time to first value under 15 minutes; 100% of AI-written values with evidence (database constraint); extraction precision at least 0.9 on the golden set (pass^3); zero external sends without approval at default settings; AI cost under $3 per active user a month.
+
+## 2. Scope
+
+17 features, 60 stories, about 232 build items (feature map). P0: F-01 to F-14. P1: F-15 to F-17 (slip to days 6-7 if needed). Later: see `later:` in the feature map.
+
+## 3. Timeline
+
+Times are GMT+7. Each build day targets about 44 merged items over up to 10 lanes; specs are written one milestone ahead.
+
+| Day | Date | Milestone | Features | Items | Exit check (evening) |
+|---|---|---|---|---|---|
+| 0 | Tue 9 Dec | Setup | Repo, factory adoption, upgrades U1-U5, product map, M0 and M1 specs | - | Factory doctor green; pilot item built end to end; 30+ M0/M1 specs merged |
+| 1 | Wed 10 Dec | M0 Foundation | F-01, F-13 (router core), F-02 (connect) | ~35 | Workspaces with RLS, sign-in, audit log, AI router, mailbox connect; stack smoke green |
+| 2 | Thu 11 Dec | M1 Capture and records | F-02, F-03, F-04, F-05, F-06 | ~60 | Mail becomes records with evidence; **checkpoint A: ≥40 items/day or replan** |
+| 3 | Fri 12 Dec | M2 Trust and memory | F-06, F-07, F-08 | ~55 | Decision inbox, autonomy levels, memory with history |
+| 4 | Sat 13 Dec | M3 Intelligence and agents | F-09, F-10, F-11, F-12 | ~55 | Ask, customisation by description, brief, MCP; **checkpoint B: P1 in or out** |
+| 5 | Sun 14 Dec | M4 Hardening | F-14, F-15, F-16, F-17 | ~15 | Golden-set evals, injection tests, E2E journeys, completion review, owner walk-through |
+
+If checkpoint A misses: F-08 drops to its first three stories, F-10 to US-1003 only, and P1 moves to days 6-7.
+
+## 4. How each item flows (factory v1, light mode, risk tiers)
+
+1. **Story to items.** The lead turns each story into 2-5 build items (GitHub issues titled `US-nnss: <item>`, labels `story:US-nnss`, `feature:F-nn`, `risk:high` where the feature is high risk, `autopilot`).
+2. **Spec.** Spec writer agent writes `openspec/changes/<us-nnss>-<slug>/` (proposal naming the story and issue, design citing ADRs, tasks, delta spec with `CODE-nn` requirements and scenarios). Risk-high specs get the architect. Spec PR merged → issue `ready`.
+3. **Build.** Scheduler starts the build in a lane: test writer commit (tests name the requirement IDs, red), developer commit (green), gates (check, pack gates, trace, build, smoke), PR `<type>: <summary> (#issue)` with `Story:` and `Spec:`.
+4. **Review.** AI review (cross-family: Sonnet reviews DeepSeek, DeepSeek or Opus second stage reviews Claude on risk-high). High or medium findings → fix round.
+5. **Merge.** Merge queue, main stays green. Archive the change; the feature map status moves to `done`.
+6. **Trace.** `npm run trace` refreshes the matrix; the completion review per milestone checks gaps.
+
+Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actions); normal items with DeepSeek V4 Pro. Lane locks by capability (`Touches:`) so two lanes never edit the same module.
+
+## 5. Factory upgrades (in nhanquy-tran/ai-factory, done before or during day 1)
+
+| # | Upgrade | Needed by | Owner of the work | Status |
+|---|---|---|---|---|
+| U1 | Cloud build lanes: Claude Code builders in Actions with `CLAUDE_CODE_OAUTH_TOKEN` beside DeepSeek; per-risk build model; 10 lanes; usage-aware scheduler (falls back to DeepSeek on subscription limits) | Day 1 | AI Factory session | requested |
+| U2 | `node-postgres` stack pack: SQL migration checks (numbered, applied never changed, destructive SQL needs `migration-approved`), RLS-on-every-table check, Testcontainers/service Postgres in CI, platform notes | Day 1 | AI Factory session | requested |
+| U3 | Module and contract gates: capability folders never import each other's internals; one owner module per table; OpenAPI contract as the single API source; lane lock per capability; merge queue support | Day 2 | AI Factory session | requested |
+| U4 | Spec waves from a product map: planner reads `feature-map.yml`, writes items and specs in batches of 5-10, architect only for risk-high, one milestone ahead | Day 0 | AI Factory session (lead runs it by hand until it lands) | requested |
+| U5 | Product check before merge: Docker Compose preview in Actions, Playwright smoke (every screen opens, sign-in works, forms submit), screenshots on the PR | Day 2 | AI Factory session | requested |
+| U6 | Security scans and AI evals: CodeQL, gitleaks, dependency and licence review (done in v1.8.0); golden-set eval gate for AI tasks with a fake provider and an LLM judge | Day 4 | AI Factory session | scans done; eval gate requested |
+| U7 | Lifecycle traceability in the core: feature-map and story checks, PR template fields, release and deployment records, CR flow (mycrm's `npm run trace` is the pilot) | Day 5 | mycrm first, then factory | planned |
+
+## 6. Setup and owner actions
+
+| # | Action | Who | Status |
+|---|---|---|---|
+| O1 | Decisions: private repo, TypeScript + Postgres, local Docker demo, BSL 1.1 | owner | done 2026-12-09 |
+| O2 | `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R nhanquy-tran/mycrm` (value from `claude setup-token`) | owner | open |
+| O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | open |
+| O4 | `gh secret set CLAUDE_API_KEY -R nhanquy-tran/mycrm` as fallback (cap $80) | owner | open |
+| O5 | `gh secret set FACTORY_TOKEN -R nhanquy-tran/mycrm` (PAT with repo and workflow scopes) so bot PRs run CI | owner | open |
+| O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only | owner | open, needed by day 1 afternoon |
+| O7 | A test mailbox with realistic sales mail for the day-5 walk-through | owner | open, needed by day 5 |
+| O8 | Approve any migration that drops, renames or retypes (`migration-approved`) | owner | as needed |
+
+## 7. Budget
+
+| Item | At API prices | Cash | Paid by |
+|---|---|---|---|
+| Day 0 upgrades and product map | $250-400 | $0 | Claude subscription |
+| Specs and architect (~232) | $450-700 | $0 | subscription |
+| Risk-high builds on Claude (~110) | $800-1,200 | $0 | subscription (Actions via OAuth token) |
+| Normal builds on DeepSeek (~120) | $25-40 | $25-40 | DeepSeek |
+| Reviews | $70-130 | $0-25 | subscription, API fallback |
+| Lead session, 6 days | $600-900 | $0 | subscription |
+| API fallback when limits hit | - | $0-80 | Anthropic API, capped |
+| **Total** | **$2,200-3,400** | **$25-145** | |
+
+GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,000-4,000 minutes over the run. The lead checks usage each evening and moves builds to the laptop if the quota runs low.
+
+## 8. Risks
+
+| Risk | Mitigation | Trigger to act |
+|---|---|---|
+| Subscription limits stop lanes | U1 fallback to DeepSeek; queue risk-high until reset | 2 lanes blocked > 30 min |
+| Lanes collide | U3 module boundaries, contract-first, lane locks, merge queue | 3 rebase failures in an hour |
+| Specs bottleneck | Write specs one milestone ahead; batches of 5-10 | Queue of ready items < 10 |
+| Merged but not working | U5 preview + smoke; owner walk-through | Any smoke failure on main |
+| Gmail restricted scopes | Test users only; IMAP and Microsoft as alternatives | - |
+| Prompt injection via mail | ADR-0005 admission, SAF stories, injection cases in the golden set | Any eval failure |
+| Actions minutes run out | Laptop builds through `ai-factory gates` | Under 500 minutes left |
+| Competitor code contamination | ADR-0003 clean room | Any reference to competitor source |
+
+## 9. Day-5 walk-through (owner, about an hour)
+
+1. `docker compose up --build`, open http://localhost:8090, sign up with Google or Microsoft.
+2. Connect the test mailbox; first deals and contacts appear within 15 minutes.
+3. Open a deal: every AI value has a "why?" with a quote and confidence; edit one, confirm it sticks after a new mail.
+4. Decision inbox: approve, reject and undo; change an autonomy level; confirm sends need approval.
+5. Ask "which deals are at risk and why?"; check citations.
+6. Add a field by description; check the 5-record preview and the backfill approval.
+7. Connect Claude over MCP; approve a proposal from inside Claude.
+8. Read `docs/traceability/matrix.md`: no gaps for P0.
+
+## 10. Status
+
+| Feature | Stories | Items planned | Specced | Built | Status |
+|---|---|---|---|---|---|
+| F-01 Workspaces | 5 | 22 | 0 | 0 | planned |
+| F-02 Onboarding | 5 | 18 | 0 | 0 | planned |
+| F-03 Capture | 4 | 16 | 0 | 0 | planned |
+| F-04 Entity resolution | 3 | 12 | 0 | 0 | planned |
+| F-05 Evidence | 4 | 16 | 0 | 0 | planned |
+| F-06 Records | 5 | 26 | 0 | 0 | planned |
+| F-07 Decisions | 4 | 16 | 0 | 0 | planned |
+| F-08 Memory | 5 | 18 | 0 | 0 | planned |
+| F-09 Ask | 3 | 10 | 0 | 0 | planned |
+| F-10 Customisation | 3 | 14 | 0 | 0 | planned |
+| F-11 Briefs | 3 | 10 | 0 | 0 | planned |
+| F-12 Agent surface | 4 | 14 | 0 | 0 | planned |
+| F-13 AI router | 4 | 10 | 0 | 0 | planned |
+| F-14 Safety | 3 | 10 | 0 | 0 | planned |
+| F-15 Plans | 2 | 6 | 0 | 0 | planned |
+| F-16 Import | 2 | 8 | 0 | 0 | planned |
+| F-17 Meetings | 1 | 6 | 0 | 0 | planned |
+| **Total** | **60** | **232** | **0** | **0** | |
+
+## 11. Log
+
+- 2026-12-09: Owner approved the build (private, TypeScript + Postgres, local Docker, BSL). Repo created; skeleton with health endpoints, migrations runner, CI and Docker stack; feature map, ADR-0001 to 0008, traceability model and this plan written. Upgrade brief sent to the AI Factory session.

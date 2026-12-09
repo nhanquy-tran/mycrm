@@ -1,0 +1,34 @@
+# mycrm
+
+The CRM that fills itself, shows its sources and asks before it acts. Free for your people, hosted or yours to run.
+
+Private, source-available under the [Business Source License 1.1](LICENSE). Built by the [AI factory](https://github.com/nhanquy-tran/ai-factory).
+
+## Run it
+
+```bash
+docker compose up --build        # http://localhost:8090
+```
+
+## Work on it
+
+Node 22+, Docker.
+
+```bash
+npm install
+docker compose up -d db
+DATABASE_URL=postgres://mycrm:mycrm-dev-only@localhost:5432/mycrm npm run db:migrate
+npm run check      # typecheck, lint, tests
+npm run build
+```
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Build plan and status | [docs/build-plan.md](docs/build-plan.md) |
+| Features and stories (source of truth) | [docs/product/feature-map.yml](docs/product/feature-map.yml) |
+| Traceability model and matrix | [docs/traceability/](docs/traceability/README.md) |
+| Decisions | [docs/decisions/](docs/decisions/README.md) |
+| Specs (current behaviour, work in progress) | `openspec/specs/`, `openspec/changes/` |
+| Market and competitor research | [docs/research/](docs/research/README.md) |

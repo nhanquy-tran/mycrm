@@ -1,0 +1,20 @@
+name: Build item
+description: One OpenSpec change and one build PR, part of a user story
+title: "US-nnss: "
+labels: [story]
+body:
+  - type: input
+    id: story
+    attributes: { label: Story, description: "US-nnss from docs/product/feature-map.yml" }
+    validations: { required: true }
+  - type: input
+    id: feature
+    attributes: { label: Feature, description: "F-nn" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What this item delivers }
+    validations: { required: true }
+  - type: textarea
+    id: touches
+    attributes: { label: Touches, description: "Capability folders and tables this item changes (lane lock)" }

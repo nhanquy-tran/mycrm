@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM, AI and Margince</title>
+<meta name="claude:search" content="A business research report on twenty years of the CRM software market, from SAP, Siebel and Microsoft through Salesforce's dominance to the AI agent era. It charts vendor market share, lists the gaps AI leaves for new AI-native CRMs, compares the new entrants, and assesses whether the self-hosted AI CRM Margince can disrupt the market. A long-form analyst brief with a share chart, tables and a verdict.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an analyst's brief from a newspaper graphics desk: finding first, evidence after, caveats kept.
+   IDEA: an atlas plate of the CRM market: one shared time axis that every era, vendor and number hangs on.
+   PICTURE: a 2006-2025 market-share chart with the four eras banded behind it.
+   COLOUR and TYPE: deep sea #0a2540 ground, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk 300 large + 400 text.
+   LAYOUT: full-width bands, a tall first strip with the chart, then reading sections at 70ch with tables. */
+:root{color-scheme:light dark;--bg:#0a2540;--band:#0e2d4d;--card:#123659;--ink:#f2f7fc;--mut:#a9c1d9;--line:#24496e;--sky:#8fd3ff;--pink:#ff5c8a;--sf:#8fd3ff;--sap:#ffd36e;--orc:#ff5c8a;--ms:#9ff0c0}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.alt{background:var(--band)}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-weight:300;font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0;text-wrap:balance}
+h3{font-weight:600;font-size:18px;margin:0}
+p{margin:0;max-width:72ch}
+.lede{font-size:19px;color:var(--mut);max-width:70ch}
+.meta{font-size:14px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpi{background:var(--bg);padding:16px 18px;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-weight:300;font-size:clamp(28px,3.4vw,40px);line-height:1.1;color:var(--sky);font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mut)}
+.fig{position:relative;min-height:380px;background:var(--band);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mut)}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+.scroll{overflow-x:auto;display:flex;gap:18px;white-space:nowrap;font-size:14.5px;padding-bottom:4px}
+.scroll a{flex:none;text-decoration:none;color:var(--mut)}.scroll a:hover{color:var(--sky)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}}
+nav.scroll{padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}
+.tbl{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);padding:18px;display:flex;flex-direction:column;gap:8px}
+.card ul,section ul,section ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:74ch}
+.verdict{border-left:4px solid var(--pink);background:var(--card);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.verdict p{font-size:18px}
+.tag{font-size:13px;color:var(--mut)}
+.score{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:14.5px}
+.score .t{height:12px;background:var(--line)}.score .f{height:100%;background:var(--sky)}
+.score .f.p{background:var(--pink)}
+.score .v{text-align:right;font-variant-numeric:tabular-nums}
+.src{font-size:13.5px;color:var(--mut)}
+.src li{overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.score{grid-template-columns:minmax(0,120px) minmax(0,1fr) 40px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<p class="meta">Research report 1 of 2 · 9 December 2026 · CRM market, AI-native CRM and Margince</p>
+<h1>Salesforce won the cloud shift. The agent shift is open, and Margince is one credible but narrow bet on it</h1>
+<p class="lede">Each platform shift in CRM since 2005 went to the vendor whose architecture matched the new delivery model. The cloud shift went to Salesforce over SAP, Siebel and Oracle. The agent shift is under way, and the incumbents are pricing AI on top of seats. That leaves gaps in pricing, data entry, agent access and sovereignty. Margince, launched by Gradion on 18 November 2026, aims at all four. It is a real product, and it shows how cheaply AI can now build enterprise software. But it is self-hosted only, on a licence that has changed three times, with no public customers. For the next three years it competes with HubSpot and Pipedrive in DACH and Southeast Asia, not with Salesforce.</p>
+<div class="kpis">
+<div class="kpi"><b>20.0%</b><span>Salesforce CRM share 2025 (IDC), down from 21.7% in 2023</span></div>
+<div class="kpi"><b>65%</b><span>of CRM revenue sits with "others", the long tail, and is growing</span></div>
+<div class="kpi"><b>&lt;4%</b><span>Agentforce ARR (~$1.5bn, Q2 FY27) as a share of Salesforce revenue</span></div>
+<div class="kpi"><b>1.9M</b><span>lines of hand-written product code in Margince (plus 2.15M of tests), built by ~8 people in 4.5 months with Claude</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#share">Market share</a><a href="#eras">Four eras</a><a href="#vendors">Vendors</a><a href="#ai">AI era</a><a href="#gaps">Gaps</a><a href="#entrants">AI-native entrants</a><a href="#margince">Margince</a><a href="#levers">AI levers</a><a href="#verdict">Verdict</a><a href="#implications">Implications</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band" id="share">
+<div class="in">
+<h2>Twenty years of CRM share: SAP and Oracle fell, Salesforce rose, then plateaued</h2>
+<p>Share of worldwide CRM software revenue. Gartner figures to 2018, IDC from 2023. The two firms define the market differently: IDC includes marketing, commerce and contact centre. So the lines show direction, and the levels across the gap are not like for like.</p>
+<div class="legend"><span><i style="background:var(--sf)"></i>Salesforce</span><span><i style="background:var(--sap)"></i>SAP</span><span><i style="background:var(--orc)"></i>Oracle (incl. Siebel)</span><span><i style="background:var(--ms)"></i>Microsoft</span></div>
+<div class="fig"><svg id="chart" role="img" aria-label="Line chart of CRM market share 2006 to 2025 for Salesforce, SAP, Oracle and Microsoft"></svg></div>
+<p class="tag">Sources: Gartner press releases 2006–2019 via destinationCRM, InfoWorld, iTnews and Cloud Wars; IDC via Salesforce newsroom 2024–2026 and CX Today. Market size: $5.7bn (2005) → $18bn (2012) → $48.2bn (2018, Gartner CX+CRM) → about $104bn implied (2024, IDC).</p>
+</div>
+</section>
+
+<section class="band alt" id="eras">
+<div class="in">
+<h2>Four eras, each won by architecture rather than features</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Era</th><th>Years</th><th>What changed</th><th>Who won</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>On-premise suites</td><td>2003–2008</td><td>CRM as licensed software beside ERP. Siebel leads (17% in 2005) until Oracle buys it for $5.85bn in 2006; SAP leads 2006–2011 at about 25%.</td><td>SAP</td><td>Sold CRM into its ERP base; integration with order and billing data.</td></tr>
+<tr><td>SaaS and platform</td><td>2009–2015</td><td>Multi-tenant cloud, AppExchange (2005), Force.com, Service Cloud (2009). Salesforce passes SAP in 2012 at 14%.</td><td>Salesforce</td><td>No install, monthly per-seat pricing, an ecosystem of apps and partners. SAP and Oracle were slow to rebuild for the cloud.</td></tr>
+<tr><td>Suite by acquisition</td><td>2016–2022</td><td>Salesforce buys Demandware, MuleSoft, Tableau, Slack (about $55bn in total). Microsoft merges CRM and ERP into Dynamics 365 (2016). SAP pieces together C/4HANA (2018).</td><td>Salesforce, Microsoft</td><td>Owning the adjacent data and workflow. SAP's acquisitions never formed one suite; it sold Qualtrics in 2023.</td></tr>
+<tr><td>AI: predict, copilot, agent</td><td>2016 → 2026</td><td>Einstein (2016), Einstein GPT (2023), Copilot for Sales (2024, $50/user), Agentforce (Oct 2024), four Agentforce price models in two years, metered MCP access (2026).</td><td>Open</td><td>Incumbents add AI on top of seats. Measured adoption is small next to the base, and buyers question the ROI.</td></tr>
+</tbody></table></div>
+<p>The pattern matters for any new entrant. Siebel had better features than Salesforce in 2004. It lost because its delivery model (on-premise licences, long projects) did not fit how buyers wanted to consume software. If agents become the way work is done in CRM, the question is the same: whose data model, access model and pricing fit agents best?</p>
+</div>
+</section>
+
+<section class="band" id="vendors">
+<div class="in">
+<h2>The vendors: how each got here</h2>
+<div class="grid">
+<div class="card"><h3>Salesforce: won the share war, now defending</h3>
+<ul>
+<li>Revenue: $310m (FY06) → $5.4bn (FY15) → $17.1bn (FY20) → $41.5bn (FY26). FY27 guidance is $46.3bn, of which about 3 points come from Informatica.</li>
+<li>Growth fell from over 20% (FY21–22) to 9–10% (FY25–26). Q4 FY27 guidance is +8–10%.</li>
+<li>Activists in 2022–23 (Starboard, Elliott, ValueAct, Third Point): about 10,000 jobs cut and a margin target set. Support headcount fell from about 9,000 to 5,000 (2025), which Benioff attributes to AI.</li>
+<li>Stock fell about 21% in 2025 and more than 40% in the first half of 2026, on fears that customers will build their own CRM with AI coding agents. A $25bn debt-funded buyback followed.</li>
+<li>Acquisitions continue: Informatica (about $8bn, closed Nov 2025) and Fin, formerly Intercom (about $3.6bn, 2026).</li>
+</ul></div>
+<div class="card"><h3>Microsoft: the steady second tier</h3>
+<ul>
+<li>CRM 1.0 (2003), 4.0 with hosting (2007), CRM Online (2008), Dynamics 365 merging CRM and ERP (2016), Dataverse (2020).</li>
+<li>Copilot for Sales GA in Feb 2024 at $50/user. Sales Qualification, Research and Close agents in 2025.</li>
+<li>Share went from 2.7% (2018) to about 5–6% (2023–24), with 4.0% reported for 2025 (unverified, possibly reclassified). Dynamics 365 grew 22% in Q3 FY26, then 13% in Q4, as CRM "moderates".</li>
+<li>Its AI agents mostly help sell Microsoft 365 Copilot seats (20M+ paid). It wins through Outlook and Teams, not through CRM depth.</li>
+</ul></div>
+<div class="card"><h3>SAP: lost CRM to the cloud</h3>
+<ul>
+<li>#1 with 25.7% in 2006, on the on-premise Business Suite. 14% by 2010, 8.3% by 2018, 3.1% in 2025. Adobe passed it in 2024.</li>
+<li>Bought Hybris (2013), Gigya (2017), CallidusCloud ($2.4bn) and Qualtrics ($8bn) in 2018. Launched C/4HANA (2018). Sold Qualtrics in 2023.</li>
+<li>Today: Sales Cloud V2, rebuilt cloud-native, with Joule agents (40+ announced in 2025).</li>
+<li>SAP CRM 7.0 mainstream maintenance ends on 31 Dec 2027, with extended maintenance to 2030. Its remaining on-premise base must choose a new CRM within three years.</li>
+</ul></div>
+<div class="card"><h3>Oracle/Siebel, HubSpot and the long tail</h3>
+<ul>
+<li>Oracle bought the Siebel installed base for maintenance revenue. Fusion CRM was slow to mature; it left advertising in 2024. Share: about 16% (2007) → 4.1% (2025).</li>
+<li>HubSpot: $3.13bn revenue in 2025 (+19%), 311,704 customers in Q3 2026. Growth is now slowing (Q4 guide +12%). It moved its agents to outcome pricing (pay per resolution).</li>
+<li>Zoho (100m users, bootstrapped), Pipedrive (Vista, about $1.5bn), Freshworks and Odoo (13m users, €650m billing in 2025, valued above €7bn) win on price and simplicity.</li>
+<li>"Others" hold 65% of IDC's market: CRM is fragmented beneath one leader.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="ai">
+<div class="in">
+<h2>The AI era so far: real money, small next to the base, and harder to trust than promised</h2>
+<div class="tbl"><table>
+<thead><tr><th>Quarter</th><th>Salesforce disclosure</th></tr></thead>
+<tbody>
+<tr><td>Q4 FY25 (Feb 2025)</td><td>5,000 Agentforce deals, 3,000+ paid; Data Cloud and AI ARR $900m</td></tr>
+<tr><td>Q3 FY26 (Dec 2025)</td><td>Agentforce ARR above $500m (+330%); 18,500 deals, 9,500+ paid</td></tr>
+<tr><td>Q4 FY26 (Feb 2026)</td><td>Agentforce ARR about $800m; Agentforce and Data 360 ARR above $2.9bn, including $1.1bn Informatica</td></tr>
+<tr><td>Q1 FY27 (May 2026)</td><td>Agentforce ARR $1.2bn (+205%)</td></tr>
+<tr><td>Q2 FY27 (Aug 2026)</td><td>Above $1.5bn, but now including Slackbot and Headless 360, so not like for like</td></tr>
+<tr><td>Q3 FY27 (2 Dec 2026)</td><td>No Agentforce ARR. 7.2bn "Agentic Work Units"; MCP calls up 6x quarter on quarter; premium editions about 6% of Sales and Service Cloud licences</td></tr>
+</tbody></table></div>
+<div class="grid">
+<div class="card"><h3>Adoption</h3><p>KeyBanc counted about 23,000 of 150,000 Salesforce customers using Agentforce, many at the proof-of-concept stage. Forrester saw "little adoption or impact" at Dreamforce 2025. HubSpot says 20% of Pro+ customers use agents.</p></div>
+<div class="card"><h3>Reliability</h3><p>In Dec 2025 Salesforce executives were reported as saying trust in LLMs had declined because of randomness and "drift". Customers such as Vivint added deterministic triggers. Gartner: over 40% of agentic AI projects will be cancelled by the end of 2027.</p></div>
+<div class="card"><h3>Pricing churn</h3><p>$2 per conversation (2024), then Flex Credits at $0.10 per action (May 2025), then a $125/user add-on with a 6% list-price rise (Aug 2025), then Core $195 / Advanced $395 / Max $550 editions (Sept 2026), then metered access for outside agents (2026).</p></div>
+<div class="card"><h3>Data</h3><p>Gartner (2025): poor CRM data quality and low user adoption block AI value. 66% of sales leaders have low trust in AI insights. Reps spend about 60% of their time not selling, per Salesforce's own survey.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="gaps">
+<div class="in">
+<h2>Nine gaps the incumbents leave for an AI-native CRM</h2>
+<p>Ranked by how much an entrant can exploit them. The top four are structural: incumbents cannot close them without hurting their own revenue.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>#</th><th>Gap</th><th>Evidence</th><th>Why incumbents struggle to close it</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Seat pricing does not fit agents</td><td>One customer quoted by a16z cut Salesforce from 10+ seats to 2 human seats plus 1 API seat, and the bill still rose from $12k to $22k a year.</td><td>Seats are most of the revenue. Outcome pricing cannibalises them.</td></tr>
+<tr><td>2</td><td>Agent access is metered</td><td>Salesforce Headless 360 meters MCP and API calls by outside agents (Claude, ChatGPT, Copilot). MCP has 97M+ monthly SDK downloads.</td><td>If an outside assistant becomes the interface, the CRM UI loses value, so incumbents charge for access.</td></tr>
+<tr><td>3</td><td>The CRM does not fill itself in</td><td>Reps spend about 60% of their time on non-selling work. Every funded entrant leads with self-filling records from mail, calls and meetings.</td><td>Legacy schemas and permission models were built for manual entry.</td></tr>
+<tr><td>4</td><td>AI output needs evidence and an audit trail</td><td>LLM "drift" at Salesforce; 66% of sales leaders distrust AI insights; EU AI Act duties.</td><td>Copilots were added on top of the record, not built around provenance.</td></tr>
+<tr><td>5</td><td>Sovereignty and self-hosting</td><td>87.5% of German IT leaders favour European products (vendor survey); about half would pay a sovereignty premium (Capgemini). Forrester expects only a slight market impact.</td><td>Salesforce and HubSpot are SaaS-only; on-premise SAP CRM ends in 2027–2030.</td></tr>
+<tr><td>6</td><td>Customising costs too much</td><td>Retool: 35% of teams have replaced a SaaS tool with a custom build. The WSJ reports SMBs vibe-coding their own CRMs.</td><td>Configuration plus AppExchange plus a systems integrator is the incumbent's business model.</td></tr>
+<tr><td>7</td><td>First-time CRM buyers</td><td>AI-native startups choose Attio, Lightfield or Monaco; Lightfield reports switchers from Salesforce and HubSpot.</td><td>Incumbents' editions are priced for established sales teams.</td></tr>
+<tr><td>8</td><td>SAP's on-premise base must move by 2027–2030</td><td>SAP CRM 7.0 maintenance deadlines.</td><td>SAP pushes Sales Cloud V2; Salesforce and Microsoft compete for the same base.</td></tr>
+<tr><td>9</td><td>Complexity</td><td>62% of workers want to change CRM but fear the cost (vendor survey).</td><td>Platform breadth is also the moat.</td></tr>
+</tbody></table></div>
+<p>The counterweight is strong. Salesforce's revenue attrition is about 8% and stable. Its remaining performance obligations are $65.3bn. Gartner finds only 22% of buyers reconsidering CRM-scale systems, against 51% for point tools, and calls large-scale replacement "very unlikely through 2030". The gaps are real, but they open the edges of the market first: new buyers, SMB and mid-market, regulated or sovereignty-minded firms, and teams with their own engineers.</p>
+</div>
+</section>
+
+<section class="band alt" id="entrants">
+<div class="in">
+<h2>The AI-native entrants: well funded, all SaaS, all US or EU startups, except one open-source project</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Company</th><th>Bet</th><th>Funding</th><th>Pricing</th><th>Traction</th></tr></thead>
+<tbody>
+<tr><td>Attio</td><td>Flexible data model, "AI-native CRM for GTM builders"</td><td>$116M total; $52M B led by GV (Aug 2025)</td><td>Seats + AI credits, $35–79/seat</td><td>5,000+ customers</td></tr>
+<tr><td>Lightfield</td><td>Schemaless CRM that builds itself; context graph</td><td>$47M A led by a16z (Sept 2026)</td><td>"Work done" framing; capture seats</td><td>"Thousands", including switchers</td></tr>
+<tr><td>Day.ai</td><td>Self-building CRM with an AI chief of staff</td><td>$24M (Sequoia)</td><td>Per AI assistant</td><td>About 120 customers at GA</td></tr>
+<tr><td>Rox</td><td>Agent layer over the existing CRM and data warehouse</td><td>$100M B at $1.3bn (Nov 2026)</td><td>Not public</td><td>Over 10x ARR growth (claim)</td></tr>
+<tr><td>Monaco</td><td>CRM + prospect data + agents + human sellers</td><td>$35M (Founders Fund)</td><td>Flat fee</td><td>Not public</td></tr>
+<tr><td>Clarify</td><td>"Autonomous CRM"</td><td>About $22.5M</td><td>Unlimited seats, pay by credits</td><td>Not public</td></tr>
+<tr><td>Dreamteam</td><td>CRM run by "AI teammates"</td><td>$53M (Accel, Nov 2026)</td><td>Not found</td><td>Not found</td></tr>
+<tr><td>Twenty</td><td>Open-source Salesforce alternative, objects as code</td><td>$5M seed confirmed</td><td>Cloud $9–19/user; self-host free (AGPL)</td><td>About 62k GitHub stars</td></tr>
+<tr><td>Margince</td><td>Self-hosted, source-available, agents get the user's rights, customise by code</td><td>Self-funded (Gradion)</td><td>$29 per acting seat; view seats and agents free</td><td>GA 18 Nov 2026; 28 stars; no public customers</td></tr>
+</tbody></table></div>
+<p>Two designs are competing. One replaces the system of record (Attio, Lightfield, Day.ai, Clarify, Twenty, Margince). The other leaves the CRM in place and puts agents on top (Rox). Investors are split too: Bessemer and a16z argue that systems of action replace systems of record, while Sequoia's Pat Grady calls systems of record relatively safe, even though Sequoia backs Day.ai. Margince is the only entrant that is self-hosted only and sold by a services company rather than a VC-backed startup.</p>
+</div>
+</section>
+
+<section class="band" id="margince">
+<div class="in">
+<h2>Margince: what it is, who built it and how</h2>
+<div class="grid">
+<div class="card"><h3>Product</h3>
+<ul>
+<li>Positioned as an "AI-native CRM that is owned by you": self-hosted, source-available, engineered by Gradion.</li>
+<li>Fills its own records from mail, meetings and calendars. Contacts come from signatures, companies from domains, deals from threads. Duplicates are merged with a stated reason.</li>
+<li>Proposes stage moves together with the sentence that justifies them. Drafts follow-ups, but sends nothing without approval. Meeting notes link to the transcript minute.</li>
+<li>A "decision deck" shows only what needs a human. The forecast cites evidence for every deal.</li>
+<li>Append-only audit log (a database trigger refuses updates and deletes). Reads are logged too.</li>
+<li>Not yet available: unattended sequences, phone calls, multi-tenant hosting.</li>
+</ul></div>
+<div class="card"><h3>AI design</h3>
+<ul>
+<li>Bring your own model for each task: Claude, Azure OpenAI, Gemini, Mistral, Ollama or vLLM. No token resale or mark-up.</li>
+<li>External agents (Claude, Cursor, Copilot Studio) connect through MCP or REST with a "passport" carrying the user's rights, checked on every call.</li>
+<li>Agents cannot approve their own work. Approvals, consent and data-subject requests are closed to them. Admins set send limits.</li>
+<li>A "sovereign" profile blocks all cloud AI, and data egress is documented for each AI task.</li>
+<li>Mailbox ingestion holds every message until three gates pass. When the classifier is unsure, mail stays queued: it fails closed.</li>
+</ul></div>
+<div class="card"><h3>Commercial model</h3>
+<ul>
+<li>$29 per acting seat a month (annual), $34 monthly. View seats are unlimited and free; agents are not seats. Enterprise for 100+ seats.</li>
+<li>Service packages from $690 to $2,090 a month. Implementation, migration and integrations are quoted per project.</li>
+<li>Business Source License 1.1. Each release turns into Apache 2.0 after 2 years. One 14-day production trial, then a licence token. Hosting for third parties needs a partner agreement.</li>
+<li>Free seats went from 10 to 3 to 0 between October and late November 2026.</li>
+</ul></div>
+<div class="card"><h3>Company and build</h3>
+<ul>
+<li>Gradion is the 2025 rebrand of NFQ Asia and NFQ Solutions. About 320 engineers; headquarters in Singapore; offices in Munich, Hamburg, Vietnam, Thailand, Egypt and Saudi Arabia. Self-funded.</li>
+<li>Repository created on 4 Jul 2026; GA on 18 Nov 2026: 4.5 months, 157 active days.</li>
+<li>9,934 commits and about 7,500 merged PRs. The founder wrote about half the commits; a core team of 5–8.</li>
+<li>3,145 of 8,910 commits (35%) carry Claude co-author trailers (Opus 5/5.5, Sonnet 5.5, Fable 5.1), about 13,000 trailers in all, because squashed PRs bundle several.</li>
+<li>Hand-written product code: 1.14M lines of Go and 0.80M of TypeScript, with 2.15M lines of tests. There are 38 backend modules, 1,226 API operations, about 375 tables and 39 AI tasks. Report 2 has the full static analysis.</li>
+</ul></div>
+</div>
+<h3>Strengths, weaknesses, opportunities, threats</h3>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Strengths</th><th>Weaknesses</th><th>Opportunities</th><th>Threats</th></tr></thead>
+<tbody><tr>
+<td>Agent access with the user's own rights and no metering. Evidence and audit for every AI action. Seat price at roughly a third of HubSpot Pro and a sixth of Salesforce Core. Data and code ownership. A low build cost, so it can be priced low.</td>
+<td>Self-hosted only, so no self-serve SaaS funnel for SMBs. No public customers or reviews. 28 GitHub stars. Licence changed three times around launch. No Salesforce migration offer. Thin ecosystem: no marketplace, partners not named.</td>
+<td>DACH and EU sovereignty demand. Regulated sectors (the data-protection packet). The SAP CRM end of maintenance. Gradion's client base as a channel. Hosting partners as a SaaS substitute. "Customise with your coding agent" as an alternative to AppExchange plus an SI.</td>
+<td>Salesforce and HubSpot adding sovereign regions and cheaper agent access. VC-funded entrants with SaaS funnels. Twenty's open-source community. Customers vibe-coding their own CRM, the very trend Margince's own build shows. Trust damage from licence changes.</td>
+</tr></tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="levers">
+<div class="in">
+<h2>How Margince uses AI to compete: five levers, two of them hard for incumbents to copy</h2>
+<ol>
+<li><b>AI-built software economics (hard to copy).</b> About 8 people built 1.9 million lines of product code, and more lines of tests, in 4.5 months. The founder's post, as reported in a search-engine summary, compares about 5,000 recorded hours with an estimated 25 person-years, about 9× faster (unverified). Gradion can sell at $29 a seat and still earn on services. Salesforce's cost base is 76,000 people.</li>
+<li><b>The customer's own agent as the interface (hard to copy).</b> Claude, Copilot or Cursor work in the CRM over MCP, with the user's rights and no access fee. Salesforce meters the same access, because it protects the seat.</li>
+<li><b>Customisation by code instead of configuration.</b> The customer owns the source, and a coding agent changes it behind the product's test suite. This replaces the configuration consultant and the app marketplace. It is the most novel idea, and also the riskiest: every customer fork drifts away from upstream.</li>
+<li><b>Evidence-first automation.</b> Every proposal cites its source sentence and can be undone, and the decision deck shows only exceptions. This answers the trust problem that slowed Agentforce.</li>
+<li><b>Sovereign AI.</b> Bring your own model, local models, documented egress, an EU AI Act and GDPR packet. This matters for banks, insurers and German mid-market firms, the buyers least served by US SaaS.</li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="verdict">
+<div class="in">
+<h2>Verdict: disruptive in design, not yet in distribution</h2>
+<div class="verdict">
+<p>Margince will not compete with Salesforce in the next three years. It can win a defensible niche: self-hosted, AI-native CRM for 20–500-seat sales teams in DACH and Southeast Asia, sold and customised by Gradion and partners. Whether it becomes disruptive depends on three choices it has not yet made: a hosted offering, a stable licence, and public reference customers.</p>
+</div>
+<p>In Christensen's sense, Margince has the shape of a low-end and new-market disruptor. It is cheaper, it is "good enough" for mid-market sales, and it serves non-consumers (firms that cannot put customer data in a US SaaS). Its architecture also fits the new way of working (agents with the user's rights, evidence, code ownership) better than the incumbents do. What disruption also needs, and Margince lacks, is a low-friction way for customers to adopt it. Salesforce beat Siebel with "no software" and a credit card. Margince asks for a Linux server, an hour's install, a licence request by contact form, and a Gradion invoice.</p>
+<h3>Scenarios to end-2029 (judgement, not a forecast model)</h3>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Scenario</th><th class="n">Likelihood</th><th>What it looks like</th><th>Triggers</th></tr></thead>
+<tbody>
+<tr><td>Services-led niche</td><td class="n">55%</td><td>50–300 customers, mostly Gradion clients and DACH/SEA mid-market; $2–10M ARR plus services. A good business for Gradion, invisible to Salesforce.</td><td>Today's path continues: self-hosted only, sold by consultants.</td></tr>
+<tr><td>Breakout challenger</td><td class="n">15%</td><td>A hosted edition through partners, a stable licence, a Salesforce/HubSpot migration factory, a marketplace for extensions. 1,000+ customers; possibly external funding.</td><td>An EU sovereignty buying wave; one or two lighthouse banks or industrial firms; a community forms around the code.</td></tr>
+<tr><td>Absorbed or overtaken</td><td class="n">30%</td><td>Funded SaaS entrants (Attio, Lightfield) and incumbent sovereign clouds take the market. Margince becomes Gradion's internal accelerator for custom CRM builds.</td><td>Licence trust issues persist; no references by end-2027; incumbents cut agent-access prices.</td></tr>
+</tbody></table></div>
+<h3>Scorecard against what disruption needs</h3>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div class="score"><span>Product architecture fit for agents</span><div class="t"><div class="f" style="width:85%"></div></div><span class="v">8.5</span></div>
+<div class="score"><span>Cost position</span><div class="t"><div class="f" style="width:90%"></div></div><span class="v">9.0</span></div>
+<div class="score"><span>Trust, evidence, compliance</span><div class="t"><div class="f" style="width:80%"></div></div><span class="v">8.0</span></div>
+<div class="score"><span>Adoption friction</span><div class="t"><div class="f p" style="width:35%"></div></div><span class="v">3.5</span></div>
+<div class="score"><span>Proof (customers, reviews)</span><div class="t"><div class="f p" style="width:15%"></div></div><span class="v">1.5</span></div>
+<div class="score"><span>Ecosystem and community</span><div class="t"><div class="f p" style="width:25%"></div></div><span class="v">2.5</span></div>
+<div class="score"><span>Commercial stability (licence)</span><div class="t"><div class="f p" style="width:40%"></div></div><span class="v">4.0</span></div>
+</div>
+<p class="tag">Scores are this report's judgement from the evidence above, 0–10.</p>
+<h3>Unit economics, for scale</h3>
+<p>A 50-seat customer pays about $17,400 a year in seats ($29 × 50 × 12), plus $8,300 for the Care package. $10M of seat ARR would need about 575 such customers. Salesforce adds that much ARR every few hours. The economics work for Gradion because services pull through engineering work at an IT consultancy's margins, not because the licence scales like SaaS.</p>
+</div>
+</section>
+
+<section class="band alt" id="implications">
+<div class="in">
+<h2>What this means for an AI-native CRM entrant (including one built by an AI factory)</h2>
+<ul>
+<li><b>Building is no longer the moat.</b> Margince proves that a small team with Claude can produce an enterprise-grade CRM in months. The second report shows how an AI factory could reproduce its core in days. So the value shifts to distribution, trust, data and references.</li>
+<li><b>Pick the gap incumbents cannot close.</b> Unmetered agent access, outcome or acting-seat pricing and evidence-first automation are structural. Features like email capture are not: every vendor ships them.</li>
+<li><b>Offer both hosted and self-hosted.</b> Sovereignty buyers want self-hosting, but everyone else wants a URL and a credit card. Margince's biggest gap is the easiest for a new entrant to avoid.</li>
+<li><b>Choose a wedge market with a deadline:</b> SAP CRM customers before 2027–2030, regulated APAC firms under new privacy laws, or AI-native startups choosing their first CRM.</li>
+<li><b>Keep the licence stable from day one.</b> Margince's three licence changes in five weeks cost it community goodwill it did not have to spend. Twenty's AGPL with a paid tier for enterprise features is a cleaner model.</li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="sources">
+<div class="in">
+<h2>Sources and method</h2>
+<p>Web research on 9 December 2026 across primary sources where possible: company press releases and filings, Gartner and IDC releases, and reputable press. The Margince code facts come from a clone of github.com/margince/margince at its 9 Dec 2026 head. Figures marked unverified in the research notes are flagged in the text; vendor surveys are named as such. Market shares from Gartner and IDC are not directly comparable.</p>
+<ul class="src">
+<li>Salesforce results: salesforce.com/news/press-releases (FY25 Q4, FY26 Q3–Q4, FY27 Q1–Q3); IDC rankings: salesforce.com/news/stories/idc-crm-market-share-ranking-2024, -2025, -2026</li>
+<li>Gartner CRM market releases 2014–2019 (gartner.com/en/newsroom); destinationCRM, InfoWorld, iTnews, Cloud Wars for 2005–2012 shares</li>
+<li>Agentforce pricing: salesforce.com/news/stories/pricing-update-2025, salesforce-simplifies-editions-2026; The Register; CIO; Futurum</li>
+<li>Adoption and reliability: CIO (KeyBanc), Forrester blog, The Decoder, SalesforceBen; Gartner press releases of 25 Jun 2025, 18 Nov 2025, 19 May 2026, 1 Jul 2026</li>
+<li>Microsoft: news.microsoft.com (2007, 2016, 2026), learn.microsoft.com Dynamics 365 Sales agents; SAP: support.sap.com maintenance strategy, news.sap.com</li>
+<li>HubSpot: BusinessWire Q4 2025, SEC 8-K Q3 2026; Odoo results 2025</li>
+<li>Entrants: Balderton, tech.eu, Attio blog, a16z (Lightfield; "The incumbents are coming"), Upstarts Media (Day.ai), TechCrunch (Monaco, Rox, Twenty), GeekWire (Clarify), TNW (Dreamteam), github.com/twentyhq/twenty</li>
+<li>Theses: Bessemer State of AI 2025 and Systems of Action roadmap; a16z "From system of record to system of intelligence"; Retool build-vs-buy 2026; Capgemini and Tuta sovereignty surveys; MCP blog (Agentic AI Foundation)</li>
+<li>Margince: gradion.com/en/blog/gradion-launches-margince-ai-crm; margince.com (home, pricing, install, faq, security, mailbox, hubspot-alternative, news); github.com/margince/margince (README, LICENSE history, commits); Gradion rebrand release on mb.cision.com (Jul 2025)</li>
+</ul>
+</div>
+</section>
+
+<script>
+{
+const S={sf:[[2010,10.6],[2011,12.5],[2012,14.0],[2013,16.1],[2014,18.4],[2015,19.7],[2018,19.5],[2023,21.7],[2024,20.7],[2025,20.0]],
+sap:[[2006,25.7],[2007,25.4],[2010,14.0],[2011,14.5],[2012,12.9],[2018,8.3],[2023,3.5],[2025,3.1]],
+orc:[[2006,15.5],[2007,16.3],[2010,12.6],[2011,11.6],[2018,5.5],[2023,4.4],[2025,4.1]],
+ms:[[2011,5.6],[2018,2.7],[2023,5.9],[2024,5.2],[2025,4.0]]};
+const C={sf:'#8fd3ff',sap:'#ffd36e',orc:'#ff5c8a',ms:'#9ff0c0'};
+const N={sf:'Salesforce',sap:'SAP',orc:'Oracle',ms:'Microsoft'};
+const eras=[[2006,2008.5,'On-premise'],[2008.5,2015.5,'SaaS + platform'],[2015.5,2022.5,'Suite by acquisition'],[2022.5,2025.5,'AI']];
+const s=document.getElementById('chart');
+const draw=()=>{
+const W=s.clientWidth,H=s.clientHeight,small=W<520;
+const L=small?34:46,R=small?62:92,T=28,B=34;
+const x=y=>L+(y-2006)/(2025.5-2006)*(W-L-R),y=v=>T+(1-v/28)*(H-T-B);
+let o='';
+eras.forEach(([a,b,t],i)=>{o+=`<rect x="${x(a)}" y="${T}" width="${x(b)-x(a)}" height="${H-T-B}" fill="${i%2?'#ffffff08':'#ffffff03'}"/>`;if(!small||i!==0)o+=`<text x="${x(a)+6}" y="${T-10}" fill="#a9c1d9" font-size="${small?11:12.5}">${t}</text>`});
+[0,5,10,15,20,25].forEach(v=>{o+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#24496e"/><text x="${L-6}" y="${y(v)+4}" fill="#a9c1d9" font-size="12" text-anchor="end">${v}%</text>`});
+const yrs=small?[2006,2012,2018,2025]:[2006,2009,2012,2015,2018,2021,2025];
+yrs.forEach(v=>{o+=`<text x="${x(v)}" y="${H-B+20}" fill="#a9c1d9" font-size="12" text-anchor="middle">${v}</text>`});
+o+=`<line x1="${x(2020.5)}" x2="${x(2020.5)}" y1="${T}" y2="${H-B}" stroke="#a9c1d9" stroke-dasharray="3 4"/><text x="${x(2020.5)+5}" y="${y(27)}" fill="#a9c1d9" font-size="11.5">${small?'IDC →':'Gartner | IDC →'}</text>`;
+const ends=[];
+Object.keys(S).forEach(k=>{const p=S[k];
+const pre=p.filter(d=>d[0]<=2018),post=p.filter(d=>d[0]>=2023);
+[pre,post].forEach(seg=>{if(seg.length>1)o+=`<polyline fill="none" stroke="${C[k]}" stroke-width="2.5" points="${seg.map(d=>x(d[0])+','+y(d[1])).join(' ')}"/>`});
+if(pre.length&&post.length)o+=`<line x1="${x(2018)}" y1="${y(pre[pre.length-1][1])}" x2="${x(2023)}" y2="${y(post[0][1])}" stroke="${C[k]}" stroke-width="1.5" stroke-dasharray="2 5" opacity=".7"/>`;
+p.forEach(d=>{o+=`<circle cx="${x(d[0])}" cy="${y(d[1])}" r="3.2" fill="${C[k]}"><title>${N[k]} ${d[0]}: ${d[1]}%</title></circle>`});
+const l=p[p.length-1];ends.push({k,v:l[1],yy:y(l[1])});});
+ends.sort((a,b)=>a.yy-b.yy);for(let i=1;i<ends.length;i++)if(ends[i].yy-ends[i-1].yy<15)ends[i].yy=ends[i-1].yy+15;
+ends.forEach(e=>{o+=`<text x="${x(2025)+8}" y="${e.yy+4}" fill="${C[e.k]}" font-size="12.5">${small?e.v+'%':N[e.k]+' '+e.v+'%'}</text>`});
+s.innerHTML=o;};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}
+</script>
+</body>
+</html>

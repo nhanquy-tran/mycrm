@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Margince vs Day.ai vs Twenty</title>
+<meta name="claude:search" content="A comparison report of three AI-era CRMs, Margince, Day.ai and Twenty, across commercial model, architecture, functions, strengths and weaknesses. It scores them with a weighted method for small businesses buying their first CRM, predicts which product and which features will win, and lists the features a new challenger CRM should build in five days. An analyst brief with a score heatmap, comparison tables and a prioritised feature backlog.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an analyst's head-to-head brief: verdict first, the scoring method in the open, then the build list.
+   IDEA: an atlas plate of three products on one scoring grid, the same plate as the two CRM reports before it.
+   PICTURE: a score heatmap (7 criteria x 4 columns) with weighted totals as bars beneath it.
+   COLOUR and TYPE: deep sea #0a2540 ground, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk 300 large + 400 text.
+   LAYOUT: full-width bands; first strip holds verdict and heatmap; then comparison tables, prediction, and the feature backlog. */
+:root{color-scheme:light dark;--bg:#0a2540;--band:#0e2d4d;--card:#123659;--ink:#f2f7fc;--mut:#a9c1d9;--line:#24496e;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#9ff0c0;--amb:#ffd36e}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.alt{background:var(--band)}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-weight:300;font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0;text-wrap:balance}
+h3{font-weight:600;font-size:18px;margin:0}
+p{margin:0;max-width:74ch}
+.lede{font-size:19px;color:var(--mut);max-width:74ch}
+.meta,.tag{font-size:14px;color:var(--mut)}
+.scroll{overflow-x:auto;display:flex;gap:18px;white-space:nowrap;font-size:14.5px;padding-bottom:4px}
+.scroll a{flex:none;text-decoration:none;color:var(--mut)}.scroll a:hover{color:var(--sky)}
+nav.scroll{padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2;background:var(--bg)}}
+.tbl{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.heat td.h{text-align:center;font-variant-numeric:tabular-nums;font-weight:600;color:#0a2540;min-width:70px}
+.heat th.c{text-align:center}
+.heat tfoot td{font-weight:600;border-top:2px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);padding:18px;display:flex;flex-direction:column;gap:8px}
+.card ul,section ul,section ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:76ch}
+.verdict{border-left:4px solid var(--pink);background:var(--card);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.verdict p{font-size:18px}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) 60px;gap:12px;align-items:center;font-size:15px}
+.bar .t{height:16px;background:#ffffff0d}.bar .f{height:100%;background:var(--sky)}.bar .f.p{background:var(--pink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12.5px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.p0{color:var(--pink);border-color:var(--pink)}.p1{color:var(--amb);border-color:var(--amb)}.p2{color:var(--ok);border-color:var(--ok)}
+.y{color:var(--ok);font-weight:600}.pa{color:var(--amb);font-weight:600}.no{color:var(--pink);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 52px}.bar .t{grid-column:1/-1;grid-row:2}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<p class="meta">Comparison report · 9 December 2026 · Margince, Day.ai, Twenty, and a 5-day challenger</p>
+<h1>For small businesses buying their first CRM, Day.ai's design wins. Twenty wins on customisation. Margince is built for another buyer. The gap a challenger can take is trust: evidence and memory everyone can see, at Twenty's price.</h1>
+<p class="lede">Three products with three bets. Day.ai: a CRM that builds itself from your inbox, priced per AI agent, with human seats free. Twenty: an open-source CRM you shape yourself, at $9 a user. Margince: a self-hosted, evidence-first CRM sold with consulting services. On the seven criteria that matter to a small business choosing its first CRM, Day.ai scores 8.2 out of 10, Twenty 5.7 and Margince 5.7. Day.ai is SaaS-only, Google-first and US-hosted, and its pricing is confusing. Twenty has no AI-filled fields and no memory. Margince can't be bought without a server. A challenger that pairs Day.ai's self-filling, cited CRM with Twenty's price and openness, and adds a clear autonomy setting and a memory that learns, has a real opening. Its five-day feature list is at the end.</p>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#score">Scores</a><a href="#method">Method</a><a href="#commercial">Commercial model</a><a href="#architecture">Architecture</a><a href="#functions">Functions</a><a href="#swot">Strengths and weaknesses</a><a href="#predict">Prediction</a><a href="#features">Features that win</a><a href="#build">5-day build list</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band" id="score">
+<div class="in">
+<h2>The scores: Day.ai leads on everything except price and customisation</h2>
+<div class="tbl"><table class="heat">
+<thead><tr><th>Criterion (weight)</th><th class="c">Margince</th><th class="c">Day.ai</th><th class="c">Twenty</th><th class="c">Challenger target</th></tr></thead>
+<tbody id="heat"></tbody>
+<tfoot id="heatf"></tfoot>
+</table></div>
+<p class="tag">Scores 0–10 are this report's judgement from the evidence in the sections below. The challenger column is the target for the 5-day build, not a measured result.</p>
+<div class="bars" id="totals"></div>
+</div>
+</section>
+
+<section class="band alt" id="method">
+<div class="in">
+<h2>Method: weight for the buyer, score on evidence, adjust for distribution</h2>
+<ol>
+<li><b>Buyer lens.</b> A small business with 2–50 people, buying its first CRM, without an admin or developers. It switches from spreadsheets and inboxes, judges the product in the first week, and pays $0–40 a user.</li>
+<li><b>Seven weighted criteria</b>, from your brief:
+<ul>
+<li>time to value and simplicity, 20%</li>
+<li>self-filling data with evidence, 20%</li>
+<li>safe autonomy, 15%</li>
+<li>commercial fit for small businesses, 15%</li>
+<li>a knowledge base that improves itself, 10%</li>
+<li>cost of customisation, 10%</li>
+<li>use of the latest AI practice, 10%</li>
+</ul>
+The weights favour the two things first-time buyers churn over: setup effort, and data nobody enters.</li>
+<li><b>Evidence rules.</b> A score above 7 needs a shipped, documented capability. A feature that is alpha, behind a flag or only claimed by the vendor counts half. Complaints sourced only from a competitor lower a score by at most 0.5.</li>
+<li><b>Prediction.</b> Share of first-time small-business buyers over 24 months ≈ weighted score × distribution factor. The distribution factor covers a self-serve funnel, a free tier, capital and community:
+<ul>
+<li>Day.ai: 1.0 (Sequoia, $24M, self-serve, free tier).</li>
+<li>Twenty: 0.9 (62k GitHub stars and a free self-hosted version, but a $5M seed).</li>
+<li>Margince: 0.35 (no SaaS, a 14-day trial, a licence by contact form, invoices).</li>
+</ul></li>
+<li><b>Features.</b> Each capability is classed as table stakes by end-2027 (everyone ships it), a differentiator (buyers choose on it) or a dead end (buyers stop paying for it). The class rests on how many funded vendors already ship it and on the best-practice research.</li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="commercial">
+<div class="in">
+<h2>Commercial model</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th></th><th>Margince</th><th>Day.ai</th><th>Twenty</th></tr></thead>
+<tbody>
+<tr><td>Company</td><td>Gradion (Singapore HQ; ~320 engineers; self-funded IT services firm)</td><td>Boston; ex-HubSpot CPO and VP; $24M from Sequoia (seed 2024, A Feb 2026)</td><td>Paris; YC S23; $5M seed (Runa, 2024). The "$38M Series A" belongs to a different company also called Twenty</td></tr>
+<tr><td>What you pay for</td><td>Acting seats (create, send, move a stage, approve)</td><td>AI agents; human teammates are free</td><td>Users</td></tr>
+<tr><td>Price</td><td>$29/acting seat/mo (annual), $34 monthly; view seats free; Enterprise 100+ seats</td><td>Free · Turbo $24 · Professional $60 · Executive $200 · Super $800 per agent/mo; 20% annual discount; earlier $30/$75</td><td>Cloud Pro $9 · Organization $39/user/mo (annual); Enterprise from $50k/yr; self-hosted free; paid key for SSO, row-level access, audit</td></tr>
+<tr><td>Free entry</td><td>One 14-day production trial; no free seats since Nov 2026</td><td>Free tier (capture, search, notes); first month free on one path</td><td>30-day cloud trial without a card; free self-hosting</td></tr>
+<tr><td>AI costs</td><td>Customer pays its model provider directly, no mark-up</td><td>Included ("LLM open bar"); usage pricing being considered</td><td>Cloud: tasks a week per tier plus $1 credits; self-hosted: bring your own keys</td></tr>
+<tr><td>Sales motion</td><td>Sales-led with services ($690–2,090/mo packages), hosting partners</td><td>Self-serve, with a coding-agent onboarding path</td><td>Self-serve cloud, community, enterprise sales</td></tr>
+<tr><td>Licence</td><td>Business Source License 1.1 → Apache 2.0 after 2 years; changed 3 times around launch</td><td>Proprietary SaaS; SDK and CLI MIT</td><td>AGPL-3.0 core; enterprise files commercial; SDK MIT with an exception for proprietary apps</td></tr>
+<tr><td>Traction</td><td>GA 18 Nov 2026; 28 GitHub stars; no public customers</td><td>~120 customers (Feb 2026); "400+" claimed now; logos such as Netlify and Pydantic</td><td>62k stars, 464+ contributors, ~2 releases a week; "10k+" users claimed</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="architecture">
+<div class="in">
+<h2>Architecture</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th></th><th>Margince</th><th>Day.ai</th><th>Twenty</th></tr></thead>
+<tbody>
+<tr><td>Stack</td><td>Go monolith (api, worker, migrate), React 19 + Vite, Postgres + pgvector, Redis streams, River jobs</td><td>Postgres EAV write store → Materialize live views → Turbopuffer search; Rocicorp Zero sync; no reliance on embeddings</td><td>NestJS, TypeORM, GraphQL + REST, BullMQ/Redis, React; Vercel AI SDK</td></tr>
+<tr><td>Data model</td><td>Fixed schema (~375 tables); custom fields as real columns; one module owns each table</td><td>Schemaless, context first; facts with when, source, who-may-read and why; value history</td><td>Metadata-driven; custom objects and fields at runtime; generated APIs per workspace</td></tr>
+<tr><td>Tenancy and hosting</td><td>Single-tenant, self-hosted only (Docker Compose or systemd)</td><td>Multi-tenant SaaS; region not disclosed; SOC 2 Type II</td><td>Schema per workspace; cloud or self-hosted Docker</td></tr>
+<tr><td>Capture</td><td>Gmail, Outlook (Graph), IMAP, Google/Microsoft calendars, Meet notes, Telegram, WhatsApp, Zalo; a held queue with 3 gates that fails closed</td><td>Gmail and Calendar first (1–6 h first sync); own meeting recorder; Slack; Microsoft 365 since Oct 2026</td><td>Gmail, Microsoft 365, IMAP/CalDAV; attaches mail only to existing people; recorders as apps</td></tr>
+<tr><td>AI layer</td><td>One AI router, 39 declared tasks with model tiers, monthly budget, egress log, sovereign profile; bring your own model</td><td>Named agents with roles, skills on schedules or events; layered memory; models not disclosed (Claude-led history)</td><td>"Ask AI"/Ada chat, AI Agent and Classify workflow steps, agents as code (alpha)</td></tr>
+<tr><td>Agent access</td><td>MCP + REST with user "passports"; MCP Apps widgets; agents can't approve their own work</td><td>Remote MCP with OAuth; TypeScript SDK and CLI; writes audited</td><td>MCP with OAuth or API key; limited by role only; no approval on the server side</td></tr>
+<tr><td>Customisation</td><td>By code in your own copy, with coding agents and the test suite</td><td>By description: describe a property, the agent fills it and asks before backfilling</td><td>No-code objects and fields, plus apps as code with the SDK</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="functions">
+<div class="in">
+<h2>Functions side by side</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Capability</th><th>Margince</th><th>Day.ai</th><th>Twenty</th></tr></thead>
+<tbody>
+<tr><td>Records built from mail and calendar</td><td class="y">Yes, with a stated reason for merges</td><td class="y">Yes, CRM in about half a day</td><td class="pa">Partly: activity on existing people; contact auto-create optional</td></tr>
+<tr><td>Evidence for each AI-filled value</td><td class="y">Source sentence, undo, audit log</td><td class="y">Sources on every value, version history, human edits win</td><td class="no">None found</td></tr>
+<tr><td>Confidence scores shown</td><td class="no">Not documented</td><td class="no">Not documented</td><td class="no">No</td></tr>
+<tr><td>Pipeline moves inferred</td><td class="y">Proposed with the sentence</td><td class="y">Inferred; "too aggressive" complaints</td><td class="no">Manual or workflow</td></tr>
+<tr><td>Meeting notes</td><td class="pa">From Google Meet notes and transcripts</td><td class="y">Own recorder (Zoom, Meet, Teams)</td><td class="pa">Through recorder apps</td></tr>
+<tr><td>Follow-up drafts</td><td class="y">Drafts; nothing sent without approval</td><td class="y">End-of-day drafts; campaigns can send</td><td class="pa">Draft or send through chat or workflow</td></tr>
+<tr><td>Approval model</td><td class="y">Per operation: run now / needs approval / dynamic; decision deck</td><td class="y">Per tool: always allow / needs approval / off</td><td class="pa">Approval cards in chat; none for scheduled agents or MCP</td></tr>
+<tr><td>Memory that improves itself</td><td class="pa">Knowledge corpora, writing voice, forecast learning</td><td class="y">Layered memory: org facts, past reasoning, agent and user memory</td><td class="no">None</td></tr>
+<tr><td>Ask questions in plain words</td><td class="y">Search and analytics "ask", "explain this number"</td><td class="y">Q&amp;A with clip and message citations; answers in Slack</td><td class="pa">Ask AI on the current page</td></tr>
+<tr><td>Forecast</td><td class="y">Evidence-backed, locked snapshots</td><td class="no">No module found</td><td class="no">Basic</td></tr>
+<tr><td>Workflow automation</td><td class="pa">Closed catalogue, no builder</td><td class="pa">Skills with triggers; Zapier, n8n</td><td class="y">Visual builder, AI steps, versioned runs</td></tr>
+<tr><td>Custom objects and fields</td><td class="pa">Fields in settings; objects by code</td><td class="pa">Properties by description; objects unclear</td><td class="y">No-code at runtime, any plan</td></tr>
+<tr><td>Migration</td><td class="pa">CSV; HubSpot migration as a service</td><td class="pa">Runs beside HubSpot and Salesforce through their MCP servers</td><td class="pa">CSV import, API</td></tr>
+<tr><td>Privacy and compliance</td><td class="y">GDPR erasure and access, consent, retention, audit, EU AI Act packet</td><td class="pa">SOC 2, DPA; no residency choice found</td><td class="pa">Audit logs and row-level access on paid plans</td></tr>
+<tr><td>Mobile</td><td class="pa">PWA</td><td class="y">Mobile app (Nov 2026)</td><td class="no">Responsive web only</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="swot">
+<div class="in">
+<h2>Strengths and weaknesses</h2>
+<div class="grid">
+<div class="card"><h3>Margince</h3>
+<ul>
+<li><b>Strong:</b> the strictest trust design (fail-closed capture, evidence, audit, agents that can't approve themselves), the deepest compliance coverage, bring-your-own model, code ownership.</li>
+<li><b>Weak for small businesses:</b> no SaaS, no free tier, a licence by contact form, and customisation that needs engineers. It is built for regulated mid-market firms, not first-time buyers.</li>
+<li><b>Risk:</b> licence changes have cost it trust; no public customers.</li>
+</ul></div>
+<div class="card"><h3>Day.ai</h3>
+<ul>
+<li><b>Strong:</b> the best first week (connect Gmail, get a CRM), cited and versioned data where human edits win, layered memory, free human seats, a HubSpot founding team, a very fast release cadence.</li>
+<li><b>Weak:</b> SaaS-only with no residency choice; Google-first; five tiers with skill slots that confuse buyers; no forecast; thin independent reviews; "too aggressive" stage moves reported.</li>
+<li><b>Risk:</b> model costs under flat pricing; a crowded field (Attio, Lightfield, HubSpot Breeze).</li>
+</ul></div>
+<div class="card"><h3>Twenty</h3>
+<ul>
+<li><b>Strong:</b> price ($9), open source and self-hosting, the best no-code and code customisation, a big developer community, MCP and approval cards in chat.</li>
+<li><b>Weak:</b> a classic CRM you have to fill and set up; no AI-filled fields, no evidence, no memory; thin sales depth; slow support; breaking changes twice a week.</li>
+<li><b>Risk:</b> small funding against well-funded AI-native rivals; key features paywalled behind its enterprise key.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="predict">
+<div class="in">
+<h2>Prediction: who wins which buyer by end-2028</h2>
+<div class="verdict"><p>Among first-time small-business buyers, Day.ai is the most likely winner of the three. Its predicted share index is about 4 times Margince's (8.15 × 1.0 against 5.65 × 0.35). Twenty takes technical teams who want control and a low price. Margince wins regulated mid-market deals, not first-time small businesses. The bigger threat to all three is HubSpot's free CRM with Breeze agents, and Attio. This leaves room for a challenger only if it does something none of them does in full.</p></div>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Product</th><th class="n">Weighted score</th><th class="n">Distribution</th><th class="n">Share index</th><th>Segment it wins</th><th>Main condition</th></tr></thead>
+<tbody>
+<tr><td>Day.ai</td><td class="n">8.15</td><td class="n">1.0</td><td class="n">8.15</td><td>AI-native startups and founder-led sales teams on Google Workspace</td><td>Keeps quality high at team scale and simplifies pricing</td></tr>
+<tr><td>Twenty</td><td class="n">5.73</td><td class="n">0.9</td><td class="n">5.16</td><td>Technical small businesses, agencies and builders who want to own and shape the CRM</td><td>Ships AI-filled fields with evidence before AI-native rivals copy its openness</td></tr>
+<tr><td>Margince</td><td class="n">5.65</td><td class="n">0.35</td><td class="n">1.98</td><td>Regulated mid-market firms in Germany, Austria, Switzerland and Southeast Asia</td><td>A hosted edition and a stable licence</td></tr>
+<tr><td>Challenger (target)</td><td class="n">8.78</td><td class="n">0.3 → 0.8</td><td class="n">2.63 → 7.02</td><td>Small businesses on Microsoft 365 or Google, outside the US, who want trust and a low price</td><td>Distribution: free tier, templates, partners; the product alone is not enough</td></tr>
+</tbody></table></div>
+<p class="tag">Share index = weighted score × distribution factor: a relative ranking, not a market-share forecast. The challenger's distribution starts at 0.3 (new, unknown) and reaches 0.8 only with a free tier, partners and reviews.</p>
+</div>
+</section>
+
+<section class="band alt" id="features">
+<div class="in">
+<h2>Which functions will win</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Function</th><th>Class by end-2027</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Mail and calendar capture into records</td><td>Table stakes</td><td>Every funded entrant ships it; HubSpot and Salesforce have activity capture</td></tr>
+<tr><td>Plain-language Q&amp;A, follow-up drafts, notetaker</td><td>Table stakes</td><td>Commodity with today's models; bundled by HubSpot and Microsoft</td></tr>
+<tr><td>MCP server with OAuth</td><td>Table stakes</td><td>All three ship it; the work moves into Claude, ChatGPT and Copilot</td></tr>
+<tr><td><b>Evidence for each value, with confidence, where human edits win</b></td><td><b>Differentiator</b></td><td>Trust is the reason AI adoption is slow (Gartner: 66% of sales leaders distrust AI insights). Only Day.ai does it fully. Nobody shows confidence.</td></tr>
+<tr><td><b>An autonomy setting for each kind of action</b></td><td><b>Differentiator</b></td><td>Buyers want "do it and tell me" for internal updates and "ask me" for sends. This matches the L1–L5 autonomy frameworks. Twenty has gaps; Day.ai's per-tool switches are close.</td></tr>
+<tr><td><b>Memory with history, where corrections stick and contradictions are retired rather than overwritten</b></td><td><b>Differentiator</b></td><td>Facts change (roles, budgets, stages). The bi-temporal design (Graphiti) is best practice; only Day.ai and Lightfield are close.</td></tr>
+<tr><td><b>Zero-setup onboarding with value in 15 minutes</b></td><td><b>Differentiator</b></td><td>Small-business CRM projects fail on setup and adoption. "Connect your inbox" beats "import a CSV".</td></tr>
+<tr><td><b>Customisation by description</b></td><td><b>Differentiator</b></td><td>"Add a field: which competitor are they evaluating?" is filled from evidence, tested on 5 records, then backfilled after approval. No admin is needed.</td></tr>
+<tr><td>Free human seats, pay for AI work</td><td>Differentiator for small businesses</td><td>Day.ai (free humans), HubSpot (outcome credits) and Clarify (unlimited seats) all move this way.</td></tr>
+<tr><td>Visual workflow builders</td><td>Fading for small businesses</td><td>Agents with skills replace them for non-technical teams. Kept for power users.</td></tr>
+<tr><td>Self-hosting only</td><td>Dead end for small businesses</td><td>First-time buyers want a URL. Self-hosting is a second option for sovereignty-minded buyers.</td></tr>
+<tr><td>Fully autonomous outbound</td><td>Risky</td><td>Prompt injection is still about 1% even on the best models; buyers punish wrong sends.</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="build">
+<div class="in">
+<h2>The 5-day build list for crm-project: a trust-first challenger</h2>
+<p>Positioning: <b>"The CRM that fills itself, shows its sources and asks before it acts. Free for your people, hosted or yours to run."</b> The list replaces the earlier roadmap's scope where they differ. The earlier plan targeted Margince's core. This one targets first-time small-business buyers: it adds hosted multi-tenancy, the autonomy setting, confidence scores, memory and customisation by description, and drops forecasting depth and GDPR tooling to a later phase. About 210 factory items.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>#</th><th>Feature</th><th>What it does</th><th>Beats</th><th>Day</th><th class="n">Items</th><th>Priority</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Workspaces, hosted and self-hosted</td><td>Multi-tenant SaaS with row-level security per workspace, and a single-tenant Docker image from the same code; Google and Microsoft sign-in; 3 roles</td><td>Margince (no SaaS), Day.ai (no self-host)</td><td>1</td><td class="n">22</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>2</td><td>15-minute onboarding</td><td>Connect a mailbox and calendar (Gmail or Microsoft 365, IMAP fallback); 90-day backfill with live progress; the first "here are your 12 active deals" in under 15 minutes; a playbook interview ("how do you sell?") that sets stages</td><td>Twenty (setup), Margince (install)</td><td>1–2</td><td class="n">18</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>3</td><td>Capture engine that fails closed</td><td>Held queue; exclusion rules (personal, internal, by domain or label); a classifier for sender and thread; nothing visible until it passes; quarantined from any send tools</td><td>Twenty, Day.ai</td><td>2</td><td class="n">16</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>4</td><td>Entity resolution</td><td>Rules first (email, domain, signature), then a model for ambiguous pairs; match scores; merge suggestions with a reason; never merge on domain alone</td><td>Twenty</td><td>2</td><td class="n">12</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>5</td><td>Evidence ledger</td><td>Every AI-written value stores source, quote span, model, time and <b>confidence</b>; a "why?" popover with the quote; full value history; human edits win and stick; low confidence goes to review</td><td>All three (no one shows confidence)</td><td>2</td><td class="n">16</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>6</td><td>Records, pipeline and timeline</td><td>Contacts, companies, deals, tasks, notes; kanban and table views; one timeline per record; deals created from threads; stage moves proposed with the triggering sentence</td><td>Margince on simplicity</td><td>2–3</td><td class="n">26</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>7</td><td>Autonomy setting and decision inbox</td><td>Four levels per action class (suggest / do and tell me / do silently / off); defaults: internal updates "do and tell", anything external "suggest"; one inbox for all proposals with batch approve, undo, and who decided</td><td>Twenty; equal to Margince and Day.ai, simpler</td><td>3</td><td class="n">16</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>8</td><td>Living memory</td><td>Facts with validity windows (role, budget owner, competitor, next step, preferences); contradictions retire old facts, which stay queryable "as of"; corrections become high-trust facts; a company playbook memory; a weekly "what I learned" review the user approves</td><td>Twenty, Margince; equal to Day.ai, plus history</td><td>3</td><td class="n">18</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>9</td><td>Ask with citations</td><td>Plain-language questions over records and memory; every answer cites messages or notes; "explain this number" on pipeline totals</td><td>Twenty</td><td>4</td><td class="n">10</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>10</td><td>Customisation by description</td><td>Describe a field or object; the agent proposes its type, fills it from evidence on 5 sample records, shows results, and backfills after approval. Plus plain no-code fields and objects (metadata-driven)</td><td>Margince (code), Twenty (manual)</td><td>4</td><td class="n">14</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>11</td><td>Daily brief and follow-ups</td><td>Morning brief, at-risk deals with reasons, follow-up drafts in the user's tone; never sent without approval at default settings</td><td>Twenty</td><td>4</td><td class="n">10</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>12</td><td>Agent surface</td><td>MCP server with OAuth and scoped tokens that carry the user's rights (read, draft, write, send); MCP Apps widgets (record card, decision inbox) for Claude and ChatGPT; REST API from an OpenAPI contract</td><td>Twenty (no server-side approval)</td><td>4</td><td class="n">14</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>13</td><td>AI router and cost control</td><td>A small model for classify and extract, a mid model for synthesis, batch for backfill, prompt caching; bring your own key or a local model; a budget cap per workspace; a usage meter</td><td>Day.ai (flat-rate cost risk)</td><td>1–2</td><td class="n">10</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>14</td><td>Safety and evals</td><td>Grounding treated as data; recipients limited to known contacts; a golden set of 100 emails and transcripts with expected fields and evidence spans; an LLM judge for "does the evidence support the value"; injection test cases; runs in CI</td><td>All three (none publish evals)</td><td>5</td><td class="n">10</td><td><span class="pill p0">P0</span></td></tr>
+<tr><td>15</td><td>Plans and limits</td><td>Free: unlimited human seats, capture and evidence, 1 "do and tell" agent; Pro: all autonomy levels and memory review; Team: SSO and audit export. Limits and metering built in; payment provider later</td><td>Day.ai (5 confusing tiers), Margince (no free tier)</td><td>5</td><td class="n">6</td><td><span class="pill p1">P1</span></td></tr>
+<tr><td>16</td><td>Import and coexistence</td><td>CSV and Pipedrive/HubSpot CSV templates with dry run and undo; read-only HubSpot sync to run side by side</td><td>Twenty, Margince</td><td>5</td><td class="n">8</td><td><span class="pill p1">P1</span></td></tr>
+<tr><td>17</td><td>Meeting transcripts</td><td>Import from Google Meet notes, Teams transcripts, Fireflies and Granola into summaries with minute links (no own recorder yet)</td><td>Twenty</td><td>5</td><td class="n">6</td><td><span class="pill p1">P1</span></td></tr>
+</tbody>
+<tfoot><tr><td></td><td>Total</td><td>17 features, P0 first; P1 slips to days 6–7 if needed</td><td></td><td></td><td class="n">232</td><td></td></tr></tfoot>
+</table></div>
+<div class="grid">
+<div class="card"><h3>Later, not in 5 days</h3>
+<ul>
+<li>Own meeting recorder and voice notes.</li>
+<li>Sequences and outbound campaigns.</li>
+<li>Evidence-backed forecast.</li>
+<li>Dashboards and report builder.</li>
+<li>Slack and Teams Q&amp;A.</li>
+<li>Mobile app.</li>
+<li>Enrichment providers.</li>
+<li>GDPR request tooling and retention.</li>
+<li>Extension SDK.</li>
+<li>Full HubSpot migration.</li>
+</ul></div>
+<div class="card"><h3>Success measures to build in from day 1</h3>
+<ul>
+<li>Time to first value under 15 minutes (logged in onboarding).</li>
+<li>Every AI-filled value carries evidence (enforced by a database constraint).</li>
+<li>Extraction precision at least 0.9 on the golden set, measured as pass^3 consistency.</li>
+<li>Zero external sends without approval at default settings.</li>
+<li>AI cost under $3 per active user a month with routing.</li>
+</ul></div>
+<div class="card"><h3>What changes from the earlier roadmap</h3>
+<ul>
+<li>Hosted multi-tenancy is added; the Postgres row-level security patterns from Family Guardian carry over.</li>
+<li>About 232 items instead of 220. The plan's factory upgrades, costs and risks still hold; first-time buyer polish adds about $100–200 of work at API prices.</li>
+<li>The golden-set evals become a factory gate (upgrade U6), not a nightly job.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="sources">
+<div class="in">
+<h2>Sources and limits</h2>
+<ul>
+<li>Margince: github.com/margince/margince (read-only code inventory at commit 1ee795ca7), margince.com (pricing, security, install, FAQ), Gradion launch blog. See reports 1 and 2.</li>
+<li>Day.ai: day.ai (home, pricing, /mcp, /ai-agents, /integrations, context-graph guide, /trust, /data, product updates), github.com/day-ai/day-ai-sdk, Materialize customer story, Parallel case study, Upstarts Media, TechCrunch (Jun 2024), Bessemer, Sequoia Training Data podcast, Pillar VC, Conviction. G2 and TrustRadius could not be read. Complaints come via competitors and are unverified.</li>
+<li>Twenty: github.com/twentyhq/twenty (LICENSE, releases and code read through the GitHub API), docs.twenty.com (pricing plans, AI FAQ, MCP, workflows, apps, self-host setup), twenty.com/pricing, tech.eu (seed), YC, Product Hunt, Launch HN 2023. A FinSMEs report confirms the $38M round was another company also named Twenty.</li>
+<li>Best practice: Anthropic engineering ("Building effective agents", "Writing effective tools", evals, context management, prompt-injection research), MCP spec changelog and MCP Apps post, Graphiti/Zep paper, Beurer-Kellner et al. on injection patterns, CaMeL, RouteLLM, levels-of-autonomy paper (arXiv 2506.12469), Salesforce State of Sales 2026, Capterra buyer insights, Gartner.</li>
+<li>Limits: no hands-on trial of Day.ai or Twenty cloud; scores are judgement anchored on documented capability; the share index ranks, it does not forecast revenue.</li>
+</ul>
+</div>
+</section>
+
+<script>
+{
+const W=[["Time to value and simplicity",20],["Self-filling data with evidence",20],["Safe autonomy",15],["Commercial fit for small businesses",15],["Knowledge that improves itself",10],["Cost of customisation",10],["Use of latest AI practice",10]];
+const S={m:[3,8.5,7,3,5.5,5,8],d:[8.5,9,8,7,8.5,7,8.5],t:[6.5,3,5.5,8,3,8.5,6.5],c:[9,9.5,9,8.5,8,8,8.5]};
+const N={m:"Margince",d:"Day.ai",t:"Twenty",c:"Challenger target"};
+const col=v=>v<5?'#ff8fab':v<7?'#ffd36e':v<8.5?'#b8e6ff':'#9ff0c0';
+const tot=k=>Math.round(W.reduce((s,w,i)=>s+w[1]*S[k][i],0))/100;
+document.getElementById('heat').innerHTML=W.map((w,i)=>`<tr><td>${w[0]} (${w[1]}%)</td>${['m','d','t','c'].map(k=>`<td class="h" style="background:${col(S[k][i])}">${S[k][i].toFixed(1)}</td>`).join('')}</tr>`).join('');
+document.getElementById('heatf').innerHTML=`<tr><td>Weighted total</td>${['m','d','t','c'].map(k=>`<td class="n" style="text-align:center">${tot(k).toFixed(2)}</td>`).join('')}</tr>`;
+document.getElementById('totals').innerHTML=['d','t','m','c'].map(k=>`<div class="bar"><span>${N[k]}</span><div class="t"><div class="f${k==='c'?' p':''}" style="width:${tot(k)*10}%"></div></div><span class="v">${tot(k).toFixed(2)}</span></div>`).join('');
+}
+</script>
+</body>
+</html>
