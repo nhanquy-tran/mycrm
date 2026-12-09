@@ -24,8 +24,9 @@ risk:
   new_capability_is_risky: false   # greenfield: a new capability alone is not risky
 models:
   build: { provider: deepseek, model: deepseek-v4-pro, min_balance_usd: 5 }
+  build_high: { provider: anthropic, model: claude-sonnet-5-5 }   # risk:high items on the Claude subscription
   review: { provider: anthropic, model: claude-sonnet-5-5 }
-# Off until the pilot build passes; then max_parallel rises with upgrade U1.
-scheduler: { enabled: false, max_parallel: 3, web_lanes: 2, min_queue: 5 }
+# Off until the pilot build passes, then enabled: true (10 lanes: web 5 + shared 4 + database 1).
+scheduler: { enabled: false, max_parallel: 10, web_lanes: 5, shared_lanes: 4, min_queue: 5 }
 dashboard: { colour: "#0a2540" }
 postgres: { tenant_column: workspace_id }
