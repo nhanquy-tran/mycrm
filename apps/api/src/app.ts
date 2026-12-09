@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
-import { workspaceRoutes, type SessionConfig } from "./capabilities/workspaces";
+import { workspaceRoutes, type GoogleDeps, type SessionConfig } from "./capabilities/workspaces";
 
 export type Deps = {
   dbReady: () => Promise<boolean>;
   workspaces?: { pool: pg.Pool; session: SessionConfig };
+  google?: GoogleDeps;
 };
 
 export function createApp(deps: Deps): Hono {
