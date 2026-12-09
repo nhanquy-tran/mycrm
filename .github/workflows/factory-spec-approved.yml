@@ -1,0 +1,13 @@
+name: "Factory 2: spec approved"
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+
+jobs:
+  ready:
+    if: github.event.pull_request.merged
+    uses: nhanquy-tran/ai-factory/.github/workflows/spec-approved.yml@v1

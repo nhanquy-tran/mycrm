@@ -18,10 +18,12 @@
     "check:ci": "npm run typecheck && npm run lint && vitest run --coverage",
     "build": "npm run build --workspaces --if-present",
     "db:migrate": "npm run migrate -w @mycrm/db",
-    "trace": "node scripts/trace-report.mjs"
+    "trace": "node scripts/trace-report.mjs",
+    "factory:core": "node -e \"require('fs').rmSync('.factory/core',{recursive:true,force:true})\" && git clone -q --depth 1 --branch v1 https://github.com/nhanquy-tran/ai-factory .factory/core && npm --prefix .factory/core ci --omit=dev --no-audit --no-fund --silent"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fission-ai/openspec": "2.1.0",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^4.1.12",
     "esbuild": "^0.28.2",

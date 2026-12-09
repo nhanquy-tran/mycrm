@@ -41,7 +41,7 @@ If checkpoint A misses: F-08 drops to its first three stories, F-10 to US-1003 o
 2. **Spec.** Spec writer agent writes `openspec/changes/<us-nnss>-<slug>/` (proposal naming the story and issue, design citing ADRs, tasks, delta spec with `CODE-nn` requirements and scenarios). Risk-high specs get the architect. Spec PR merged → issue `ready`.
 3. **Build.** Scheduler starts the build in a lane: test writer commit (tests name the requirement IDs, red), developer commit (green), gates (check, pack gates, trace, build, smoke), PR `<type>: <summary> (#issue)` with `Story:` and `Spec:`.
 4. **Review.** AI review (cross-family: Sonnet reviews DeepSeek, DeepSeek or Opus second stage reviews Claude on risk-high). High or medium findings → fix round.
-5. **Merge.** Merge queue, main stays green. Archive the change; the feature map status moves to `done`.
+5. **Merge.** `npx -y github:nhanquy-tran/ai-factory#v1 land <pr>`: updates from main once, waits for checks on that head, squash-merges; main stays green. Archive the change; the feature map status moves to `done`.
 6. **Trace.** `npm run trace` refreshes the matrix; the completion review per milestone checks gaps.
 
 Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actions); normal items with DeepSeek V4 Pro. Lane locks by capability (`Touches:`) so two lanes never edit the same module.
@@ -50,12 +50,12 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 
 | # | Upgrade | Needed by | Owner of the work | Status |
 |---|---|---|---|---|
-| U1 | Cloud build lanes: Claude Code builders in Actions with `CLAUDE_CODE_OAUTH_TOKEN` beside DeepSeek; per-risk build model; 10 lanes; usage-aware scheduler (falls back to DeepSeek on subscription limits) | Day 1 | AI Factory session | requested |
-| U2 | `node-postgres` stack pack: SQL migration checks (numbered, applied never changed, destructive SQL needs `migration-approved`), RLS-on-every-table check, Testcontainers/service Postgres in CI, platform notes | Day 1 | AI Factory session | requested |
-| U3 | Module and contract gates: capability folders never import each other's internals; one owner module per table; OpenAPI contract as the single API source; lane lock per capability; merge queue support | Day 2 | AI Factory session | requested |
-| U4 | Spec waves from a product map: planner reads `feature-map.yml`, writes items and specs in batches of 5-10, architect only for risk-high, one milestone ahead | Day 0 | AI Factory session (lead runs it by hand until it lands) | requested |
-| U5 | Product check before merge: Docker Compose preview in Actions, Playwright smoke (every screen opens, sign-in works, forms submit), screenshots on the PR | Day 2 | AI Factory session | requested |
-| U6 | Security scans and AI evals: CodeQL, gitleaks, dependency and licence review (done in v1.8.0); golden-set eval gate for AI tasks with a fake provider and an LLM judge | Day 4 | AI Factory session | scans done; eval gate requested |
+| U1 | Per-risk build model (`models.build_high` for risk:high on Claude via `CLAUDE_CODE_OAUTH_TOKEN`, already supported since v1.4.0; DeepSeek for normal); `max_parallel` up to 10; re-queue after a subscription-limit failure | Day 1 | AI Factory session | done: ai-factory v1.10.0 (`models.build_high`, 10 lanes, usage-limit hold); adopted 2026-12-09 |
+| U2 | `node-postgres` stack pack: SQL migration checks (numbered, applied never changed, destructive SQL needs `migration-approved`), workspace_id + RLS check within the same migration file with an explicit waiver comment, service Postgres in CI, platform notes | Day 1 (first) | AI Factory session | done: ai-factory v1.9.0, adopted 2026-12-09 |
+| U3 | Module and contract gates: static import-boundary check (no new dependency); one owner module per table; OpenAPI contract as the single API source; lane lock per capability; rebase and recheck once at the gate before merge (private personal repos have no GitHub merge queue) | Day 2 | AI Factory session | done: ai-factory v1.11.0 (module boundaries, table owners, `land` merge queue); adopted 2026-12-09 |
+| U4 | Spec waves from a product map, one wave (the next 1-2 days) at a time, never all items up front | Day 0 | Lead, by hand; factory later | in progress (manual) |
+| U5 | Product check: Docker Compose preview, Playwright smoke, screenshots on the PR; on risk:high and UI-touching PRs and nightly on main (5-10 min each) | Day 2 | AI Factory session | needs owner approval |
+| U6 | Security scans (done in v1.8.0); AI eval runner contract in the core (golden-set format, recorded provider); the golden data lives in mycrm | Day 4 | AI Factory session + mycrm | scans done; runner waiting for owner OK |
 | U7 | Lifecycle traceability in the core: feature-map and story checks, PR template fields, release and deployment records, CR flow (mycrm's `npm run trace` is the pilot) | Day 5 | mycrm first, then factory | planned |
 
 ## 6. Setup and owner actions
@@ -63,11 +63,12 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 | # | Action | Who | Status |
 |---|---|---|---|
 | O1 | Decisions: private repo, TypeScript + Postgres, local Docker demo, BSL 1.1 | owner | done 2026-12-09 |
-| O2 | `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R nhanquy-tran/mycrm` (value from `claude setup-token`) | owner | open |
-| O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | open |
-| O4 | `gh secret set CLAUDE_API_KEY -R nhanquy-tran/mycrm` as fallback (cap $80) | owner | open |
-| O5 | `gh secret set FACTORY_TOKEN -R nhanquy-tran/mycrm` (PAT with repo and workflow scopes) so bot PRs run CI | owner | open |
-| O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only | owner | open, needed by day 1 afternoon |
+| O1b | Tell the AI Factory session it may build and release U1-U6 in nhanquy-tran/ai-factory, and whether a personal Claude subscription token may run unattended in Actions for 5 days | owner | open |
+| O2 | `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R nhanquy-tran/mycrm` (value from `claude setup-token`) | owner | done 2026-12-09 |
+| O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | done 2026-12-09 |
+| O4 | `CLAUDE_API_KEY` (paid API fallback, cap $80) | owner | not needed: reviews, architect and risk-high builds use the subscription token; add it only if subscription limits stall lanes |
+| O5 | `FACTORY_TOKEN` (PAT with repo and workflow scopes) | owner | optional: the private repo's CI has `workflow_dispatch` and builds dispatch it; add it only if factory PRs show no CI |
+| O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only; steps in `docs/setup/oauth.md` | owner | open, needed by day 1 afternoon |
 | O7 | A test mailbox with realistic sales mail for the day-5 walk-through | owner | open, needed by day 5 |
 | O8 | Approve any migration that drops, renames or retypes (`migration-approved`) | owner | as needed |
 
@@ -81,8 +82,8 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 | Normal builds on DeepSeek (~120) | $25-40 | $25-40 | DeepSeek |
 | Reviews | $70-130 | $0-25 | subscription, API fallback |
 | Lead session, 6 days | $600-900 | $0 | subscription |
-| API fallback when limits hit | - | $0-80 | Anthropic API, capped |
-| **Total** | **$2,200-3,400** | **$25-145** | |
+| API fallback when limits hit | - | $0 (none set) | Anthropic API only if added later |
+| **Total** | **$2,200-3,400** | **$25-65** | |
 
 GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,000-4,000 minutes over the run. The lead checks usage each evening and moves builds to the laptop if the quota runs low.
 
@@ -135,4 +136,8 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 
 ## 11. Log
 
+- 2026-12-09: U3 released (ai-factory v1.11.0); mycrm sets `modules.roots` and `owners: true`.
+- 2026-12-09: U1 released (ai-factory v1.10.0); mycrm sets `models.build_high` to Claude Sonnet 5.5 and 10 lanes (scheduler still off until the pilot). Owner set CLAUDE_CODE_OAUTH_TOKEN and DEEPSEEK_API_KEY.
+- 2026-12-09: U2 released (ai-factory v1.9.0, node-postgres pack plus the first-adoption fix); mycrm adopts `packs: [node-postgres]`. Wave-1 issues #2-#18 created.
+- 2026-12-09: AI Factory session reviewed U1-U6: agreed design changes above (U1 smaller since OAuth builds exist; no merge queue on personal repos; waves not bulk issues; U5 selective). It needs the owner's OK to cut releases in the public ai-factory repo.
 - 2026-12-09: Owner approved the build (private, TypeScript + Postgres, local Docker, BSL). Repo created; skeleton with health endpoints, migrations runner, CI and Docker stack; feature map, ADR-0001 to 0008, traceability model and this plan written. Upgrade brief sent to the AI Factory session.

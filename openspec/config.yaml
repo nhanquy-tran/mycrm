@@ -1,0 +1,16 @@
+schema: spec-driven
+
+context: |
+  Mycrm.
+  Read CLAUDE.md and docs/decisions/ before writing any artifact. Prefer the simplest design that works.
+
+rules:
+  proposal:
+    - Keep proposals under 400 words
+    - Always state what is out of scope
+    - Link the GitHub issue number the change implements
+  specs:
+    - Every requirement has at least one scenario written as GIVEN/WHEN/THEN that a test can verify
+  tasks:
+    - The first task of every change writes or updates the tests for the scenarios
+    - The last task runs the check command and fixes all failures

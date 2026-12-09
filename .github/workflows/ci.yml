@@ -34,3 +34,9 @@ jobs:
       - run: curl -fsS http://localhost:8090/api/readyz
       - if: failure()
         run: docker compose logs --no-color
+
+  # Factory checks from nhanquy-tran/ai-factory: spec gate on spec/* PRs and the stack pack's CI checks.
+  factory:
+    uses: nhanquy-tran/ai-factory/.github/workflows/checks.yml@v1
+    with:
+      factory_ref: v1
