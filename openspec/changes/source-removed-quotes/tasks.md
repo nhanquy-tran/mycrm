@@ -7,11 +7,7 @@
 - [ ] decisions: `removeProposalQuotes` (scrub, reject pending with `source_removed`), export it; `listProposals` null quote
 - [ ] capture: the id query returns each matched item's `id::text` and `source_id`; `QuoteRemovers` type, call it in `purgeMailboxData` and `addExclusion`; wire in `apps/api/src/main.ts`
 - [ ] capture/search.ts: export the `ADDRESS` and `DOMAIN` expressions as one shared fragment; mail search and exclusion matching both use it
-- [ ] Null quote in every reader listed in design.md Reads: `evidence/field-evidence.ts`, `evidence/routes.ts` (history, no `?? ""`), `evidence/store.ts` (review items), `memory/facts-read.ts`, `memory/review.ts` (skip a change whose evidence quote is null), `decisions/proposal-list.ts`; shared types in `packages/shared/src/index.ts`
+- [ ] Null quote in every reader listed in design.md Reads: `evidence/field-evidence.ts`, `evidence/routes.ts` (history without `?? ""`, and the view mapper for `/evidence/value` and `/evidence/values` with `quoteRemoved`), `evidence/store.ts` (evidence-view and row types `quote: string | null`, columns and view mapper, review items), `memory/facts-read.ts`, `memory/review.ts` (skip a change whose evidence quote is null), `decisions/proposal-list.ts`; shared types in `packages/shared/src/index.ts`
 
 ## Tests
-- [ ] `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`, `apps/api/src/capabilities/decisions/remove-quotes.db.test.ts`, `apps/api/src/capabilities/capture/purge.db.test.ts`, `apps/api/src/capabilities/capture/exclusions.db.test.ts`, `apps/api/src/capabilities/capture/exclusions.test.ts`, `apps/api/src/capabilities/connections/connections.db.test.ts`, `apps/web/src/SourcePopover.test.tsx`, `apps/web/src/InboxPage.test.tsx`, `apps/web/src/api.test.ts`, `apps/web/src/ValueHistoryPanel.test.tsx`, `apps/api/src/capabilities/memory/review.db.test.ts`
-
-## Web
-- [ ] `api.ts`: the proposal-row check accepts `evidenceQuote` null (non-blank only when a string)
-- [ ] `SourcePopover.tsx`, `ValueHistoryPanel.tsx` and `InboxPage.tsx` show "Quote removed" and no blockquote for a null quote
+- [ ] `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`, `apps/api/src/capabilities/decisions/remove-quotes.db.test.ts`, `apps/api/src/capabilities/capture/purge.db.test.ts`, `apps/api/src/capabilities/capture/exclusions.db.test.ts`, `apps/api/src/capabilities/capture/exclusions.test.ts`, `apps/api/src/capabilities/connections/connections.db.test.ts`, `apps/api/src/capabilities/evidence/routes.db.test.ts`, `apps/api/src/capabilities/memory/review.db.test.ts`
