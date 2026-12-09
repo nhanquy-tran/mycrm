@@ -19,6 +19,7 @@ import {
   signTransient,
   type ConnectError,
 } from "./google";
+import { hubspotRoutes } from "./hubspot";
 import { createConnectionStore, readMailboxImpact, tokenAad } from "./store";
 import type { ConnectionDeps, PurgeCounts } from "./types";
 
@@ -173,6 +174,8 @@ export function connectionRoutes(deps: ConnectionDeps) {
     const revoked = token !== null && (await revokeToken(deps.google.fetch, token));
     return c.json({ revoked, purged });
   });
+
+  app.route("/", hubspotRoutes(deps));
 
   return app;
 }
