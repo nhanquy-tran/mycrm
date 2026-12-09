@@ -1,0 +1,25 @@
+Depends on: #298, #295
+Touches: import, apps/api/src/capabilities/import/index.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/connections/index.ts, apps/worker/src/main.ts
+Story: US-1602
+Feature: F-16
+Implements #299
+
+# Read-only HubSpot sync: contacts, companies and deals pulled incrementally
+
+Requirement IDs IMP-67..78.
+
+## Why
+
+With the token stored (#298), a worker tick can pull what changed in HubSpot so the owner can try mycrm beside it. mycrm only reads HubSpot.
+
+## What changes
+
+- `runHubspotSyncTick` (job `hubspot-sync` in `apps/worker/src/main.ts`): for each workspace with an `active` connection (`listHubspotConnections` in `connections`), `syncHubspotWorkspace` pulls contacts, companies and deals changed since the stored cursor, at most 5 pages of 100 per object type per tick.
+- `fetchHubspotPage`: the one read call, through the injected `fetch`; honours `Retry-After` on 429.
+- `upsertSyncedRecords` in `records`: writes one page of mapped properties, skipping fields a person edited (`personEditedFields` from #295), one savepoint per record.
+- Migration `NNNN_hubspot_sync.sql`: `hubspot_sync_state` (cursor per object type) and `hubspot_links` (HubSpot id to record id: the source kind `hubspot`, and the deleted mark), both owner `import`.
+- `setHubspotConnectionStatus` in `connections`: pause (`error`) on an invalid or revoked token.
+
+## Out of scope
+
+Writing to HubSpot; associations (contact to company, deal to contact or company), deal stages, custom properties; a manual "sync now" and the web status page; removing records when HubSpot deletes them; full re-sync after a cursor reset.
