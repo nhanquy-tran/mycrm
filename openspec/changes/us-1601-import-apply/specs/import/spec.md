@@ -22,9 +22,9 @@ The database SHALL allow batch status `applying`, `committed` and `partial` besi
 An update from an import SHALL skip every field a person has edited on that record, skip a value equal to the current one, write each other field, and MUST NOT write `field_values` or `person_edits` rows; the winner of a field a person edited MUST stay that person's value.
 
 #### Scenario: IMP-27 an edited title is kept and an unedited phone is imported
-- **GIVEN** a contact whose title a person edited and whose phone nobody edited, and an `update` row with a different title and phone
+- **GIVEN** a contact whose title and `firstName` a person edited and whose phone nobody edited, and an `update` row with a different title, first name and phone
 - **WHEN** the batch is applied
-- **THEN** the title is unchanged, the phone is the imported one, `written_fields` lists only the phone, the batch counts the row as applied, and no `field_values` or `person_edits` row was added
+- **THEN** the title and first name are unchanged, the phone is the imported one, `written_fields` lists only the phone, the batch counts the row as applied, and no `field_values` or `person_edits` row was added
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-28 Each applied row keeps what undo needs
@@ -82,13 +82,13 @@ The route SHALL answer 404 `not_found` for a non-uuid id before any query and fo
 - Test: `apps/api/src/capabilities/import/apply-routes.test.ts`
 
 ### Requirement: IMP-34 Company and stage names are resolved and rows that cannot apply are marked
-`applyImportRows` SHALL find the company of `company_name` by lower-cased name or create it once, find the stage of `stage_name` by name or use the first stage, skip `custom.*` and `contact_name`, and mark an `update` row whose matched record no longer exists `record_missing` and a unique clash `unique_clash`, committing the other rows of the chunk and ending the batch `partial`.
+`applyImportRows` SHALL find the company of `company_name` by lower-cased name or create it once, find the stage of `stage_name` by name or use the first stage, skip `custom.*` and `contact_name`, and mark an `update` row whose matched record no longer exists `record_missing` and a contact email now held by another contact `email_taken`, committing the other rows of the chunk and ending the batch `partial`.
 
 #### Scenario: IMP-34 deals get their company and stage, a deleted match is marked
 - **GIVEN** a deals batch with two `create` rows naming company `Acme` (not yet existing) and stage `Won` or an unknown stage, and an `update` row whose deal was deleted after the preview
 - **WHEN** the batch is applied
 - **THEN** one company `Acme` exists, the first deal has the `Won` stage, the second the first stage, the update row has `apply_error` `record_missing`, and the batch is `partial`
-- **AND** in a contacts batch of three `create` rows where the second row's email was taken by another contact after the preview, the second row has `apply_error` `unique_clash`, the other two are applied in the same chunk, and the batch is `partial`
+- **AND** in a contacts batch of three `create` rows where the second row's email was taken by another contact after the preview, the second row has `apply_error` `email_taken`, the other two are applied in the same chunk, and the batch is `partial`
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-35 Applying is isolated per workspace
