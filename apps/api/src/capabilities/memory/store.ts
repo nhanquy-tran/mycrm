@@ -1,6 +1,7 @@
 import type { Actor } from "@mycrm/shared";
 import type pg from "pg";
 import { withWorkspace } from "../workspaces";
+import { moveContactFactsInTx } from "./move";
 
 export type FactInput = {
   subjectType: string;
@@ -213,10 +214,15 @@ async function listInTx(
   return res.rows.map(toView);
 }
 
+export type MemoryTxStore = MemoryStore & {
+  moveContactFacts(fromId: string, toId: string): Promise<{ moved: number; retired: number }>;
+};
+
 // for callers that already hold a workspace transaction (tenant and actor set); the caller owns commit and rollback
-export const memoryTx = (client: pg.PoolClient): MemoryStore => ({
+export const memoryTx = (client: pg.PoolClient): MemoryTxStore => ({
   assertFact: (workspaceId, input, actor) => wrap(() => assertInTx(client, workspaceId, input, actor)),
   listFactsAsOf: (workspaceId, query) => wrap(() => listInTx(client, workspaceId, query)),
+  moveContactFacts: (fromId, toId) => wrap(() => moveContactFactsInTx(client, fromId, toId)),
 });
 
 export const pgMemoryStore = (pool: pg.Pool): MemoryStore => ({
