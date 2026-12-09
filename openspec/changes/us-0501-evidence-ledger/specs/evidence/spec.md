@@ -30,15 +30,15 @@ An AI-written value SHALL NOT be stored without complete evidence: `quote`, `mod
 
 #### Scenario: EVD-03 the store writes and reads an evidence-backed value newest first
 - **GIVEN** a workspace A, a record id R and field `email`, and an actor `system`
-- **WHEN** `insertValue` writes two values for `(contacts, R, email)` and `listValues` then reads `(contacts, R, email)`
-- **THEN** the two rows are returned newest first with the second insert's `value`, `quote`, `model`, `task`, `confidence`, `source_type` and `source_id` intact, and each insert produced one `field_values` audit event with actor kind `system`
+- **WHEN** `insertValue` writes two values for `(contacts, R, email)`, the second with `confidence` 0.9, and `listValues` then reads `(contacts, R, email)`
+- **THEN** the two rows are returned newest first with the second insert's `value`, `quote`, `model`, `task`, `source_type` and `source_id` intact and its `confidence` equal to the number `0.9` (not a string), and each insert produced one `field_values` audit event with actor kind `system`
 
 ### Requirement: EVD-04 Missing evidence and store failures fail closed
-`insertValue` MUST reject a value whose `quote`, `model`, `task`, `confidence`, `source_type` or `source_id` is missing or blank, or a non-uuid `record_id`, before any query; a database failure SHALL reject without writing a row.
+`insertValue` MUST reject a value whose `quote`, `model`, `task`, `confidence`, `source_type` or `source_id` is missing or blank, a non-uuid `record_id` or a `record_table` outside `RECORD_TABLES`, before any query; a database failure SHALL reject without writing a row.
 
 #### Scenario: EVD-04 missing evidence and a bad record id are rejected before any query
 - **GIVEN** a workspace A and a store whose pool `connect` is a spy
-- **WHEN** `insertValue` is called with a blank `quote`, then `model`, then `task`, then `source_id`, a missing `confidence`, a missing `source_type`, and a `record_id` of `nope`
+- **WHEN** `insertValue` is called with a blank `quote`, then `model`, then `task`, then `source_id`, a missing `confidence`, a missing `source_type`, a `record_id` of `nope` and a `record_table` of `deals`
 - **THEN** every call rejects, `connect` was never called, and no `field_values` row or audit event exists
 
 #### Scenario: EVD-04 a store failure rejects with no row

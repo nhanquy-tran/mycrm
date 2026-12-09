@@ -11,8 +11,8 @@
 
 ## 3. Evidence capability (`apps/api/src/capabilities/evidence/`)
 
-- [ ] 3.1 `store.ts`: `pgEvidenceStore(pool)` with `insertValue` (validate evidence before any query, write inside `withWorkspace` with actor `system`, fail closed) and `listValues` (newest first), and the `EvidenceStore`, `EvidenceInput` and `EvidenceView` types (design, Decisions).
-- [ ] 3.2 `index.ts` exporting `pgEvidenceStore` and the three types; no `app.ts` or shared index edit.
+- [ ] 3.1 `store.ts`: `pgEvidenceStore(pool)` with `insertValue(workspaceId, input, actor?)` (validate evidence and `record_table` against `RECORD_TABLES` before any query, write inside `withWorkspace` imported from `../workspaces` with actor `system`, fail closed) and `listValues(workspaceId, target)` (newest first, `confidence` as a number), and the `EvidenceStore`, `EvidenceInput` and `EvidenceView` types (design, Decisions).
+- [ ] 3.2 `index.ts` exporting `pgEvidenceStore`, `RECORD_TABLES` and the three types; no `app.ts` or shared index edit.
 
 ## 4. Finish
 
