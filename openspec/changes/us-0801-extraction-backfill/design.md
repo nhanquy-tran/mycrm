@@ -5,7 +5,7 @@
 - **Capture owns the writes** (rule 9): `capture` exports `expireOldSkipped(workspaceId)`, `claimSkippedItems(workspaceId, limit)` and `settleSkippedItem(workspaceId, itemId, state, error)`. `entity-resolution` owns the loop `runExtractBackfillTick`, because it calls `resolveReleasedItem` (which re-resolves the participant, idempotent, to get the contact id, then runs `extractMailFacts` unchanged). `capture` cannot import `entity-resolution` (cycle), hence the split.
 - **Claim.** `claimSkippedItems` takes `status = 'released'`, `resolve_state = 'extraction_skipped'`, `received_at >= now() - 30 days`, lease free (`resolve_claimed_at` null or older than 5 minutes), ordered `received_at, id`, limit min(N, 20), and sets `resolve_claimed_at = now()` in one guarded update. Items whose sender matches an address or domain exclusion rule (the expressions in `search.ts`, moved to one shared SQL fragment) are settled `resolved` with `resolve_error = 'excluded'` in the same call and not returned.
 - **Expiry.** `expireOldSkipped` sets `expired` where `extraction_skipped` and `received_at < now() - 30 days`; it is not counted against the 20.
-- **Tick.** Per workspace (same target list as the resolve tick): expire, claim, then for each item call `resolveReleasedItem`. A budget-code result: clear the lease, leave `extraction_skipped`, stop this workspace's batch. Success, or any other skip code (as live: `empty`, `input_invalid`, `invalid_output`, `not_admitted`): settle `resolved`, `resolve_error` null, guarded by `where resolve_state = 'extraction_skipped'`. A thrown extraction error: leave the item skipped with its lease in place (retried after 5 minutes), store only the error class name in `resolve_error`, continue with the next item. A row that is gone needs nothing.
+- **Tick.** Per workspace (same target list as the resolve tick): expire, claim, then for each item call `resolveReleasedItem`. A budget-code result: clear the lease, leave `extraction_skipped`, stop this workspace's batch. Success, or any other skip code (as live: `empty`, `input_invalid`, `invalid_output`, `not_admitted`): settle `resolved`, `resolve_error` null, guarded by `where resolve_state = 'extraction_skipped'`. A thrown extraction error: leave the item skipped with its lease in place (retried after 5 minutes), store only the error class name in `resolve_error`, continue with the next item. A row that is gone, or an item-not-released error (purge or exclusion between claim and extraction), needs nothing: leave it, no error loop.
 - **Reopening needs no detector:** while closed the first `ai.run` answers `cap_reached` with no provider call, so a closed workspace costs one refused call per tick.
 - **Facts are idempotent** (existing fact writes), so a repeat after a crash between write and settle adds no second fact.
 - **No HTTP route is added**, so no status codes to define.
@@ -23,6 +23,11 @@
 - Filter: every query runs inside the workspace context and RLS limits rows to it; claims also filter `status = 'released'`.
 - Volume: a claim returns at most 20 rows; expiry and exclusion settling are single SQL updates, so no read passes 1000 rows.
 - Access columns: `resolve_state`, `resolve_error` and `resolve_claimed_at` decide nothing a user sees; no user can edit them (no route, column grant to `mycrm_app` only).
+
+## Wiring
+
+- Forms: None (no form, no route).
+- Navigation: None (worker job only).
 
 ## Contracts
 

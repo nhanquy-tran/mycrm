@@ -14,9 +14,9 @@ Owner decision 10 Dec supersedes the no-backfill part of lead decision 28. Today
 ## What changes
 
 - A live resolve whose extraction is skipped for a budget code sets `resolve_state = 'extraction_skipped'` and `resolve_error` to the code (MEM-78, CAP-50).
-- New worker job `extract-backfill`: per workspace, expires items older than 30 days, then re-runs extraction on at most 20 skipped items, oldest first, and stops at the first budget refusal (MEM-79, MEM-80, MEM-81).
-- Excluded or removed mail is never backfilled (MEM-82). Admission and the injection guard are the live path's, unchanged (MEM-83).
-- Leased, guarded claims keep concurrent ticks from extracting twice (MEM-84); failures leave items skipped (MEM-85); workspaces stay isolated (MEM-86); the job is registered in the worker (MEM-87).
+- New worker job `extract-backfill`: per workspace, expires items older than 30 days, then re-runs extraction on at most 20 skipped items, oldest first, and stops at the first budget refusal (MEM-79, MEM-80).
+- Excluded or removed mail is never backfilled (MEM-81). Admission and the injection guard are the live path's, unchanged (MEM-82).
+- Leased, guarded claims keep concurrent ticks from extracting twice (MEM-83); failures leave items skipped (MEM-84); workspaces stay isolated (MEM-85); the migration adds the states (MEM-86); the job is registered in the worker (MEM-87).
 
 ## Out of scope
 
