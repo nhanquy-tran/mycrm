@@ -1,5 +1,5 @@
 ## 1. Database
-- [ ] 1.1 Migration (next free number): `import_batches`, `import_rows`, RLS, grants, audit triggers, `import_purge_expired()` (IMP-13, IMP-21; tests `apps/api/src/capabilities/import/migration.test.ts`, `apps/api/src/capabilities/import/purge.db.test.ts`)
+- [ ] 1.1 Migration (next free number): `import_batches`, `import_rows`, RLS, grants, audit triggers, `import_purge_expired()` (`set search_path = ''`, qualified names, revoke from public, grant to `mycrm_app`, 42501 owner check) (IMP-13, IMP-21; tests `apps/api/src/capabilities/import/migration.test.ts`, `apps/api/src/capabilities/import/purge.db.test.ts`)
 - [ ] 1.2 Add fixtures for both tables in `packages/db/src/isolation.db.test.ts` (IMP-22)
 
 ## 2. Matching

@@ -5,12 +5,12 @@ Import brings a person's existing spreadsheet or export into mycrm. This capabil
 ## ADDED Requirements
 
 ### Requirement: IMP-13 Batch and row tables are tenant data with forced RLS
-The database SHALL have tables `import_batches` and `import_rows`, each with a `workspace_id` tenant column, row-level security enabled and forced, select, insert and delete policies and grants for `mycrm_app` (no update), an `-- owner: import` comment, the ADR-0010 audit trigger, and the keys `unique (batch_id, row_number)` and a composite foreign key `(batch_id, workspace_id)` that deletes rows with their batch.
+The database SHALL have tables `import_batches` and `import_rows`, each with a `workspace_id` tenant column, row-level security enabled and forced, select, insert and delete policies and grants for `mycrm_app` (no update), an `-- owner: import` comment, the ADR-0010 audit trigger, and the keys `unique (batch_id, row_number)` and a composite foreign key `(batch_id, workspace_id)` that deletes rows with their batch; `workspace_id` references `workspaces(id)` on delete cascade on both tables and `created_by` references `users(id)` on delete cascade on batches.
 
 #### Scenario: IMP-13 migration creates both tables with forced RLS, grants, audit trigger and keys
 - **GIVEN** all migrations have run
 - **WHEN** the test reads `pg_class`, `has_table_privilege('mycrm_app', ...)`, the audit coverage check, the owner comments and the constraints
-- **THEN** RLS is enabled and forced on both, `mycrm_app` has select, insert and delete and no update, both have their audit trigger and owner comment, and deleting a batch deletes its rows
+- **THEN** RLS is enabled and forced on both, `mycrm_app` has select, insert and delete and no update, both have their audit trigger and owner comment, deleting a batch deletes its rows, and deleting a workspace or the creating user deletes its batches and rows
 - Test: `apps/api/src/capabilities/import/migration.test.ts`
 
 ### Requirement: IMP-14 A dry run stores a previewed batch and writes no records
@@ -77,12 +77,12 @@ The dry run SHALL answer 400 `invalid_request` for a body that is not JSON, an `
 - Test: `apps/api/src/capabilities/import/dry-run.db.test.ts`
 
 ### Requirement: IMP-21 Expired batches are purged by the worker
-`purgeExpiredBatches` SHALL delete every batch of every workspace whose `expires_at` has passed together with its rows, MUST keep unexpired batches, MUST be safe to run twice, and the worker SHALL run it on every tick; when the delete fails the data stays hidden and the job reports only its name and error.
+`import_purge_expired()` SHALL be `security definer` with an empty search path, executable by `mycrm_app` and not by `public`, and SHALL raise 42501 when its owner cannot bypass RLS. `purgeExpiredBatches` SHALL delete every batch of every workspace whose `expires_at` has passed together with its rows, MUST keep unexpired batches, MUST be safe to run twice, and the worker SHALL run it on every tick; when the delete fails the data stays hidden and the job reports only its name and error.
 
 #### Scenario: IMP-21 purge removes expired batches in all workspaces and keeps live ones
 - **GIVEN** an expired batch in workspace A, an expired batch in workspace B and a live batch in A, each with rows
 - **WHEN** `purgeExpiredBatches` runs twice, and once more on a pool whose delete fails
-- **THEN** after the first run only the live batch and its rows remain, the second run deletes nothing and succeeds, and the failing run throws without deleting the live batch
+- **THEN** after the first run only the live batch and its rows remain, the second run deletes nothing and succeeds, and the failing run throws without deleting the live batch; `public` cannot execute `import_purge_expired()` and a call with a non-bypass owner raises 42501
 - Test: `apps/api/src/capabilities/import/purge.db.test.ts`
 
 ### Requirement: IMP-22 Batches are isolated per workspace
