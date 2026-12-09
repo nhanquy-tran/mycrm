@@ -12,8 +12,10 @@ import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ContactsPage } from "./ContactsPage";
+import { DealsPage } from "./DealsPage";
 import { MembersPage } from "./MembersPage";
 import { SignInPage } from "./SignInPage";
+import { TasksPage } from "./TasksPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
 export type RootProps = {
@@ -141,7 +143,21 @@ export function Root({
       </Shell>
     );
   }
-  const invite = /^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
+  if (/^\/deals(\/|$)/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <DealsPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/tasks(\/|$)/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <TasksPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  const invite =/^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
   const [, rawWorkspace, rawToken] = invite ?? [];
   if (rawWorkspace !== undefined && rawToken !== undefined) {
     try {

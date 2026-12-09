@@ -113,4 +113,59 @@ describe("api client", () => {
     expect(String(calls[7]?.[0])).toContain(`/api/records/companies/${id}`);
     expect(calls[7]?.[1]?.method).toBe("PATCH");
   });
+
+  it("REC-31 the records client maps stage, deal and task responses and never throws", async () => {
+    const stamp = "2026-12-01T00:00:00.000Z";
+    const id = "11111111-1111-4111-8111-111111111111";
+    const stage = { id, name: "Lead", position: 1, createdAt: stamp, updatedAt: stamp };
+    const deal = { id, name: "Expansion", stageId: id, companyId: null, contactId: null, amount: "1200.50", createdAt: stamp, updatedAt: stamp };
+    const task = { id, title: "Call back", dealId: id, contactId: null, companyId: null, dueAt: null, completedAt: null, createdAt: stamp, updatedAt: stamp };
+    const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ stages: [stage], next: null }, 200))
+      .mockResolvedValueOnce(json({ deals: [deal], next: "d2" }, 200))
+      .mockResolvedValueOnce(json(deal, 200))
+      .mockResolvedValueOnce(json({ error: "not_found" }, 404))
+      .mockResolvedValueOnce(json(deal, 201))
+      .mockResolvedValueOnce(json({ error: "invalid_link" }, 400))
+      .mockResolvedValueOnce(json({ tasks: [task], next: null }, 200))
+      .mockResolvedValueOnce(json(task, 200))
+      .mockResolvedValueOnce(json(task, 201))
+      .mockResolvedValueOnce(json({ error: "conflict" }, 409))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createRecordsApi(fetchFn);
+
+    expect(await api.listPipelineStages()).toEqual({ kind: "ok", value: { items: [stage], next: null } });
+    expect(await api.listDeals("c1")).toEqual({ kind: "ok", value: { items: [deal], next: "d2" } });
+    expect(await api.getDeal(id)).toEqual({ kind: "ok", value: deal });
+    expect(await api.getDeal(id)).toEqual({ kind: "not_found" });
+    expect(await api.createDeal({ name: "Expansion", amount: "1200.50" })).toEqual({ kind: "ok", value: deal });
+    expect((await api.updateDeal(id, { companyId: id })).kind).toBe("error");
+    expect(await api.listTasks()).toEqual({ kind: "ok", value: { items: [task], next: null } });
+    expect(await api.getTask(id)).toEqual({ kind: "ok", value: task });
+    expect(await api.createTask({ title: "Call back", dealId: id })).toEqual({ kind: "ok", value: task });
+    expect((await api.updateTask(id, { completedAt: stamp })).kind).toBe("error");
+    expect((await api.listTasks("x")).kind).toBe("error");
+    expect((await api.listDeals()).kind).toBe("error");
+
+    const calls = fetchFn.mock.calls;
+    expect(calls).toHaveLength(12);
+    for (const [, init] of calls) expect(init?.credentials).toBe("same-origin");
+    expect(String(calls[0]?.[0])).toContain("/api/records/pipeline-stages");
+    expect(String(calls[0]?.[0])).toContain("limit=100");
+    expect(String(calls[1]?.[0])).toContain("/api/records/deals");
+    expect(String(calls[1]?.[0])).toContain("c1");
+    expect(String(calls[2]?.[0])).toContain(`/api/records/deals/${id}`);
+    expect(calls[4]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(calls[4]?.[1]?.body))).toEqual({ name: "Expansion", amount: "1200.50" });
+    expect(calls[5]?.[1]?.method).toBe("PATCH");
+    expect(String(calls[6]?.[0])).toContain("/api/records/tasks");
+    expect(String(calls[7]?.[0])).toContain(`/api/records/tasks/${id}`);
+    expect(JSON.parse(String(calls[8]?.[1]?.body))).toEqual({ title: "Call back", dealId: id });
+    expect(String(calls[9]?.[0])).toContain(`/api/records/tasks/${id}`);
+    expect(calls[9]?.[1]?.method).toBe("PATCH");
+    expect(JSON.parse(String(calls[9]?.[1]?.body))).toEqual({ completedAt: stamp });
+  });
 });
