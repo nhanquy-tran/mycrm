@@ -8,3 +8,4 @@ Status: accepted (2026-12-09)
 - Defaults: Claude Haiku 5.5 for classify and extract, Sonnet 5.5 for synthesis; batch for backfills; prompt caching on.
 - The router meters cost per workspace, enforces the monthly cap (steps down a tier at 80%, stops non-essential tasks at 100%) and writes an egress log row per call.
 - A lint rule forbids importing a provider SDK outside the router.
+- Egress log rows keep task, provider, model, data classes, tokens and cost, never content; they are kept 13 months.
