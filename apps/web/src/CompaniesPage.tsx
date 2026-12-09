@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, WorkspaceRole } from "@mycrm/shared";
-import type { CompanyInput, RecordsApi } from "./api";
+import type { CompanyInput, EvidenceApi, RecordsApi } from "./api";
+import { SourcePopover } from "./SourcePopover";
 import { UUID } from "./ContactsPage";
 
 const BackLink = () => <a href="/companies">Back to companies</a>;
@@ -101,7 +102,17 @@ function CompanyList({ records, canWrite }: { records: RecordsApi; canWrite: boo
   );
 }
 
-function CompanyDetail({ id, records, canWrite }: { id: string; records: RecordsApi; canWrite: boolean }) {
+function CompanyDetail({
+  id,
+  records,
+  evidence,
+  canWrite,
+}: {
+  id: string;
+  records: RecordsApi;
+  evidence: EvidenceApi;
+  canWrite: boolean;
+}) {
   const [state, setState] = useState<
     { kind: "loading" } | { kind: "ok"; company: CompanyView } | { kind: "not_found" } | { kind: "error" }
   >({ kind: "loading" });
@@ -158,8 +169,16 @@ function CompanyDetail({ id, records, canWrite }: { id: string; records: Records
     <section className="page">
       <h1>{c.name}</h1>
       <dl>
+        <dt>Name</dt>
+        <dd>
+          {c.name}
+          <SourcePopover api={evidence} recordTable="companies" recordId={c.id} field="name" displayed={c.name} />
+        </dd>
         <dt>Domain</dt>
-        <dd>{c.domain ?? "—"}</dd>
+        <dd>
+          {c.domain ?? "—"}
+          <SourcePopover api={evidence} recordTable="companies" recordId={c.id} field="domain" displayed={c.domain} />
+        </dd>
       </dl>
       {canWrite && (
         <a className="button" href={`/companies/${c.id}/edit`}>
@@ -260,11 +279,13 @@ export function CompaniesPage({
   path,
   role,
   records,
+  evidence,
   navigate,
 }: {
   path: string;
   role: WorkspaceRole;
   records: RecordsApi;
+  evidence: EvidenceApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -287,7 +308,7 @@ export function CompaniesPage({
     return canWrite ? <CompanyForm id={null} records={records} navigate={navigate} /> : denied;
   }
   if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-  if (parts.length === 1) return <CompanyDetail id={first} records={records} canWrite={canWrite} />;
+  if (parts.length === 1) return <CompanyDetail id={first} records={records} evidence={evidence} canWrite={canWrite} />;
   if (second !== "edit") return notFound;
   return canWrite ? <CompanyForm id={first} records={records} navigate={navigate} /> : denied;
 }

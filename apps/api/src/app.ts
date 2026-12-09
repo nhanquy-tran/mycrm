@@ -20,6 +20,7 @@ import { connectionRoutes, type ConnectionDeps } from "./capabilities/connection
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
 import { recordsRoutes } from "./capabilities/records";
+import { evidenceRoutes } from "./capabilities/evidence";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -64,6 +65,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.aiSettings) app.route("/", aiSettingsRoutes(deps.aiSettings));
     app.route("/", recordsRoutes(deps.workspaces.pool));
+    app.route("/", evidenceRoutes(deps.workspaces.pool));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);

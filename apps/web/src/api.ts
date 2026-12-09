@@ -245,6 +245,17 @@ export type EvidenceApi = {
 };
 
 export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...args)): EvidenceApi {
-  void fetchFn;
-  return { value: () => Promise.reject(new Error("not implemented")) };
+  return {
+    async value(recordTable, recordId, field) {
+      const p = new URLSearchParams({ recordTable, recordId, field });
+      try {
+        const res = await fetchFn(`/api/evidence/value?${p.toString()}`, { credentials: "same-origin" });
+        if (res.status !== 200) return { kind: "error", message: `status ${res.status}` };
+        const body = (await res.json()) as { value?: FieldEvidenceView | null };
+        return { kind: "ok", value: body.value ?? null };
+      } catch {
+        return { kind: "error", message: "network" };
+      }
+    },
+  };
 }
