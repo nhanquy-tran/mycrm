@@ -16,6 +16,8 @@ import { CompaniesPage } from "./CompaniesPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
 import { MembersPage } from "./MembersPage";
+import { PipelineInterviewPage } from "./PipelineInterviewPage";
+import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
 import { PipelinePage } from "./PipelinePage";
 import { SignInPage } from "./SignInPage";
 import { TasksPage } from "./TasksPage";
@@ -26,6 +28,7 @@ export type RootProps = {
   invitations?: InvitationsApi;
   records?: RecordsApi;
   evidence?: EvidenceApi;
+  onboarding?: OnboardingApi;
   navigate?: (path: string) => void;
 };
 
@@ -35,6 +38,7 @@ const defaultApi = createApiClient();
 const defaultInvitations = createInvitationsApi();
 const defaultRecords = createRecordsApi();
 const defaultEvidence = createEvidenceApi();
+const defaultOnboarding = createOnboardingApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -103,6 +107,7 @@ export function Root({
   invitations = defaultInvitations,
   records = defaultRecords,
   evidence = defaultEvidence,
+  onboarding = defaultOnboarding,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -160,6 +165,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <PipelinePage role={me.role} records={records} />}
+      </Shell>
+    );
+  }
+  if (/^\/setup\/pipeline\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <PipelineInterviewPage role={me.role} onboarding={onboarding} />}
       </Shell>
     );
   }

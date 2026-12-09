@@ -21,6 +21,33 @@ const decode = (raw: string): (string | number)[] => {
   return [Number(position), text.slice(first + 1, last), id];
 };
 
+export type ApplyStagesResult = { ok: true; stages: PipelineStageView[] } | { ok: false; reason: "stages_exist" };
+
+// First-setup only, in the caller's workspace transaction; the advisory lock serialises concurrent applies.
+export async function applyPipelineStages(client: pg.PoolClient, names: string[]): Promise<ApplyStagesResult> {
+  await client.query("select pg_advisory_xact_lock(hashtext('pipeline-stages:' || current_setting('app.workspace_id', true)))");
+  const existing = await client.query("select exists (select 1 from pipeline_stages) as found");
+  if (existing.rows[0]?.found) return { ok: false, reason: "stages_exist" };
+  const inserted = await client.query(
+    `insert into pipeline_stages (workspace_id, name, position)
+     select nullif(current_setting('app.workspace_id', true), '')::uuid, n.name, n.ord - 1
+     from unnest($1::text[]) with ordinality as n(name, ord)
+     returning id, name, position, created_at, updated_at`,
+    [names],
+  );
+  const rows = (inserted.rows as Row[]).sort((a, b) => Number(a.position) - Number(b.position));
+  return {
+    ok: true,
+    stages: rows.map((r) => ({
+      id: r.id,
+      name: String(r.name),
+      position: Number(r.position),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    })),
+  };
+}
+
 export function mountStages(app: Hono<AppEnv>, pool: pg.Pool): void {
   mountResource<PipelineStageView>(app, pool, {
     path: "pipeline-stages",

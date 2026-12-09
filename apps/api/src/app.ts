@@ -19,6 +19,7 @@ import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
+import { onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
 import { recordsRoutes } from "./capabilities/records";
 import { evidenceRoutes } from "./capabilities/evidence";
 
@@ -33,6 +34,7 @@ export type Deps = {
   aiEgress?: AiEgressDeps;
   connections?: ConnectionDeps;
   aiSettings?: AiSettingsDeps;
+  onboarding?: OnboardingDeps;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
@@ -64,6 +66,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.aiSettings) app.route("/", aiSettingsRoutes(deps.aiSettings));
+    if (deps.onboarding) app.route("/", onboardingRoutes(deps.onboarding));
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));
   }
