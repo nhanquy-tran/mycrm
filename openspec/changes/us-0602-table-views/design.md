@@ -10,10 +10,10 @@ Builds on #57 (contacts, companies), #58 (deals, `pipeline_stages`) and #59 (pag
 - **Privacy of a view is enforced in the database**: the `saved_views` policies require `workspace_id = app.workspace_id` and `user_id = nullif(current_setting('app.actor_id', true), '')::uuid`. `user_id` is set from the session actor on insert, never from the body; PATCH accepts only `name` and `filters` (`entity` is fixed at creation).
 - **Every `/records/views` handler sets the actor, reads included.** `GET /records/views` and the lookups inside `PATCH` and `DELETE` run `withWorkspace(pool, workspaceId, fn, { kind: "person", id: session.userId })`, because the select policy reads `app.actor_id`; the records `run(c, write, fn)` helper sets the actor only when `write` is true (`apps/api/src/capabilities/records/routes.ts`), so views handlers use their own helper that always passes the actor instead of calling `run(c, true, ...)` for reads. Without an actor the select policy matches no row (fail closed). The table query `GET /records/table/:entity` stays actor-less (workspace policies only).
 - **Table query is read only and uses the #57 keyset** (`(created_at, id) desc`, cursor base64url of `<created_at text>|<id>`, `limit` 1..100 default 50). Response `{ rows, next }`; rows have the contact, company or deal view shape from #57 and #58.
-- **HTTP answers.** Malformed body, filter, cursor or limit: 400 `invalid_request` before any query. Unknown `:entity`, non-uuid view `:id` (rejected before any query), missing view, another member's or workspace's view: 404. Duplicate name for the same member and entity (trimmed, case-insensitive): 409 `conflict` from the unique index (23505). Viewers: `GET` allowed; view `POST`, `PATCH`, `DELETE` 403 (default role rules, unchanged). No session 401. Any other database failure 503 `unavailable`; each request is one transaction.
+- **HTTP answers.** Malformed body, filter or limit: 400 `invalid_request` before any query; a malformed cursor: 400 `invalid_cursor`, the code the reused #57 `parsePage` helper already answers (not remapped). Unknown `:entity`, non-uuid view `:id` (rejected before any query), missing view, another member's or workspace's view: 404. Duplicate name for the same member and entity (trimmed, case-insensitive): 409 `conflict` from the unique index (23505). Viewers: `GET` allowed; view `POST`, `PATCH`, `DELETE` 403 (default role rules, unchanged). No session 401. Any other database failure 503 `unavailable`; each request is one transaction.
 - **Writes are guarded.** Update and delete are `where id = $1` under RLS, so a retry changes nothing and answers 404. Name is trimmed before the unique check.
-- **View list is keyset paged** on `(created_at, id) desc`, limit 100, malformed cursor 400.
-- **Page:** filters go out as query params; a 400 shows the API message and keeps inputs. Viewers can filter and apply but the save and delete controls are hidden (the API is the gate). Styling reuses `.page`, `.table`, `.button`, `.alert`, `.muted`, `.filters`; no new CSS.
+- **View list is keyset paged** on `(created_at, id) desc`, limit 100, malformed cursor 400 `invalid_cursor` (same `parsePage` helper).
+- **Page:** filters go out as query params; a 400 shows the API message and keeps inputs. Viewers can filter and apply but the save and delete controls are hidden (the API is the gate). The deal stage select loads stage names from the #58 `GET /records/pipeline-stages` route through `createViewsApi`; a failure there shows an alert and leaves the stage select empty. Styling reuses `.page`, `.table`, `.button`, `.alert`, `.muted` and `.filters` (all in `apps/web/src/styles.css`); no new CSS.
 
 ## Data model
 
@@ -54,7 +54,7 @@ create unique index saved_views_user_entity_name_key
 
 ## Failure modes
 
-- Invalid filter, body, cursor or limit: 400 before any query. Unknown entity or view: 404.
+- Invalid filter, body or limit: 400 `invalid_request`; invalid cursor: 400 `invalid_cursor`; both before any query. Unknown entity or view: 404.
 - Duplicate view name: 409, nothing changed. Database failure on read or write: 503, nothing written, no audit event; the page shows an alert and keeps the rows already shown.
 - No session 401; a failing role check refuses (fail closed). Unset workspace: RLS returns zero rows.
 - A missing audit actor fails the insert and the request rolls back (ADR-0010).

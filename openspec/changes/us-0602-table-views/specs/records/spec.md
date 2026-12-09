@@ -14,7 +14,7 @@ The database SHALL have a `saved_views` table with `workspace_id` and `user_id`,
 - **THEN** M1 sees only its own views, the update changes zero rows, the insert fails with SQLSTATE `42501`, and the unset selection returns zero rows
 
 ### Requirement: REC-51 Table query with whitelisted filters
-`GET /records/table/:entity` SHALL return up to 100 workspace rows of `contacts`, `companies` or `deals`, newest first with a keyset cursor, filtered by whitelisted filters (`q` all; `companyId` contacts and deals; `stageId` deals). An invalid filter, cursor or `limit` MUST answer 400 `invalid_request` before any query, an unknown entity 404, and an id of a deleted row 200 with no rows.
+`GET /records/table/:entity` SHALL return up to 100 workspace rows of `contacts`, `companies` or `deals`, newest first with a keyset cursor, filtered by whitelisted filters (`q` all; `companyId` contacts and deals; `stageId` deals). An invalid filter or `limit` MUST answer 400 `invalid_request` and an invalid cursor 400 `invalid_cursor`, both before any query, an unknown entity 404, and an id of a deleted row 200 with no rows.
 
 #### Scenario: REC-51 filters narrow each entity and a deleted id matches nothing
 - **GIVEN** workspace A with 120 contacts (3 linked to company `Acme`, one with email `50%_off@x.test`), companies, deals in two stages, and a company since deleted
@@ -24,10 +24,10 @@ The database SHALL have a `saved_views` table with `workspace_id` and `user_id`,
 #### Scenario: REC-51 invalid filters, cursor and entity answer 400 and 404
 - **GIVEN** a member M of workspace A and a store that records its calls
 - **WHEN** M queries companies with `companyId`, contacts with `stageId`, contacts with `companyId=nope`, with `q=` (empty), with `limit=0`, with cursor `not-a-cursor`, and queries `/records/table/tasks`
-- **THEN** the first six answer 400 `{"error":"invalid_request"}` with no store call, and the unknown entity answers 404
+- **THEN** the first five answer 400 `{"error":"invalid_request"}` and the cursor answers 400 `{"error":"invalid_cursor"}`, all with no store call, and the unknown entity answers 404
 
 ### Requirement: REC-52 Saved view CRUD for the caller
-`GET`, `POST /records/views` and `PATCH`, `DELETE /records/views/:id` SHALL list (keyset, 100 per page, newest first), create, update (`name` and `filters` only) and delete the caller's saved views, every handler including `GET` running with the session member as database actor, and each write audited with actor kind `person`. A duplicate name for that entity MUST answer 409; another member's or workspace's view, a missing view or a non-uuid id MUST answer 404.
+`GET`, `POST /records/views` and `PATCH`, `DELETE /records/views/:id` SHALL list (keyset, 100 per page, newest first), create, update (`name` and `filters` only) and delete the caller's saved views, every handler including `GET` running with the session member as database actor, each write audited (actor kind `person`). A duplicate name for that entity MUST answer 409; another member's or workspace's view, a missing view or a non-uuid id MUST answer 404.
 
 #### Scenario: REC-52 a member creates, lists, updates and deletes a view
 - **GIVEN** a member M of workspace A with 120 saved views, and a member N of workspace A with one saved view

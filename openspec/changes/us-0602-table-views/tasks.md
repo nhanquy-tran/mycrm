@@ -10,5 +10,5 @@ Tests: `apps/api/src/capabilities/records/views.db.test.ts` (REC-50, REC-52 conc
 - [ ] 2.3 `GET/POST /records/views`, `PATCH/DELETE /records/views/:id`, every handler (reads too) in `withWorkspace` with actor `{ kind: "person", id: session.userId }`; mount in `routes.ts`
 
 ## 3. Web
-- [ ] 3.1 `createViewsApi` in `api.ts` (ok/error results, never throws)
+- [ ] 3.1 `createViewsApi` in `api.ts` (table, views and #58 pipeline stages; ok/error results, never throws)
 - [ ] 3.2 `ViewsPage`, route in `Root.tsx`, "Views" link in `WorkspaceHeader.tsx`
