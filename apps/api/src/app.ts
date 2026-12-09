@@ -20,6 +20,7 @@ import { connectionRoutes, type ConnectionDeps } from "./capabilities/connection
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
 import { onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
+import { exclusionRoutes, pgExclusionStore, type ExclusionStore } from "./capabilities/capture";
 import { recordsRoutes } from "./capabilities/records";
 import { evidenceRoutes } from "./capabilities/evidence";
 
@@ -35,6 +36,7 @@ export type Deps = {
   connections?: ConnectionDeps;
   aiSettings?: AiSettingsDeps;
   onboarding?: OnboardingDeps;
+  captureExclusions?: ExclusionStore;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
@@ -67,6 +69,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.aiSettings) app.route("/", aiSettingsRoutes(deps.aiSettings));
     if (deps.onboarding) app.route("/", onboardingRoutes(deps.onboarding));
+    app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));
   }

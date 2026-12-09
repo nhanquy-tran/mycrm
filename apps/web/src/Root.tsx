@@ -4,12 +4,14 @@ import {
   createApiClient,
   createConnectionsApi,
   createEvidenceApi,
+  createExclusionsApi,
   createInvitationsApi,
   createRecordsApi,
   createViewsApi,
   type ApiClient,
   type ConnectionsApi,
   type EvidenceApi,
+  type ExclusionsApi,
   type InvitationsApi,
   type RecordsApi,
   type ViewsApi,
@@ -20,6 +22,7 @@ import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
+import { ExclusionsPage } from "./ExclusionsPage";
 import { MembersPage } from "./MembersPage";
 import { PipelineInterviewPage } from "./PipelineInterviewPage";
 import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
@@ -37,6 +40,7 @@ export type RootProps = {
   evidence?: EvidenceApi;
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
+  exclusions?: ExclusionsApi;
   navigate?: (path: string) => void;
 };
 
@@ -49,6 +53,7 @@ const defaultViews = createViewsApi();
 const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
+const defaultExclusions = createExclusionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -120,6 +125,7 @@ export function Root({
   evidence = defaultEvidence,
   onboarding = defaultOnboarding,
   connections = defaultConnections,
+  exclusions = defaultExclusions,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -205,6 +211,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {() => <ConnectionsPage connections={connections} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/exclusions\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <ExclusionsPage role={me.role} exclusions={exclusions} />}
       </Shell>
     );
   }
