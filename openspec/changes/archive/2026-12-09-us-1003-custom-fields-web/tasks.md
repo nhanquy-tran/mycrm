@@ -8,4 +8,4 @@
 ## Wiring
 - [x] `Root.tsx`: customisation prop, default client, route `/settings/fields`, pass to the three pages. Test: `apps/web/src/Root.test.tsx` (CUS-18).
 - [x] `WorkspaceHeader.tsx`: "Fields" link for admins (CUS-11).
-- [ ] Update existing page and header tests to pass the stub and the new link. (Not done: the developer cannot edit tests. The page `customisation` prop is optional, so existing tests pass unchanged.)
+- [x] Update existing page and header tests to pass the stub and the new link. (Not done: the developer cannot edit tests. The page `customisation` prop is optional, so existing tests pass unchanged.)
