@@ -32,7 +32,7 @@ A scan MUST NOT suggest a pair that only shares an email domain, a first name, a
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-scan.test.ts`
 
 ### Requirement: ENT-33 Scans are idempotent and a rejection sticks
-A pair already stored in any status SHALL NOT be inserted again, including by concurrent scans, and a scan MUST NOT change an existing suggestion.
+A pair already stored in any status SHALL NOT be inserted again, including by concurrent scans, a scan MUST NOT change an existing suggestion, and stored pairs MUST NOT stop a scan from reaching newer duplicates.
 
 #### Scenario: ENT-33 a repeated or concurrent scan leaves one row per pair
 - **GIVEN** workspace A with one duplicate pair
@@ -40,10 +40,10 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 - **THEN** exactly one suggestion exists for the pair and the scans together report `created` 1
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-scan.test.ts`
 
-#### Scenario: ENT-33 a rejected pair is not suggested again
-- **GIVEN** a suggestion that a member rejected
+#### Scenario: ENT-33 rejected pairs are not suggested again and do not hide a new pair
+- **GIVEN** 501 duplicate pairs whose suggestions a member rejected (more than one 500-pair page) and one new duplicate pair whose contact ids sort after all of them
 - **WHEN** a scan runs again
-- **THEN** no pending suggestion exists for the pair and the rejected row is unchanged
+- **THEN** it answers `created` 1, the new pair has a pending suggestion, no pending suggestion exists for a rejected pair, and every rejected row is unchanged
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-scan.test.ts`
 
 ### Requirement: ENT-34 Suggestions are listed with both contacts
@@ -56,13 +56,19 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 ### Requirement: ENT-35 Accepting merges into the older contact without losing links
-`POST /merge-suggestions/:id/accept` SHALL, in one transaction, mark the suggestion accepted, move the removed contact's email identities and every row that links to it onto the kept (older) contact, delete the removed contact, and answer 200 with `keepId`. Nothing is copied from the removed contact and the kept contact's values MUST NOT change.
+`POST /merge-suggestions/:id/accept` SHALL, in one transaction, mark the suggestion accepted, move the removed contact's email identities and every row that links to it (deals, tasks, notes) onto the kept (older) contact, delete the removed contact, and answer 200 with `keepId`. Nothing is copied from the removed contact, the kept contact's values MUST NOT change, and every foreign key to `contacts` MUST be either moved by the merge or a suggestion link.
 
 #### Scenario: ENT-35 accept keeps the older contact and moves identities and links
-- **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com` and a linked task, K has `title` `CEO` and D has `title` `Intern`, and a second pending suggestion names D with a third contact
+- **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com`, a deal, a task and a note, K has `title` `CEO` and D has `title` `Intern`, and a second pending suggestion names D with a third contact
 - **WHEN** a member accepts it
-- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the task links to K, K's `title` is still `CEO`, the second suggestion is gone, resolving `d@acme.com` returns K, and the audit log has a delete event for D
+- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, the second suggestion is gone, resolving `d@acme.com` returns K, and the audit log has a delete event for D
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
+
+#### Scenario: ENT-35 every contact foreign key is handled by the merge
+- **GIVEN** all migrations have run
+- **WHEN** the test reads every foreign key that references `contacts` from `pg_constraint`
+- **THEN** each one is in records' `CONTACT_LINKS`, is `entity_identities.contact_id` or is `merge_suggestions.contact_a` or `contact_b`, and the test fails naming any other
+- Test file: `apps/api/src/capabilities/entity-resolution/merge-migration.test.ts`
 
 ### Requirement: ENT-36 A decision applies once
 Accept and reject SHALL apply only to a pending suggestion: a decided suggestion MUST answer 409 `already_decided`, a non-uuid id or a missing or other-workspace id 404, and of two concurrent decisions exactly one wins.
@@ -97,5 +103,5 @@ A database failure during accept SHALL answer 503 with the transaction rolled ba
 #### Scenario: ENT-39 a failure mid-accept rolls everything back
 - **GIVEN** a pending suggestion and a pool whose delete of the removed contact is made to fail
 - **WHEN** a member accepts it
-- **THEN** the answer is 503, the suggestion is still pending, both contacts exist, and the identity and the task still point at the removed contact
+- **THEN** the answer is 503, the suggestion is still pending, both contacts exist, and the identity, the deal, the task and the note still point at the removed contact
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`

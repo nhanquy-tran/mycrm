@@ -1,4 +1,4 @@
-Depends on: #73
+Depends on: #73, #58
 Touches: entity-resolution, records, packages/db/migrations, apps/api/src/app.ts
 
 # Merge suggestions with reason and match score
@@ -16,14 +16,14 @@ US-0402: when two contacts look like one person, a member sees a suggestion with
 - Migration `NNNN_merge_suggestions.sql` (`NNNN` = next free number on main): table `merge_suggestions` (owner: entity-resolution), one row per unordered contact pair with `score`, `reason`, `status` (`pending`, `accepted`, `rejected`).
 - `suggestMerges(pool, workspaceId)` scans contacts and inserts pending suggestions for pairs that `scoreContactPair` rates with a deterministic rule (no model): same email 95, same name and company 90, same name and business email domain 80, same phone 60. A pair already present in any status is never inserted again, so a rejected pair stays rejected.
 - `mergeSuggestionRoutes(pool)`: `GET /merge-suggestions`, `POST /merge-suggestions/scan`, `POST /merge-suggestions/:id/accept`, `POST /merge-suggestions/:id/reject`.
-- Accept keeps the older contact, moves the other contact's email identities and every record link to it, and deletes the other; `mergeContacts` in `recordsWriter` (records owns the tables) does the contact side.
+- Accept keeps the older contact, moves the other contact's email identities and every record link to it (deals, tasks and notes from #58), and deletes the other; `mergeContacts` in `recordsWriter` (records owns the tables) does the contact side.
 - `apps/api/src/app.ts` mounts the routes.
 
 ## Out of scope
 
-- Any UI (a follow-up issue adds the buttons on the contacts pages, so #59 is not a dependency).
+- Any UI: a follow-up issue adds the buttons on the contacts pages. The issue lists #59 (records pages), but this change calls none of its code, so `Depends on` has #73 (`recordsWriter`, the resolver and its identities) and #58 (the `deals`, `tasks` and `notes` tables and `contacts_id_workspace_key` that accept and the table's foreign keys need) instead.
 - Company merges; auto-merge at `do_and_tell` or `do_silently`; model-based matching.
-- Copying values from the removed contact (the kept contact's values win; the removed row stays in the audit log); re-pointing evidence rows of the removed contact (F-05).
+- Copying values from the removed contact (the kept contact's values win; the removed row stays in the audit log); re-pointing evidence rows of the removed contact: `field_values` has no foreign key to `contacts` and is insert-only for `mycrm_app`, so after a merge the removed contact's evidence rows keep its old `record_id`; an F-05 follow-up needs an update grant or a redirect table.
 - Undoing a merge.
 
 ## Impact
