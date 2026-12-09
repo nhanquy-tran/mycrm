@@ -255,3 +255,180 @@ If the database fails on any inbox route, the system MUST answer 503 `unavailabl
 - **GIVEN** a pool whose queries fail
 - **WHEN** a member lists, approves, rejects and batch-approves
 - **THEN** each answer is 503 `unavailable` and no error text contains a payload (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
+
+### Requirement: DEC-40 The web client lists and decides proposals
+The web proposals client SHALL call `GET /api/proposals?status=pending` with an optional `limit` and `cursor`, and `POST /api/proposals/approve` or `POST /api/proposals/reject` with `{ ids }`; it MUST answer ok only for a 200 with a well-formed body, where every row has a non-blank `evidenceQuote`, and MUST map every other status, a malformed body and a network error to an error result without throwing.
+
+#### Scenario: DEC-40 the client maps answers and fails safe
+- **GIVEN** a stub fetch answering in turn 200 with two rows and a next cursor, 503, a 200 with a row whose `evidenceQuote` is blank, a network error, then for a batch 200 with results including a `stale` outcome, 400, 403 and a network error
+- **WHEN** the client lists four times (the first with a cursor and limit 50) and approves `[a, b]` once and rejects `[a]` three times
+- **THEN** the list URL carries `status=pending`, the limit and the cursor, the lists answer ok with the rows and cursor then three errors, the batch bodies are `{ "ids": [...] }` to the approve and reject paths, and the batches answer ok with the results (the `stale` one intact) then three errors, with no exception (test: `apps/web/src/api.test.ts`)
+
+### Requirement: DEC-41 The inbox shows pending proposals with their evidence quote
+`/inbox` SHALL show, for a member or admin, the pending proposals newest first, each with its action class label, summary, evidence quote and source type, and a Load more control while the API returns a next cursor; summary and quote MUST be rendered as plain text, never as HTML or links.
+
+#### Scenario: DEC-41 rows show class, summary, quote and source, and Load more appends
+- **GIVEN** a member and a client answering a first page of two proposals (one whose quote is `<b>Call me</b> https://x.test`) with a cursor, then a second page of one
+- **WHEN** the page loads and the member clicks Load more
+- **THEN** three rows show in API order with their class labels, summaries, quotes and source types, the quote shows the literal text with no `b` element and no link, the second list call carries the cursor, and Load more is gone (test: `apps/web/src/InboxPage.test.tsx`)
+
+#### Scenario: DEC-41 an empty inbox says so
+- **GIVEN** a member and a client answering no rows
+- **WHEN** the page loads
+- **THEN** it shows "Nothing waiting for you." and no approve or reject button (test: `apps/web/src/InboxPage.test.tsx`)
+
+#### Scenario: DEC-41 the empty state waits for the last page
+- **GIVEN** a member and a client answering an empty first page with a cursor, then a page of one proposal with a cursor, then a page of one proposal with no cursor
+- **WHEN** the page loads, and the member approves the only loaded row
+- **THEN** the next page loads by itself without "Nothing waiting for you.", and after the approval empties the list the following page loads by itself with the cursor; "Nothing waiting for you." shows only when no cursor is left (test: `apps/web/src/InboxPage.test.tsx`)
+
+#### Scenario: DEC-41 a page loaded during a batch does not bring back decided rows
+- **GIVEN** a member, a first page of two proposals with a cursor, and a second page that answers late with one of them and a new one
+- **WHEN** the member clicks Load more, approves the first row before the second page answers, and then it answers
+- **THEN** the approved row stays gone and the new row shows (test: `apps/web/src/InboxPage.test.tsx`)
+
+### Requirement: DEC-42 The class filter narrows the loaded rows and their selection
+The page SHALL filter the loaded rows by action class in the browser, and changing the filter MUST clear the selection of every row it hides.
+
+#### Scenario: DEC-42 filtering hides rows and drops their selection
+- **GIVEN** a member with loaded `merge` and `move_stage` proposals, both selected
+- **WHEN** the member picks the class Merge and clicks Approve selected
+- **THEN** only the `merge` row shows, no new list call was made, and the batch sends only the `merge` id (test: `apps/web/src/InboxPage.test.tsx`)
+
+### Requirement: DEC-43 Batch approve and reject send the selected ids once and apply results per row
+Approve selected and Reject selected SHALL send one batch request with the selected ids and stay disabled while it is in flight; rows answered `done`, `rejected`, `stale`, `not_pending` or `not_found` MUST be removed, and rows answered `refused`, `no_handler`, `failed` or an outcome the page does not know MUST stay listed and selected with their message.
+
+#### Scenario: DEC-43 approve applies each outcome
+- **GIVEN** a member with six selected rows and a batch that resolves only when the test releases it with `done`, `not_pending`, `stale`, `refused`, `failed` and `later_outcome`
+- **WHEN** the member clicks Approve selected twice before the answer
+- **THEN** one request was sent, the buttons were disabled while it was in flight, the first three rows are gone with "Some items were already decided." and "Some items were out of date and were rejected.", and the last three stay selected with "You can't approve this action.", "Couldn't complete. Try again." and "Couldn't complete. Try again." (test: `apps/web/src/InboxPage.test.tsx`)
+
+#### Scenario: DEC-43 reject removes the rejected rows
+- **GIVEN** a member with two selected rows
+- **WHEN** the member clicks Reject selected and the batch answers `rejected` for both
+- **THEN** the request went to the reject call with both ids and both rows are gone (test: `apps/web/src/InboxPage.test.tsx`)
+
+### Requirement: DEC-44 At most 50 rows are decided at once
+The page MUST disable Approve selected and Reject selected when no row or more than 50 rows are selected, and show "Select at most 50 at a time." when more than 50 are selected.
+
+#### Scenario: DEC-44 51 selected rows cannot be sent
+- **GIVEN** a member with 51 loaded rows
+- **WHEN** the member clicks "Select all shown", then clears one row
+- **THEN** with 51 selected both buttons are disabled with the message and no request is sent; with 50 they are enabled (test: `apps/web/src/InboxPage.test.tsx`)
+
+### Requirement: DEC-45 Failures keep the inbox safe
+If the list fails the page MUST show "We can't load the inbox right now." with Retry and no rows; if a batch fails the page MUST keep every row and the selection and show "Couldn't save your decisions. Please try again."
+
+#### Scenario: DEC-45 a failed load and a failed batch change nothing on screen
+- **GIVEN** a member and a client whose first list fails, second list answers two rows, and batch answers error
+- **WHEN** the page loads, the member clicks Retry, selects both rows and clicks Approve selected
+- **THEN** first the load message and Retry show with no rows or buttons, then two rows show, and after the failed batch both rows are still listed and selected with the alert (test: `apps/web/src/InboxPage.test.tsx`)
+
+### Requirement: DEC-46 Viewers cannot review proposals
+For a viewer the page SHALL show "Only members and admins can review proposals." and MUST NOT call the proposals client.
+
+#### Scenario: DEC-46 a viewer sees the message and no call is made
+- **GIVEN** a viewer and a client that records calls
+- **WHEN** the page loads
+- **THEN** the message shows, no row or button shows, and the client was not called (test: `apps/web/src/InboxPage.test.tsx`)
+
+### Requirement: DEC-47 The header links to the inbox with the pending count
+The header SHALL show an "Inbox" link to `/inbox` for members and admins with the number of pending proposals from one list call of limit 100, read when the shell loads and again after each batch on `/inbox` that answered 200, "99+" when 100 rows come back, and no number for 0 rows or a failed call; a viewer MUST get no link and no call.
+
+#### Scenario: DEC-47 count, 99+, failure and viewer
+- **GIVEN** a header rendered for a member with a client answering 3 rows, then 100 rows, then an error, then for a viewer
+- **WHEN** each header renders
+- **THEN** the link reads "Inbox (3)", "Inbox (99+)" and "Inbox", each list call asked for `status=pending` and limit 100, and the viewer sees no Inbox link and made no call (test: `apps/web/src/WorkspaceHeader.test.tsx`)
+
+#### Scenario: DEC-47 the count refreshes after a batch
+- **GIVEN** a signed-in member at `/inbox` whose header reads "Inbox (2)" and a client whose next list answers 0 rows
+- **WHEN** the member selects both rows and Approve selected answers `done` for both
+- **THEN** the header makes one more list call and reads "Inbox" with no number (test: `apps/web/src/Root.test.tsx`)
+
+### Requirement: DEC-48 The inbox route is in the signed-in shell
+`/inbox` SHALL render the inbox page inside the signed-in shell with the session role.
+
+#### Scenario: DEC-48 the route renders the inbox
+- **GIVEN** a signed-in member and a proposals client answering one row
+- **WHEN** Root renders at `/inbox`
+- **THEN** the header and the inbox row show (test: `apps/web/src/Root.test.tsx`)
+
+### Requirement: DEC-50 A handler's inverse is stored with the proposal
+When a handler returns an inverse payload, the decide step SHALL store it on the proposal in the same transaction before status `done`; the inverse MUST NOT be returned by the API or logged.
+
+#### Scenario: DEC-50 approve stores the inverse and the view hides it
+- **GIVEN** a `pending` proposal whose handler returns an inverse
+- **WHEN** a member approves it and lists proposals
+- **THEN** the row is `done` with the inverse stored, the listed view has `undoable: true` and no inverse (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-51 do_and_tell actions are recorded as done with undo
+`recordDone` SHALL insert a `done` proposal with evidence, summary and inverse and no human decider, on the caller's transaction, once per `dedupe_key`; a blank evidence reference MUST fail.
+
+#### Scenario: DEC-51 a do_and_tell action appears as done and a retry makes one row
+- **GIVEN** a workspace and an action input with a `dedupe_key`
+- **WHEN** `recordDone` runs twice, and once with a blank `source_id`
+- **THEN** one `done` row exists with `decided_by` null and `undoable: true`, and the blank one fails (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-52 Undo runs once and records who decided
+`POST /proposals/:id/undo` SHALL, inside the workspace transaction with the session person as actor, set a `done` proposal with an inverse to `undone` with `undone_by` and `undone_at` using `where status = 'done'`, run the undo function registered for its class on the same transaction and answer 200; the audit log MUST hold the change with actor kind `person` and the undoer's id.
+
+#### Scenario: DEC-52 undo runs once even when called twice at the same time
+- **GIVEN** a `done` proposal with an inverse and a registered undo function that writes a marker
+- **WHEN** two members undo it at the same time
+- **THEN** one answers 200 and the other 409 `not_undoable`, the proposal is `undone` with `undone_by` the winner, the marker exists once and the audit event names the person (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-53 Undo after a later change to the same field is refused
+If the undo function finds that the field no longer holds the value the action wrote, it SHALL throw a conflict and the route MUST answer 409 `changed_since`, leave the proposal `done` and change nothing.
+
+#### Scenario: DEC-53 a later edit blocks the undo
+- **GIVEN** a `done` proposal that set a field, and a person's later edit of that field
+- **WHEN** a member undoes the proposal
+- **THEN** the answer is 409 `changed_since`, the field keeps the person's value and the proposal is still `done` (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-54 Only done proposals with an inverse and an undo function can be undone
+Undo MUST answer 409 `not_undoable` for a proposal that is not `done` or has no inverse, 409 `no_undo` when no undo function is registered for its class, and 404 for an id that is not a uuid, absent or in another workspace; each leaves the row unchanged.
+
+#### Scenario: DEC-54 pending, rejected, undone, no inverse, no undo and unknown ids
+- **GIVEN** proposals that are `pending`, `rejected`, already `undone`, `done` without inverse, `done` with a class that has no undo function, and one in workspace B
+- **WHEN** a member undoes each, then `not-a-uuid`
+- **THEN** the answers are 409 `not_undoable` (four times), 409 `no_undo`, 404 and 404, and every row is unchanged (test: `apps/api/src/capabilities/decisions/undo.routes.test.ts`)
+
+### Requirement: DEC-55 A failing undo leaves the proposal done
+If the undo function throws or `admit` refuses the person, the system MUST roll the unit back and answer 503 `undo_failed` or 403 `admission_refused`, with the proposal still `done` and nothing the undo wrote persisted.
+
+#### Scenario: DEC-55 a throwing undo and a refused person change nothing
+- **GIVEN** a `done` proposal whose undo function throws after writing, and a `done` `delete` proposal undone by a member
+- **WHEN** each is undone
+- **THEN** the answers are 503 `undo_failed` and 403 `admission_refused`, both rows are `done` with no `undone_by` and the marker row does not exist (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-56 The database fixes the undo transition
+The database SHALL allow `done` to `undone` only with `undone_by` and `undone_at` set, MUST keep an `undone` row fixed, MUST reject any other status change from `done`, and MUST let the app role update only `status`, `decided_by`, `decided_at`, `inverse`, `undone_by` and `undone_at`.
+
+#### Scenario: DEC-56 reopening, rewriting and undoing without an undoer fail
+- **GIVEN** a `done` and an `undone` proposal
+- **WHEN** the app role sets the `undone` row to `done`, sets the `done` row to `undone` without `undone_by`, to `pending`, and changes a `done` row's `payload`
+- **THEN** the first three fail with a check violation, the payload change fails with permission denied and the rows are unchanged (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-57 Only members and admins undo, and the undoer is set by the server
+Undo SHALL answer 401 without a session and 403 to a viewer; `undone_by` and `undone_at` MUST come from the session and the database clock, never from the body.
+
+#### Scenario: DEC-57 no session, viewer and body fields
+- **GIVEN** a `done` proposal with an inverse
+- **WHEN** a request without a session, a viewer, and then a member with a body naming another `undone_by` call undo
+- **THEN** the answers are 401, 403 and 200, and `undone_by` is the member (test: `apps/api/src/capabilities/decisions/undo.routes.test.ts`)
+
+### Requirement: DEC-58 Undo data is isolated per workspace
+A proposal's inverse and undo fields SHALL be visible and changeable only inside its workspace, and with no tenant set the app role MUST see and change no rows.
+
+#### Scenario: DEC-58 another workspace and no tenant cannot undo
+- **GIVEN** a `done` proposal with an inverse in workspace A
+- **WHEN** the app role updates it as workspace B and with no tenant set
+- **THEN** 0 rows change and the proposal is still `done` (test: `apps/api/src/capabilities/decisions/undo.db.test.ts`)
+
+### Requirement: DEC-59 A database failure on undo answers 503
+If the database fails on the undo route, the system MUST answer 503 `unavailable` with no inverse or payload text in the error.
+
+#### Scenario: DEC-59 a failing database gives 503
+- **GIVEN** a pool whose queries fail
+- **WHEN** a member undoes a proposal
+- **THEN** the answer is 503 `unavailable` and the body has no payload text (test: `apps/api/src/capabilities/decisions/undo.routes.test.ts`)

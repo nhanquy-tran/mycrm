@@ -46,8 +46,11 @@ export async function decide(
   await client.query("savepoint decide_proposal");
   try {
     await client.query(DECIDE, [id, "approved", userId, null]);
-    await handler(client, toStored({ ...locked, status: "approved" }));
-    await client.query("update proposals set status = 'done' where id = $1 and status = 'approved'", [id]);
+    const result = (await handler(client, toStored({ ...locked, status: "approved" }))) as { inverse?: Record<string, unknown> } | undefined;
+    await client.query("update proposals set status = 'done', inverse = $2::jsonb where id = $1 and status = 'approved'", [
+      id,
+      result?.inverse ? JSON.stringify(result.inverse) : null,
+    ]);
     await client.query("release savepoint decide_proposal");
     return { outcome: "done" };
   } catch (err) {

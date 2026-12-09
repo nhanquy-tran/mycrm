@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import type { ApiClient, MeResult, RecordsApi } from "./api";
+import type { ApiClient, MeResult, ProposalsApi, RecordsApi } from "./api";
 import { Root } from "./Root";
 
 const acme: MeResponse = {
@@ -497,5 +497,64 @@ describe("Root pipeline route", () => {
     const box = within(await screen.findByRole("region", { name: "Custom fields" }));
     expect(await box.findByText("Seats")).toBeTruthy();
     expect(customisation.getValues).toHaveBeenCalledWith("contacts", contactId);
+  });
+
+  describe("decision inbox", () => {
+    const row = (id: string) => ({
+      id,
+      actionClass: "merge" as const,
+      summary: `Summary ${id}`,
+      sourceType: "message" as const,
+      sourceId: `src-${id}`,
+      evidenceQuote: `Quote ${id}`,
+      status: "pending" as const,
+      createdAt: "2026-12-09T08:00:00.000Z",
+      decidedBy: null,
+      decidedAt: null,
+      rejectReason: null,
+      undoable: false,
+      undoneBy: null,
+      undoneAt: null,
+    });
+    const asMember = () => fakeApi({ me: async () => ({ kind: "ok", me: { ...acme, role: "member" as const } }) });
+
+    it("DEC-48 the route renders the inbox", async () => {
+      at("/inbox");
+      const proposals: ProposalsApi = {
+        list: vi.fn(async () => ({ kind: "ok" as const, rows: [row("x1")], next: null })),
+        decide: vi.fn(async () => ({ kind: "error" as const })),
+      };
+      render(<Root api={asMember()} proposals={proposals} navigate={vi.fn()} />);
+      expect(await screen.findByRole("banner")).toBeTruthy();
+      expect(await screen.findByText("Summary x1")).toBeTruthy();
+    });
+
+    it("DEC-47 the count refreshes after a batch", async () => {
+      at("/inbox");
+      let headerCalls = 0;
+      const list = vi.fn<ProposalsApi["list"]>(async (opts) => {
+        if (opts?.limit === 100) {
+          headerCalls += 1;
+          return { kind: "ok", rows: headerCalls === 1 ? [row("y1"), row("y2")] : [], next: null };
+        }
+        return { kind: "ok", rows: [row("y1"), row("y2")], next: null };
+      });
+      const decide = vi.fn(async () => ({
+        kind: "ok" as const,
+        results: [
+          { id: "y1", outcome: "done" },
+          { id: "y2", outcome: "done" },
+        ],
+      }));
+      render(<Root api={asMember()} proposals={{ list, decide }} navigate={vi.fn()} />);
+      await screen.findByRole("link", { name: "Inbox (2)" });
+      await screen.findByText("Summary y1");
+      fireEvent.click(screen.getByRole("button", { name: "Select all shown" }));
+      fireEvent.click(screen.getByRole("button", { name: "Approve selected" }));
+      await waitFor(() => expect(headerCalls).toBe(2));
+      expect(await screen.findByRole("link", { name: "Inbox" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: /^Inbox \(/ })).toBeNull();
+      expect(decide).toHaveBeenCalledWith("approve", ["y1", "y2"]);
+    });
   });
 });
