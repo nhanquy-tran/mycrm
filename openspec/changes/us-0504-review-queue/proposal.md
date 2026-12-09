@@ -15,7 +15,7 @@ US-0504: a value the AI is unsure about must never look like a fact. ADR-0004 sa
 - Migration `packages/db/migrations/NNNN_review_items.sql`: table `review_items` (owner: evidence), one row per held value with the same evidence columns as the ledger, forced RLS, ADR-0010 audit trigger, append-only for `mycrm_app`.
 - `pgEvidenceStore` gains `recordValue(workspaceId, input, options?)`: confidence at or above the threshold goes to the ledger through `insertValue`; below it goes to `review_items` and nothing is written to the ledger. The default threshold is 0.75.
 - `pgEvidenceStore` gains `listReviewItems(workspaceId, { limit, cursor })`: newest first, keyset pages.
-- The same migration replaces `evidence_delete_for_record()` (from #96, also replaced by #65) so deleting a contact or company also deletes its held `review_items` rows and their quotes, in the same transaction, audited.
+- The same migration replaces `evidence_delete_for_record()` (from #96, also replaced by #65) so deleting a record (contact, company, deal, task or note, the tables #96 triggers on) also deletes its held `review_items` rows and their quotes, in the same transaction, audited.
 - Depends on #64: the ledger, `insertValue`, the input type and the evidence constraints. Depends on #96: the record-delete trigger function this change extends. Depends on #65: it replaces the same function to delete `person_edits`, so this change is built after it and keeps that delete. All touch the `evidence` capability; this one is built last.
 
 ## Out of scope

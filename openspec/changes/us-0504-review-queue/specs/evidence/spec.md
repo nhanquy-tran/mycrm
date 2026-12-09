@@ -87,7 +87,7 @@ Rows in `review_items` SHALL be visible and writable only within their workspace
 - **THEN** the pages hold 2, 2 and 1 items, newest first, with no repeats and no item of B, the last `nextCursor` is null, and the bad cursor and limit reject with `connect` never called
 
 ### Requirement: EVD-49 Deleting a record deletes its held review items
-`evidence_delete_for_record()` SHALL also delete the deleted contact's or company's `review_items` rows in its workspace, while still deleting its `field_values` and `person_edits` rows, in the same transaction as the record delete, each audited by the ADR-0010 trigger without the quote; `mycrm_app` MUST still have no delete grant on `review_items`.
+`evidence_delete_for_record()` SHALL also delete the deleted record's `review_items` rows (for every table #96 attaches its delete trigger to) in its workspace, while still deleting its `field_values` and `person_edits` rows, in the same transaction as the record delete, each audited by the ADR-0010 trigger without the quote; `mycrm_app` MUST still have no delete grant on `review_items`.
 
 #### Scenario: EVD-49 deleting a contact removes its held items only, audited
 - **GIVEN** in workspace A contacts C and D each with a held review item and C with a ledger value and a `person_edits` row, and in workspace B a held item with C's `record_id`, connected as `mycrm_app`
