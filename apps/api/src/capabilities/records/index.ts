@@ -1,4 +1,6 @@
 export { recordsRoutes } from "./routes";
+export { listContacts, getContact, createContact, recordFailure } from "./contacts";
+export type { RecordWriter, RecordFailure } from "./contacts";
 export { applyPipelineStages } from "./stages";
 export type { ApplyStagesResult } from "./stages";
 export { listFirstValue } from "./firstValue";

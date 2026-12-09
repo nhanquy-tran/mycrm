@@ -6,90 +6,25 @@ import { withWorkspace } from "../workspaces";
 import { mountDeals } from "./deals";
 import { recordEdits } from "./edits";
 import { COMPANY_COLUMNS, CONTACT_COLUMNS, companyView, contactView } from "./helpers";
+import {
+  COMPANY_FIELDS,
+  CONTACT_FIELDS,
+  HttpError,
+  UUID,
+  getRow,
+  insertRow,
+  listRows,
+  parseBody,
+  recordFailure,
+  type Field,
+  type Row,
+  type Table,
+} from "./contacts";
 import { mountViews } from "./views";
 import { mountNotes } from "./notes";
 import { mountStages } from "./stages";
 import { mountTasks } from "./tasks";
 import { mountTimeline, pgTimelineSources } from "./timeline";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TIMESTAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?[+-]\d\d(:?\d\d)?$/;
-
-class HttpError extends Error {
-  constructor(
-    readonly status: 400 | 404,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
-
-type Table = "contacts" | "companies";
-type Field = { column: string; keys: string[]; required: boolean; kind: "text" | "uuid" };
-
-const CONTACT_FIELDS: Field[] = [
-  { column: "first_name", keys: ["first_name", "firstName"], required: true, kind: "text" },
-  { column: "last_name", keys: ["last_name", "lastName"], required: false, kind: "text" },
-  { column: "email", keys: ["email"], required: false, kind: "text" },
-  { column: "phone", keys: ["phone"], required: false, kind: "text" },
-  { column: "title", keys: ["title"], required: false, kind: "text" },
-  { column: "company_id", keys: ["companyId", "company_id"], required: false, kind: "uuid" },
-];
-const COMPANY_FIELDS: Field[] = [
-  { column: "name", keys: ["name"], required: true, kind: "text" },
-  { column: "domain", keys: ["domain"], required: false, kind: "text" },
-];
-
-type Values = Record<string, string | null>;
-
-function parseBody(body: unknown, fields: Field[], partial: boolean): Values {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "invalid_request");
-  const input = body as Record<string, unknown>;
-  const out: Values = {};
-  for (const f of fields) {
-    const key = f.keys.find((k) => Object.hasOwn(input, k));
-    if (key === undefined) {
-      if (f.required && !partial) throw new HttpError(400, "invalid_request");
-      continue;
-    }
-    const v = input[key];
-    if (v === null) {
-      if (f.required) throw new HttpError(400, "invalid_request");
-      out[f.column] = null;
-      continue;
-    }
-    if (typeof v !== "string") throw new HttpError(400, "invalid_request");
-    if (f.kind === "uuid") {
-      if (!UUID.test(v)) throw new HttpError(400, "invalid_request");
-      out[f.column] = v;
-      continue;
-    }
-    const t = v.trim();
-    if (f.required && t === "") throw new HttpError(400, "invalid_request");
-    out[f.column] = t;
-  }
-  return out;
-}
-
-function parsePage(query: (k: string) => string | undefined): { limit: number; cursor: [string, string] | null } {
-  const rawLimit = query("limit");
-  let limit = 50;
-  if (rawLimit !== undefined) {
-    if (!/^\d+$/.test(rawLimit)) throw new HttpError(400, "invalid_request");
-    limit = Number(rawLimit);
-    if (limit < 1 || limit > 100) throw new HttpError(400, "invalid_request");
-  }
-  const raw = query("cursor");
-  if (raw === undefined) return { limit, cursor: null };
-  const [ts, id, ...rest] = Buffer.from(raw, "base64url").toString("utf8").split("|");
-  if (ts === undefined || id === undefined || rest.length > 0 || !TIMESTAMP.test(ts) || !UUID.test(id)) {
-    throw new HttpError(400, "invalid_cursor");
-  }
-  return { limit, cursor: [ts, id] };
-}
-
-type Row = Record<string, unknown> & { id: string; cursor_at: string };
-
 
 export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -100,11 +35,8 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
   };
 
   const fail = (c: Context<AppEnv>, e: unknown, table: Table): Response => {
-    if (e instanceof HttpError) return c.json({ error: e.code }, e.status);
-    const code = (e as { code?: string } | null)?.code;
-    if (code === "23503" && table === "contacts") return c.json({ error: "company_not_found" }, 400);
-    if (code === "23505") return c.json({ error: "conflict" }, 409);
-    return c.json({ error: "unavailable" }, 503);
+    const known = recordFailure(e, table);
+    return known ? c.json({ error: known.error }, known.status) : c.json({ error: "unavailable" }, 503);
   };
 
   const mount = <V>(table: Table, fields: Field[], columns: string, view: (r: Row) => V) => {
@@ -115,28 +47,8 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
 
     app.get(base, async (c) => {
       try {
-        const { limit, cursor } = parsePage((k) => c.req.query(k));
-        const params: unknown[] = [];
-        const where: string[] = [];
-        if (table === "contacts") {
-          const companyId = c.req.query("companyId");
-          if (companyId !== undefined) {
-            if (!UUID.test(companyId)) throw new HttpError(400, "invalid_request");
-            params.push(companyId);
-            where.push(`company_id = $${params.length}`);
-          }
-        }
-        if (cursor) {
-          params.push(cursor[0], cursor[1]);
-          where.push(`(created_at, id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
-        }
-        params.push(limit + 1);
-        const sql = `select ${columns} from ${table}${where.length ? ` where ${where.join(" and ")}` : ""} order by created_at desc, id desc limit $${params.length}`;
-        const rows = await run(c, false, async (tx) => (await tx.query<Row>(sql, params)).rows);
-        const page = rows.slice(0, limit);
-        const last = page[page.length - 1];
-        const next = rows.length > limit && last ? Buffer.from(`${last.cursor_at}|${last.id}`).toString("base64url") : null;
-        return c.json({ [table]: page.map(view), next });
+        const { items, next } = await run(c, false, (tx) => listRows(tx, table, columns, view, (k) => c.req.query(k)));
+        return c.json({ [table]: items, next });
       } catch (e) {
         return fail(c, e, table);
       }
@@ -144,18 +56,12 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
 
     app.post(base, async (c) => {
       try {
-        const values = parseBody(await c.req.json().catch(() => null), fields, false);
-        const cols = Object.keys(values);
-        const marks = cols.map((_, i) => `$${i + 1}`).join(", ");
-        const sql = `insert into ${table} (workspace_id, ${cols.join(", ")}) values (nullif(current_setting('app.workspace_id', true), '')::uuid, ${marks}) returning ${columns}`;
+        const body = await c.req.json().catch(() => null);
         const s = c.get("session");
-        const row = await run(c, true, async (tx) => {
-          const created = (await tx.query<Row>(sql, cols.map((k) => values[k]))).rows[0];
-          if (created) await recordEdits(tx, s, table, created.id, values, true);
-          return created;
-        });
-        if (!row) throw new Error("insert returned no row");
-        return c.json(view(row), 201);
+        const created = await run(c, true, (tx) =>
+          insertRow(tx, table, fields, columns, view, body, { kind: "person", workspaceId: s.workspaceId, userId: s.userId }),
+        );
+        return c.json(created, 201);
       } catch (e) {
         return fail(c, e, table);
       }
@@ -163,11 +69,7 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
 
     app.get(`${base}/:id`, async (c) => {
       try {
-        const id = c.req.param("id");
-        guardId(id);
-        const row = await run(c, false, async (tx) => (await tx.query<Row>(`select ${columns} from ${table} where id = $1`, [id])).rows[0]);
-        if (!row) throw new HttpError(404, "not_found");
-        return c.json(view(row));
+        return c.json(await run(c, false, (tx) => getRow(tx, table, columns, view, c.req.param("id"))));
       } catch (e) {
         return fail(c, e, table);
       }
