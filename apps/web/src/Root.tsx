@@ -13,6 +13,7 @@ import {
   createViewsApi,
   type ApiClient,
   type BackfillApi,
+  type AutonomyApi,
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
@@ -51,6 +52,7 @@ export type RootProps = {
   firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
+  autonomy?: AutonomyApi;
   navigate?: (path: string) => void;
 };
 

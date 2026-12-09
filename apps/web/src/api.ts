@@ -1,5 +1,8 @@
 import type {
+  ActionClass,
   ActorKind,
+  AutonomyLevel,
+  AutonomySettingView,
   AuditEventView,
   BackfillProgress,
   FirstValueView,
@@ -18,6 +21,27 @@ import type {
   TaskView,
   WorkspaceRole,
 } from "@mycrm/shared";
+
+export type AutonomyListResult = { kind: "ok"; settings: AutonomySettingView[] } | { kind: "error" };
+export type AutonomyUpdateResult =
+  | { kind: "ok"; setting: AutonomySettingView }
+  | { kind: "error"; reason: "exceeds_plan" | "forbidden" | "failed" };
+export type AutonomyApi = {
+  list: () => Promise<AutonomyListResult>;
+  update: (actionClass: ActionClass, level: AutonomyLevel) => Promise<AutonomyUpdateResult>;
+};
+
+export function createAutonomyApi(fetchFn: typeof fetch = (...args) => fetch(...args)): AutonomyApi {
+  void fetchFn;
+  return {
+    list: async () => {
+      throw new Error("not implemented");
+    },
+    update: async () => {
+      throw new Error("not implemented");
+    },
+  };
+}
 
 export type ExclusionResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
 

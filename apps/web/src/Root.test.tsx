@@ -422,4 +422,22 @@ describe("Root pipeline route", () => {
       cleanup();
     }
   });
+
+  it("DEC-17 the route renders the autonomy page", async () => {
+    at("/settings/autonomy");
+    const me: MeResponse = { ...acme, role: "member" };
+    const autonomy = {
+      list: vi.fn(async () => ({
+        kind: "ok" as const,
+        settings: [{ actionClass: "merge" as const, level: "suggest" as const, source: "default" as const }],
+      })),
+      update: vi.fn(),
+    };
+    render(<Root api={fakeApi({ me: async () => ({ kind: "ok", me }) })} autonomy={autonomy} navigate={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "Autonomy" })).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(await screen.findByText("Only admins can change autonomy levels.")).toBeTruthy();
+    for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
+    expect(autonomy.update).not.toHaveBeenCalled();
+  });
 });
