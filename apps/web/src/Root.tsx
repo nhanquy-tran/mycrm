@@ -36,7 +36,9 @@ import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
+import { createCustomisationApi, type CustomisationApi } from "./customisationApi";
 import { ExclusionsPage } from "./ExclusionsPage";
+import { FieldsSettingsPage } from "./FieldsSettingsPage";
 import { MembersPage } from "./MembersPage";
 import { MergeSuggestionsPage } from "./MergeSuggestionsPage";
 import { PipelineInterviewPage } from "./PipelineInterviewPage";
@@ -62,6 +64,7 @@ export type RootProps = {
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
   autonomy?: AutonomyApi;
+  customisation?: CustomisationApi;
   navigate?: (path: string) => void;
 };
 
@@ -81,6 +84,7 @@ const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
 const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
+const defaultCustomisation = createCustomisationApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -159,6 +163,7 @@ export function Root({
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
   autonomy = defaultAutonomy,
+  customisation = defaultCustomisation,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -190,21 +195,28 @@ export function Root({
   if (/^\/contacts(\/|$)/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => <ContactsPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} navigate={navigate} />}
+        {(me) => <ContactsPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} customisation={customisation} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/companies(\/|$)/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => <CompaniesPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} navigate={navigate} />}
+        {(me) => <CompaniesPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} customisation={customisation} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/deals(\/|$)/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => <DealsPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+        {(me) => <DealsPage path={location.path} role={me.role} records={records} customisation={customisation} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/fields\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <FieldsSettingsPage role={me.role} customisation={customisation} />}
       </Shell>
     );
   }
