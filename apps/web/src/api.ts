@@ -1,3 +1,4 @@
+import { ACTION_CLASSES, AUTONOMY_LEVELS } from "@mycrm/shared";
 import type {
   ActionClass,
   ActorKind,
@@ -31,6 +32,16 @@ export type AutonomyApi = {
   update: (actionClass: ActionClass, level: AutonomyLevel) => Promise<AutonomyUpdateResult>;
 };
 
+function isAutonomySetting(value: unknown): value is AutonomySettingView {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    ACTION_CLASSES.includes(v.actionClass as ActionClass) &&
+    AUTONOMY_LEVELS.includes(v.level as AutonomyLevel) &&
+    (v.source === "default" || v.source === "set")
+  );
+}
+
 export function createAutonomyApi(fetchFn: typeof fetch = (...args) => fetch(...args)): AutonomyApi {
   return {
     list: async () => {
@@ -38,8 +49,8 @@ export function createAutonomyApi(fetchFn: typeof fetch = (...args) => fetch(...
         const res = await fetchFn("/api/settings/autonomy", { credentials: "same-origin" });
         if (res.status !== 200) return { kind: "error" };
         const body = (await res.json()) as { settings?: unknown };
-        if (!Array.isArray(body?.settings)) return { kind: "error" };
-        return { kind: "ok", settings: body.settings as AutonomySettingView[] };
+        if (!Array.isArray(body?.settings) || !body.settings.every(isAutonomySetting)) return { kind: "error" };
+        return { kind: "ok", settings: body.settings };
       } catch {
         return { kind: "error" };
       }
@@ -52,7 +63,10 @@ export function createAutonomyApi(fetchFn: typeof fetch = (...args) => fetch(...
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ actionClass, level }),
         });
-        if (res.status === 200) return { kind: "ok", setting: (await res.json()) as AutonomySettingView };
+        if (res.status === 200) {
+          const body: unknown = await res.json();
+          return isAutonomySetting(body) ? { kind: "ok", setting: body } : { kind: "error", reason: "failed" };
+        }
         if (res.status === 400) {
           const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
           return { kind: "error", reason: body?.error === "exceeds_plan" ? "exceeds_plan" : "failed" };

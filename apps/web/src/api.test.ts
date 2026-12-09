@@ -446,4 +446,22 @@ describe("autonomy client", () => {
       level: "do_and_tell",
     });
   });
+
+  it("DEC-10 a 200 with a malformed body is a failure", async () => {
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { settings: [{ actionClass: "merge" }] }))
+      .mockResolvedValueOnce(json(200, { settings: [null] }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { actionClass: "merge", level: "loud", source: "set" }))
+      .mockResolvedValueOnce(new Response("not json", { status: 200 }));
+    const client = createAutonomyApi(fetchFn as unknown as typeof fetch);
+
+    expect(await client.list()).toEqual({ kind: "error" });
+    expect(await client.list()).toEqual({ kind: "error" });
+    expect(await client.update("merge", "off")).toEqual({ kind: "error", reason: "failed" });
+    expect(await client.update("merge", "off")).toEqual({ kind: "error", reason: "failed" });
+    expect(await client.update("merge", "off")).toEqual({ kind: "error", reason: "failed" });
+  });
 });
