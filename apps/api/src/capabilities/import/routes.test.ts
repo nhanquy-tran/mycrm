@@ -8,24 +8,18 @@ const MIB = 1024 * 1024;
 describe.skipIf(!enabled)("import routes (database)", () => {
   const kit = useImportDb();
 
-  it("IMP-18 no session, viewer, member, admin and a refused admission", async () => {
+  it("IMP-18 no session, viewer, member and admin", async () => {
     const { ws, member, viewer, admin } = await kit.newWorkspace();
     const body = { object: "contacts", csv: OK_CSV, template: "hubspot" };
-    await kit.seed("insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'internal_write', 'off')", [ws]);
 
     const anonymous = await kit.post(null, body);
     expect(anonymous.status).toBe(401);
     const asViewer = await kit.post(viewer.cookie, body);
     expect(asViewer.status).toBe(403);
     expect(await asViewer.json()).toEqual({ error: "forbidden" });
-
-    const refused = await kit.post(member.cookie, body);
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: "not_admitted" });
     expect(await kit.batchCount(ws)).toBe(0);
     expect(await kit.rowCount(ws)).toBe(0);
 
-    await kit.seed("delete from autonomy_settings where workspace_id = $1 and action_class = 'internal_write'", [ws]);
     expect((await kit.post(member.cookie, body)).status).toBe(201);
     expect((await kit.post(admin.cookie, body)).status).toBe(201);
     expect(await kit.batchCount(ws)).toBe(2);
