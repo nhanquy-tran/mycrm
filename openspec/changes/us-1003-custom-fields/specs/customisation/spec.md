@@ -6,16 +6,10 @@ The customisation capability lets an admin add plain no-code fields (text, numbe
 ### Requirement: CUS-01 Custom field tables with forced RLS, audit and isolation
 The database SHALL have `custom_field_definitions` and `custom_field_values` tables, each with a `workspace_id` tenant column, row-level security enabled and forced, policies and grants for `mycrm_app`, and the ADR-0010 audit trigger; a workspace MUST see only its own rows and no workspace set MUST see none.
 
-#### Scenario: CUS-01 the migration creates both tables with forced RLS, grants and the audit trigger
-- **GIVEN** all migrations have run
-- **WHEN** the test reads `pg_class` for both tables, `has_table_privilege('mycrm_app', ...)`, and the audit coverage check
-- **THEN** both have `relrowsecurity` and `relforcerowsecurity` true, `mycrm_app` has select, insert and delete on both and update only on values, and neither is missing its audit trigger
-- Test: `apps/api/src/capabilities/customisation/customisation.db.test.ts`
-
-#### Scenario: CUS-01 another workspace and no workspace see nothing
-- **GIVEN** definitions and values in workspaces A and B, connected as `mycrm_app`
-- **WHEN** acting as A it selects both tables and inserts a definition with B's `workspace_id`, and with no workspace set it selects both
-- **THEN** A sees only its rows, the B insert fails with SQLSTATE 42501, and the unset selection returns zero rows
+#### Scenario: CUS-01 both tables force RLS, carry grants and audit, and isolate workspaces
+- **GIVEN** all migrations have run, and definitions and values in workspaces A and B, connected as `mycrm_app`
+- **WHEN** the test reads `pg_class` for both tables, `has_table_privilege('mycrm_app', ...)` and the audit coverage check; acting as A it selects both tables and inserts a definition with B's `workspace_id`; and with no workspace set it selects both
+- **THEN** both have `relrowsecurity` and `relforcerowsecurity` true, `mycrm_app` has select, insert and delete on both and update only on values, neither is missing its audit trigger, A sees only its rows, the B insert fails with SQLSTATE 42501, and the unset selection returns zero rows
 - Test: `apps/api/src/capabilities/customisation/customisation.db.test.ts`
 
 ### Requirement: CUS-02 An admin creates a definition
@@ -52,21 +46,21 @@ Definition creation and deletion MUST need `admin`, value writes `member`, and e
 - Test: `apps/api/src/capabilities/customisation/definitions.db.test.ts`
 
 ### Requirement: CUS-05 A member sets and clears a value checked by type
-`PUT /customisation/values/:object/:recordId/:key` SHALL store `value` for the record when it fits the definition's type (`text` trimmed 1-1000 characters, `number` matching `^-?\d{1,12}(\.\d{1,6})?$`, `date` a real `YYYY-MM-DD`, `choice` one of the choices), replace an earlier value, and clear the field when `value` is `null`; it MUST record the caller as `updated_by` and take the workspace from the session.
+`PUT /customisation/values/:object/:recordId/:key` SHALL store `value` for the record when it fits the definition's type (`text` trimmed 1-1000 characters, `number` matching `^-?\d{1,12}(\.\d{1,6})?$`, `date` a real `YYYY-MM-DD`, `choice` one of the choices), replace an earlier value, and clear the field when `value` is `null`; it MUST set `updated_by` and the workspace from the session and record a person edit `custom.<key>` (value or `null`, caller as editor) in the same transaction.
 
-#### Scenario: CUS-05 each type stores a valid value, replaces it and clears it
+#### Scenario: CUS-05 each type stores a valid value, replaces it and clears it, recording a person edit each time
 - **GIVEN** a member M, a contact, and definitions `notes` (text), `seats` (number), `renewal` (date) and `plan` (choice `basic`, `pro`)
 - **WHEN** M sets `Hello `, `12.5`, `2026-02-28` and `pro`, sets `seats` to `20`, and sets `notes` to `null`
-- **THEN** all answer 200, the stored values are `Hello`, `20`, `2026-02-28` and `pro` with `updated_by` M, and `notes` has no row
+- **THEN** all answer 200, the stored values are `Hello`, `20`, `2026-02-28` and `pro` with `updated_by` M, `notes` has no row, there is one person edit per call with editor M (`custom.seats` last `20`, `custom.notes` last `null`), and `getWinningValue` for `custom.seats` returns `20` with source `person`
 - Test: `apps/api/src/capabilities/customisation/values.db.test.ts`
 
 ### Requirement: CUS-06 Invalid values and missing targets are refused
-A value that does not fit the type, an unknown key or an `object` outside `RECORD_TABLES` MUST answer 400 `invalid_request` or 404 `not_found` as stated, and a missing record or another workspace's record or definition MUST answer 404, each writing nothing.
+A value that does not fit the type, an unknown key or an `object` outside `RECORD_TABLES` MUST answer 400 `invalid_request` or 404 `not_found` as stated, and a missing record or another workspace's record or definition MUST answer 404, each writing nothing. If the person edit cannot be stored, the value write MUST roll back and the answer MUST be 503 `unavailable`.
 
-#### Scenario: CUS-06 bad values and targets write nothing
+#### Scenario: CUS-06 bad values, bad targets and a failed person edit write nothing
 - **GIVEN** a member of workspace A, a contact of A, a contact of workspace B, and the definitions of CUS-05
-- **WHEN** they set `seats` to `abc` and `1e3`, `renewal` to `2026-02-30`, `plan` to `gold`, `notes` to an empty string and to 1001 characters, set an unknown key, set a value on B's contact, on a missing contact and on a non-uuid record id, and use the object `tasks`
-- **THEN** the first six answer 400 `invalid_request`; the unknown key, B's contact, the missing contact, the non-uuid id and `tasks` answer 404 `not_found`; and no value row exists
+- **WHEN** they set `seats` to `abc` and `1e3`, `renewal` to `2026-02-30`, `plan` to `gold`, `notes` to an empty string and to 1001 characters, set an unknown key, set a value on B's contact, on a missing contact and on a non-uuid record id, use the object `tasks`, and set `seats` to `5` while the person-edit insert is forced to fail
+- **THEN** the first six answer 400 `invalid_request`; the unknown key, B's contact, the missing contact, the non-uuid id and `tasks` answer 404 `not_found`; the last answers 503 `unavailable`; and no value row and no person edit exists
 - Test: `apps/api/src/capabilities/customisation/values.db.test.ts`
 
 ### Requirement: CUS-07 A record's custom fields are read with their values
@@ -78,14 +72,20 @@ A value that does not fit the type, an unknown key or an `object` outside `RECOR
 - **THEN** the first answers 200 `seats` with its value and `plan` with `null`, no deals definition, `cache-control: no-store`, and the second answers 404
 - Test: `apps/api/src/capabilities/customisation/values.db.test.ts`
 
-### Requirement: CUS-08 Deleting a record deletes its custom values
-Deleting a contact, company or deal SHALL delete that record's `custom_field_values` rows in the same transaction and no other row.
+### Requirement: CUS-08 Deleting a record deletes its custom values, and a merge moves them
+Deleting a contact, company or deal SHALL delete that record's `custom_field_values` rows in the same transaction and no other row. Before deleting the dropped contact, `mergeContacts` MUST call `moveCustomValues` on the merge transaction: the kept contact's value wins per definition, the other values move to it with a person edit each, and a failure rolls the merge back.
 
-#### Scenario: CUS-08 deleting a contact removes only its values
-- **GIVEN** contacts C1 and C2 and a deal D, each with a custom value
-- **WHEN** C1 is deleted
-- **THEN** C1's values are gone, and C2's and D's values remain
+#### Scenario: CUS-08 deleting a contact, a company or a deal removes only its values
+- **GIVEN** contacts C1 and C2, companies P1 and P2 and deals D1 and D2, each with a custom value
+- **WHEN** C1, P1 and D1 are deleted
+- **THEN** the values of C1, P1 and D1 are gone, and the values of C2, P2 and D2 remain
 - Test: `apps/api/src/capabilities/customisation/customisation.db.test.ts`
+
+#### Scenario: CUS-08 a contact merge keeps the kept value and moves the others with their lock
+- **GIVEN** contacts K and D, definitions `plan` and `seats` on contacts, K with `plan` `pro`, D with `plan` `basic` and `seats` `12` typed by member M
+- **WHEN** `recordsWriter(client).mergeContacts(K, D)` runs in a transaction that commits, and then a second merge runs with `moveCustomValues` forced to fail
+- **THEN** after the first, K has `plan` `pro` and `seats` `12`, no value row names D, and `getWinningValue` for K's `custom.seats` returns `12` with source `person` and editor M; the second merge rejects, both of its contacts still exist and their values are unchanged
+- Test: `apps/api/src/capabilities/customisation/merge.db.test.ts`
 
 ### Requirement: CUS-09 Failures answer 503 and write nothing
 A database failure on any route MUST answer 503 `unavailable` with no row written or removed and no store detail in the body.
