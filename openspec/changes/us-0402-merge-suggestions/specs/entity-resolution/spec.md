@@ -59,9 +59,9 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 `POST /merge-suggestions/:id/accept` SHALL, in one transaction, mark the suggestion accepted, move the removed contact's email identities and every row that links to it (deals, tasks, notes) onto the kept (older) contact, delete the removed one, and answer 200 with `keepId`. Nothing is copied from the removed contact, the removed contact's evidence rows are deleted with it, the kept contact's values and evidence MUST NOT change, and every contact foreign key MUST be moved or a suggestion link.
 
 #### Scenario: ENT-35 accept keeps the older contact and moves identities and links
-- **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com`, a deal, a task, a note and an evidence row for its `title` `Intern`, K has `title` `CEO` with an evidence row, and a second pending suggestion names D with a third contact
+- **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com` and `email` `dd@acme.com` with no identity row, a deal, a task, a note and an evidence row for its `title` `Intern`, K has `title` `CEO` with an evidence row, and a second pending suggestion names D with a third contact
 - **WHEN** a member accepts it
-- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, K's evidence row is unchanged, no `field_values` row names D, the second suggestion is gone, resolving `d@acme.com` returns K, and the audit log has a delete event for D
+- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, K's evidence row is unchanged, no `field_values` row names D, the second suggestion is gone, resolving `d@acme.com` or `dd@acme.com` returns K and creates no contact, and the audit log has a delete event for D
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 #### Scenario: ENT-35 every contact foreign key is handled by the merge
@@ -71,12 +71,12 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-migration.test.ts`
 
 ### Requirement: ENT-36 A decision applies once
-Accept and reject SHALL apply only to a pending suggestion: a decided suggestion MUST answer 409 `already_decided`, a non-uuid id or a missing or other-workspace id 404, and of two concurrent decisions exactly one wins.
+Accept and reject SHALL apply only to a pending suggestion: a decided suggestion MUST answer 409 `already_decided`, a non-uuid id or a missing or other-workspace id 404, of two concurrent decisions exactly one wins, and an accept MUST NOT deadlock with a concurrent resolve of the removed contact's address.
 
-#### Scenario: ENT-36 repeated, concurrent and unknown decisions are refused
+#### Scenario: ENT-36 repeated, concurrent and unknown decisions are refused and a concurrent resolve does not deadlock
 - **GIVEN** a pending suggestion S and a decided suggestion T
-- **WHEN** two accepts of S run concurrently, then accept of T, then accept of `not-a-uuid` and of a random uuid
-- **THEN** one accept answers 200 and the other 409, accepting T answers 409 and the last two answer 404, and only one contact was deleted
+- **WHEN** two accepts of S and a resolve of S's removed contact's address run concurrently, then accept of T, then accept of `not-a-uuid` and of a random uuid
+- **THEN** one accept answers 200 and the other 409, the resolve succeeds without a deadlock error and the address then resolves to the kept contact, accepting T answers 409 and the last two answer 404, and only one contact was deleted
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 ### Requirement: ENT-37 Rejecting changes nothing but the suggestion
