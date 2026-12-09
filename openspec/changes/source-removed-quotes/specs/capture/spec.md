@@ -14,12 +14,12 @@
 - **THEN** after the first upsert the connection row holds `c@x.test` and the `a@x.test` field value has quote null, `quote_removed_at` set and its value unchanged, and the second upsert removes nothing more (test: `apps/api/src/capabilities/connections/connections.db.test.ts`)
 
 ### Requirement: CAP-74 A sender or domain exclusion deletes the quotes of the matching mail
-`addExclusion` SHALL, for an `address` rule, remove the quotes of mail from that sender (case-insensitive, the address taken from a `Name <addr>` sender as in mail search) and, for a `domain` rule, from that domain and its subdomains, in the same transaction as the rule insert. A `label` rule MUST remove nothing, and a sender with no evidence MUST add the rule without error.
+`addExclusion` SHALL, for an `address` rule, remove the quotes of mail from that sender (case-insensitive, the address taken from a `Name <addr>` sender as in mail search) and, for a `domain` rule, from that domain and its subdomains, in the same transaction as the rule insert. A `label` rule MUST remove nothing, and a sender with no evidence MUST add the rule without error. The `POST /capture/exclusions` route built by the app SHALL use a store with the removers.
 
 #### Scenario: CAP-74 address and domain rules remove only the matching quotes
 - **GIVEN** quotes from mail by `Ann <ann@big.test>` (stored under the item's uuid), `bob@sub.big.test` (stored under its `account:messageid` source id) and `cy@other.test`, and a sender `dee@big.test` with no evidence
-- **WHEN** an `address` rule for `Ann@Big.test` is added, then a `domain` rule for `big.test`, then a `label` rule for `news`, then an `address` rule for `dee@big.test`
-- **THEN** after the first only Ann's quote is null, after the second Bob's is null too, Cy's quote and every value remain, the label rule changes no quote, and the rule for Dee is stored without error (test: `apps/api/src/capabilities/capture/exclusions.db.test.ts`)
+- **WHEN** an `address` rule for `Ann@Big.test` is added, then a `domain` rule for `big.test`, then a `label` rule for `news`, then an `address` rule for `dee@big.test`, and finally `POST /capture/exclusions` through `createApp` (default store, no override) adds an `address` rule for `cy@other.test`
+- **THEN** after the first only Ann's quote is null, after the second Bob's is null too, Cy's quote and every value remain until the route call, the label rule changes no quote, the rule for Dee is stored without error, and the route answers 201 and Cy's quote is then null (test: `apps/api/src/capabilities/capture/exclusions.db.test.ts`)
 
 ### Requirement: CAP-75 A failed quote removal rolls back the purge or exclusion
 If a remover fails, `purgeMailboxData` and `addExclusion` SHALL fail, the surrounding transaction MUST roll back so the quotes, held mail, cursors and exclusion rule are unchanged, `POST /capture/exclusions` MUST answer 503, and no mail text MAY be logged. Each removal function MUST raise SQLSTATE 42501 when its owner is neither superuser nor `bypassrls`, so the purge or exclusion fails instead of committing with the quotes left.
