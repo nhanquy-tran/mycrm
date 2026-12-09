@@ -2,7 +2,7 @@
 
 ## Summary
 
-- Migration `packages/db/migrations/0034_proposals.sql`: `proposals` table (owner decisions), checks, RLS, column grants, transition trigger, audit trigger, dedupe and inbox indexes.
+- Migration `packages/db/migrations/0035_proposals.sql`: `proposals` table (owner decisions), checks, RLS, column grants, transition trigger, audit trigger, dedupe and inbox indexes.
 - `decisions/proposals.ts`: `createProposal`, `registerHandler` (one per class), `StaleProposalError`.
 - `decisions/decide.ts`: approve and reject in one workspace transaction (row lock, `admit`, savepoint, handler, stale path to `rejected`).
 - `decisions/inbox-routes.ts`: `GET /proposals`, single and batch approve/reject; mounted from `decisionsRoutes` (already wired in `app.ts`, so no `main.ts` change was needed).
