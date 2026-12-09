@@ -4,7 +4,7 @@
 `purgeMailboxData` SHALL, given `QuoteRemovers`, remove the quotes of every evidence row and proposal whose source is a mail item of the account (any status) on the caller's client before it deletes the held mail, and MUST leave values and other accounts' quotes unchanged. The removal SHALL run on the connection store's client and transaction both on disconnect and on reconnect with a different account (the old account is purged).
 
 #### Scenario: CAP-73 a purge deletes the account's quotes and keeps the values
-- **GIVEN** workspace A with released mail items of `a@x.test` and `b@x.test`, one field value with a quote from each, and a pending proposal from `a@x.test`'s mail
+- **GIVEN** workspace A with released mail items of `a@x.test` and `b@x.test`, one field value with a quote from each stored under the item's `account:messageid` source id, and a pending proposal stored under the `a@x.test` item's uuid
 - **WHEN** `purgeMailboxData` runs for `a@x.test` with the real removers
 - **THEN** the `a@x.test` field value has quote null, `quote_removed_at` set and its value unchanged, the proposal is `rejected` with reason `source_removed`, and the `b@x.test` field value still has its quote (test: `apps/api/src/capabilities/capture/purge.db.test.ts`)
 
@@ -17,7 +17,7 @@
 `addExclusion` SHALL, for an `address` rule, remove the quotes of mail from that sender (case-insensitive, the address taken from a `Name <addr>` sender as in mail search) and, for a `domain` rule, from that domain and its subdomains, in the same transaction as the rule insert. A `label` rule MUST remove nothing, and a sender with no evidence MUST add the rule without error.
 
 #### Scenario: CAP-74 address and domain rules remove only the matching quotes
-- **GIVEN** quotes from mail by `Ann <ann@big.test>`, `bob@sub.big.test` and `cy@other.test`, and a sender `dee@big.test` with no evidence
+- **GIVEN** quotes from mail by `Ann <ann@big.test>` (stored under the item's uuid), `bob@sub.big.test` (stored under its `account:messageid` source id) and `cy@other.test`, and a sender `dee@big.test` with no evidence
 - **WHEN** an `address` rule for `Ann@Big.test` is added, then a `domain` rule for `big.test`, then a `label` rule for `news`, then an `address` rule for `dee@big.test`
 - **THEN** after the first only Ann's quote is null, after the second Bob's is null too, Cy's quote and every value remain, the label rule changes no quote, and the rule for Dee is stored without error (test: `apps/api/src/capabilities/capture/exclusions.db.test.ts`)
 

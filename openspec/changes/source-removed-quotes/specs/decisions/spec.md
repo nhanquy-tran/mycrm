@@ -11,9 +11,9 @@
 ## ADDED Requirements
 
 ### Requirement: CAP-72 A proposal whose source mail is removed loses its quote and, if pending, is rejected
-`removeProposalQuotes` SHALL, for current-workspace proposals with `source_type` `message` and a given source id, set `evidence_quote` null and `quote_removed_at`, and reject those still `pending` with reason `source_removed` (guarded by `where status = 'pending'`). Decided proposals MUST keep status and decision; a second run MUST change 0 rows; the app role MUST NOT change `evidence_quote` directly, set it null, or set `reject_reason` `source_removed`.
+`removeProposalQuotes` SHALL, for current-workspace proposals with `source_type` `message` whose `source_id` is a given key (item uuid or `account:messageid`), set `evidence_quote` null and `quote_removed_at`, and reject those still `pending` with reason `source_removed` (only where `status` is `pending`). Decided proposals MUST keep status and decision; a second run MUST change 0 rows; the app role MUST NOT change `evidence_quote` directly, set it null, or set `reject_reason` `source_removed`.
 
 #### Scenario: CAP-72 a pending proposal is rejected, a decided one only loses its quote
-- **GIVEN** in workspace A a pending and an `approved` proposal from mail `m1`, a pending one from mail `m2`, and a pending one from `m1` in workspace B
-- **WHEN** `removeProposalQuotes` runs as A for `m1` twice, and as `mycrm_app` three direct updates on A's `m2` proposal set `evidence_quote` to other text, set it null with `quote_removed_at`, and reject it with `reject_reason` `source_removed`
+- **GIVEN** in workspace A a pending proposal stored under mail `m1`'s source id `a@x.test:msg1` and an `approved` one stored under `m1`'s uuid, a pending one from mail `m2`, and a pending one from `m1` in workspace B
+- **WHEN** `removeProposalQuotes` runs as A with both keys of `m1` twice, and as `mycrm_app` three direct updates on A's `m2` proposal set `evidence_quote` to other text, set it null with `quote_removed_at`, and reject it with `reject_reason` `source_removed`
 - **THEN** A's pending `m1` proposal is `rejected` with `reject_reason` `source_removed` and quote null, the approved one keeps its status and decision with quote null, the `m2` proposal and B's are untouched, the second run changes 0 rows, and each of the three direct updates fails and leaves the `m2` proposal pending with its quote (test: `apps/api/src/capabilities/decisions/remove-quotes.db.test.ts`)

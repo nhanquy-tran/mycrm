@@ -9,20 +9,20 @@ Requirement IDs: CAP-70..79
 
 ## Why
 
-Owner decision (10 Dec): quotes are deleted, not redacted. Disconnecting and purging a mailbox (CAP-41) or adding a sender or domain exclusion (US-0302) must not leave mail text behind in the evidence ledger or the decision inbox. The value stays; only the quote goes.
+Owner decision (10 Dec): quotes are deleted, not redacted. Disconnecting and purging a mailbox (CAP-41) or adding a sender or domain exclusion (US-0302) must not leave the quotes taken from that mail in the evidence ledger or the decision inbox. The value stays; only the quote goes. This change removes quotes only: mail text in `memory_facts` and in `proposals.payload` (for example the fact quotes of a pending `memory.facts` proposal) stays until #314 is built, and US-0302 is not done until #314 is merged.
 
 ## What changes
 
 - Migration `packages/db/migrations/NNNN_source_removed_quotes.sql` (`NNNN` = next free number on main): `field_values.quote`, `review_items.quote` and `proposals.evidence_quote` become nullable, each with a new `quote_removed_at timestamptz`; a null quote is allowed only with `quote_removed_at` set. No drop, no retype, existing rows untouched.
-- Evidence exports `removeQuotesForSources`; decisions exports `removeProposalQuotes`. Both take the caller's client and a list of mail item ids.
+- Evidence exports `removeQuotesForSources`; decisions exports `removeProposalQuotes`. Both take the caller's client and a list of source keys: for each matched mail item both its `id::text` and its `capture_items.source_id` (`account:messageid`), because pipelines store the latter and the agent surface the former.
 - `purgeMailboxData` and `addExclusion` call both removers (injected as `QuoteRemovers`, wired in `main.ts`) in the same transaction as the purge or the exclusion insert. This covers disconnect, reconnect with another account, and a new sender or domain exclusion.
 - A pending proposal whose source mail is removed is rejected with reason `source_removed`.
-- The why? popover and the inbox show "Source removed" where the quote was.
+- The why? popover and the inbox show "Quote removed" where the quote was.
 - MODIFIED: EVD-02 and DEC-30 (a quote is non-null unless removed).
 
 ## Out of scope
 
-- `memory_facts` quotes and mail text in `proposals.payload`: follow-up issue #314 (same owner decision; it reuses this change's functions and matching).
+- `memory_facts` quotes and mail text in `proposals.payload`: follow-up issue #314 (same owner decision; it reuses this change's functions and matching). #314 is a hard follow-up: US-0302 is not done until it is merged.
 - Label exclusions (no label is stored on captured mail, so none match).
 - Deleting released mail rows on purge; only quotes are in scope.
 - A new ADR; the ADR-0004 amendment is stated in `design.md`.

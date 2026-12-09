@@ -16,11 +16,11 @@ An AI-written value SHALL NOT be stored without complete evidence: `quote`, `mod
 ## ADDED Requirements
 
 ### Requirement: CAP-70 A value's quote is deleted when its source mail is removed
-`removeQuotesForSources` SHALL set `quote` to null and `quote_removed_at` on `field_values` and `review_items` rows with `source_type` `message` and a given source id, leaving the value, source, model, task, confidence and time unchanged. It MUST touch only the current workspace, change nothing when no workspace is set, and a second run MUST change 0 rows. `listFieldEvidence` SHALL return `quote` null and `quoteRemoved` true for such a row.
+`removeQuotesForSources` SHALL set `quote` to null and `quote_removed_at` on `field_values` and `review_items` rows with `source_type` `message` whose `source_id` is a given key (item uuid or `account:messageid`), leaving value, source, model, task, confidence and time unchanged. It MUST touch only the current workspace, change nothing when no workspace is set, and a second run MUST change 0 rows. `listFieldEvidence` SHALL return `quote` null and `quoteRemoved` true for such a row.
 
 #### Scenario: CAP-70 removal nulls the quote, keeps the value and is idempotent
-- **GIVEN** in workspace A a field value and a review item from mail `m1`, one field value from a note, and a field value from `m1` in workspace B
-- **WHEN** `removeQuotesForSources` runs as A for `m1` twice, then with no workspace set, and `listFieldEvidence` reads the field
+- **GIVEN** in workspace A mail `m1` with source id `a@x.test:msg1`, a field value stored under `m1`'s uuid and a review item stored under `a@x.test:msg1`, one field value from a note, and a field value from `m1` in workspace B
+- **WHEN** `removeQuotesForSources` runs as A with both keys of `m1` twice, then with no workspace set, and `listFieldEvidence` reads the field
 - **THEN** the first run nulls the quote of the two A mail rows and sets `quote_removed_at` with values unchanged, the note's quote, B's quote, the second run and the unset run change 0 rows, and the read returns `quote` null and `quoteRemoved` true (test: `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`)
 
 ### Requirement: CAP-71 The database refuses any other change to a quote
@@ -31,10 +31,10 @@ An AI-written value SHALL NOT be stored without complete evidence: `quote`, `mod
 - **WHEN** it updates the quote to new text, and the table owner sets the quote null without `quote_removed_at`, and sets it null with `quote_removed_at` while also changing `value`
 - **THEN** the first fails with SQLSTATE `42501`, the other two fail with SQLSTATE `23514`, and the row is unchanged (test: `apps/api/src/capabilities/evidence/remove-quotes.db.test.ts`)
 
-### Requirement: CAP-76 A removed quote shows "Source removed" with no text
-The why? popover SHALL show "Source removed" and no quote text when the evidence has `quoteRemoved` true, still showing the model, time and confidence, and the inbox SHALL do the same for a proposal whose `evidenceQuote` is null.
+### Requirement: CAP-76 A removed quote shows "Quote removed" with no text
+The why? popover SHALL show "Quote removed" and no quote text when the evidence has `quoteRemoved` true, still showing the model, time and confidence, and the inbox SHALL do the same for a proposal whose `evidenceQuote` is null.
 
-#### Scenario: CAP-76 the popover and the inbox show source removed
+#### Scenario: CAP-76 the popover and the inbox show quote removed
 - **GIVEN** a client returning evidence with `quote` null and `quoteRemoved` true, and an inbox proposal with `evidenceQuote` null
 - **WHEN** the member clicks "Why?" and opens the inbox
-- **THEN** the popover shows "Source removed", the model and the confidence and no blockquote, and the inbox row shows "Source removed" with no quote text (tests: `apps/web/src/SourcePopover.test.tsx`, `apps/web/src/InboxPage.test.tsx`)
+- **THEN** the popover shows "Quote removed", the model and the confidence and no blockquote, and the inbox row shows "Quote removed" with no quote text (tests: `apps/web/src/SourcePopover.test.tsx`, `apps/web/src/InboxPage.test.tsx`)
