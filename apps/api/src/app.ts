@@ -17,7 +17,7 @@ import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
-import { agentTokenRoutes, type AgentTokenDeps } from "./capabilities/agent-surface";
+import { agentTokenRoutes, apiV1Routes, type AgentTokenDeps, type ApiV1Deps } from "./capabilities/agent-surface";
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
 import { backfillRoutes, firstValueRoutes, onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
@@ -42,6 +42,7 @@ export type Deps = {
   aiEgress?: AiEgressDeps;
   connections?: ConnectionDeps;
   agentTokens?: AgentTokenDeps;
+  apiV1?: ApiV1Deps;
   aiSettings?: AiSettingsDeps;
   onboarding?: OnboardingDeps;
   briefs?: BriefDeps;
@@ -80,6 +81,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.agentTokens) app.route("/", agentTokenRoutes(deps.agentTokens));
+    if (deps.apiV1) app.route("/", apiV1Routes(deps.apiV1));
     if (deps.aiSettings) app.route("/", aiSettingsRoutes(deps.aiSettings));
     if (deps.onboarding) {
       app.route("/", onboardingRoutes(deps.onboarding));

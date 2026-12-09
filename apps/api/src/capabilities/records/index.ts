@@ -1,9 +1,13 @@
 export { recordsRoutes } from "./routes";
+export { listContacts, getContact, createContact, recordFailure } from "./contacts";
+export type { RecordWriter, RecordFailure } from "./contacts";
 export { applyPipelineStages } from "./stages";
 export type { ApplyStagesResult } from "./stages";
 export { listFirstValue } from "./firstValue";
 export { listBriefSignals } from "./brief-signals";
 export { searchRecords } from "./search";
+export { listTotalDeals } from "./total";
+export type { TotalDeals } from "./total";
 export type { BriefDealSignal, BriefSignals } from "./brief-signals";
 export { applyAiValue, NotAdmittedError } from "./ai-value";
 export type { ApplyAiValueOptions, ApplyAiValueResult } from "./ai-value";

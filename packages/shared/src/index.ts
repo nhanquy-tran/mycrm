@@ -185,3 +185,13 @@ export type ProposalView = {
 export type BriefView = { generatedAt: string; truncated: boolean; tasks: BriefTaskView[]; atRisk: AtRiskDealView[] };
 export type AskCitationView = { kind: "contact" | "company" | "deal" | "note" | "fact" | "mail"; id: string; title: string };
 export type AskAnswerView = { status: "answered" | "refused"; answer: string | null; citations: AskCitationView[] };
+export type ExplainTotalDealView = { id: string; name: string; amount: string | null };
+export type ExplainTotalView = {
+  status: "explained" | "refused" | "empty";
+  total: string;
+  count: number;
+  truncated: boolean;
+  deals: ExplainTotalDealView[];
+  explanation: string | null;
+  citations: { id: string; name: string }[];
+};
