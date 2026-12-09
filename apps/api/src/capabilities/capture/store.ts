@@ -49,8 +49,24 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
       );
     },
 
-    async listHeldSourceIds() {
-      throw new Error("not implemented");
+    async listHeldSourceIds(workspaceId, limit) {
+      const rows = await withWorkspace(
+        pool,
+        workspaceId,
+        async (c) =>
+          (
+            await c.query<{ source_id: string }>(
+              `select source_id from capture_items
+               where workspace_id = $1 and status = 'held' and kind is null
+                 and (held_reason is null or held_reason not in ('sender', 'thread', 'input_invalid'))
+               order by received_at, source_id
+               limit $2`,
+              [workspaceId, limit],
+            )
+          ).rows,
+        SYSTEM,
+      );
+      return rows.map((r) => r.source_id);
     },
 
     async processHeldItem(workspaceId, sourceId) {

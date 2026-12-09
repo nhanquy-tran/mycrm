@@ -91,18 +91,6 @@ describe.skipIf(!enabled)("capture release worker (database)", () => {
     };
   };
 
-  const asApp = async <T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> => {
-    const c = await pool.connect();
-    try {
-      await c.query("begin");
-      await c.query("set local role mycrm_app");
-      return await fn(c);
-    } finally {
-      await c.query("rollback").catch(() => undefined);
-      c.release();
-    }
-  };
-
   beforeAll(() => {
     if (!url) throw new Error("DATABASE_URL is required in CI");
     pool = createPool(url);
@@ -123,9 +111,8 @@ describe.skipIf(!enabled)("capture release worker (database)", () => {
     await seed(c, { kind: "personal" });
     await seed(d, { reason: "sender" });
 
-    // runs as mycrm_app with no workspace set
-    const appPool = { query: (sql: string, params?: unknown[]) => asApp((cl) => cl.query(sql, params)) } as unknown as pg.Pool;
-    const ids = await listHeldWorkspaces(appPool);
+    // withAppRole runs it as mycrm_app with no workspace set
+    const ids = await listHeldWorkspaces(pool);
     const mine = ids.filter((id) => workspaces.includes(id));
     expect([...mine].sort()).toEqual([a, b].sort());
     expect(new Set(ids).size).toBe(ids.length);

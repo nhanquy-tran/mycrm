@@ -2,15 +2,17 @@ import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { runReleaseTick } from "./release";
 
+const fakePool = (query: (sql: string) => Promise<unknown>) =>
+  ({ connect: async () => ({ query, release: () => undefined }) }) as unknown as pg.Pool;
+
 const poolListing = (ids: string[]) =>
-  ({ query: async () => ({ rows: ids.map((id) => ({ list_held_workspaces: id })), rowCount: ids.length }) }) as unknown as pg.Pool;
+  fakePool(async () => ({ rows: ids.map((id) => ({ list_held_workspaces: id })), rowCount: ids.length }));
 
 const failingPool = () =>
-  ({
-    query: async () => {
-      throw new Error("db down");
-    },
-  }) as unknown as pg.Pool;
+  fakePool(async (sql) => {
+    if (sql.includes("list_held_workspaces")) throw new Error("db down");
+    return { rows: [], rowCount: 0 };
+  });
 
 describe("runReleaseTick (unit)", () => {
   it("CAP-63 a throwing item and a failing workspace do not stop the rest", async () => {

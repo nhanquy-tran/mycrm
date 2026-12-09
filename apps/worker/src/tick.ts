@@ -1,5 +1,14 @@
-import type { Job } from "./worker";
+import { runOnce, type Job } from "./worker";
 
-export const createTick: (jobs: Job[], onError: (job: string, err: unknown) => void) => () => Promise<void> = () => {
-  throw new Error("not implemented");
-};
+export function createTick(jobs: Job[], onError: (job: string, err: unknown) => void): () => Promise<void> {
+  let running = false;
+  return async () => {
+    if (running) return;
+    running = true;
+    try {
+      await runOnce(jobs, onError);
+    } finally {
+      running = false;
+    }
+  };
+}
