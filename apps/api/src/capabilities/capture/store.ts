@@ -37,7 +37,87 @@ export const insertHeldItemRow = (c: pg.PoolClient, workspaceId: string, item: C
     [workspaceId, item.sourceId, item.sender, item.subject, item.snippet],
   );
 
-export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, _options: CaptureStoreOptions = {}): CaptureStore {
+const MAX_ATTEMPTS = 3;
+const SWEEP_CAP = 50;
+const DEFAULT_BACKOFF_MS = [1000, 4000];
+
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+
+// Only a class name is ever stored: messages may quote mail text.
+const errorName = (err: unknown): string => (err instanceof Error ? err.constructor.name : "Error").slice(0, 64);
+
+export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, options: CaptureStoreOptions = {}): CaptureStore {
+  const { resolver, isPermanent = () => false } = options;
+  const backoffMs = options.backoffMs ?? DEFAULT_BACKOFF_MS;
+
+  const setOutcome = (workspaceId: string, id: string, state: "pending" | "resolved" | "failed", error: string | null) =>
+    withWorkspace(
+      pool,
+      workspaceId,
+      (c) =>
+        c.query(
+          `update capture_items set resolve_state = $3, resolve_error = $4
+           where workspace_id = $1 and id = $2 and resolve_state = 'pending'`,
+          [workspaceId, id, state, error],
+        ),
+      SYSTEM,
+    ).then(() => undefined);
+
+  const resolveItem = async (workspaceId: string, sourceId: string): Promise<void> => {
+    if (!resolver) return;
+    const claimed = await withWorkspace(
+      pool,
+      workspaceId,
+      async (c) =>
+        (
+          await c.query<{ id: string }>(
+            `update capture_items set resolve_claimed_at = now()
+             where workspace_id = $1 and source_id = $2 and status = 'released' and resolve_state = 'pending'
+               and (resolve_claimed_at is null or resolve_claimed_at < now() - interval '5 minutes')
+             returning id`,
+            [workspaceId, sourceId],
+          )
+        ).rows[0],
+      SYSTEM,
+    );
+    if (!claimed) return;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        await resolver(workspaceId, claimed.id);
+        return await setOutcome(workspaceId, claimed.id, "resolved", null);
+      } catch (err) {
+        if (isPermanent(err)) return setOutcome(workspaceId, claimed.id, "failed", errorName(err));
+        if (attempt < MAX_ATTEMPTS) await sleep(backoffMs[attempt - 1] ?? 0);
+      }
+    }
+    await setOutcome(workspaceId, claimed.id, "pending", "retries_exhausted");
+  };
+
+  const tryResolve = (workspaceId: string, sourceId: string) =>
+    resolveItem(workspaceId, sourceId).catch(() => undefined);
+
+  const resolvePendingItems = async (workspaceId: string, limit: number): Promise<void> => {
+    if (!resolver) return;
+    const sources = await withWorkspace(
+      pool,
+      workspaceId,
+      async (c) =>
+        (
+          await c.query<{ source_id: string }>(
+            `select source_id from capture_items
+             where workspace_id = $1 and status = 'released' and resolve_state = 'pending'
+               and (resolve_claimed_at is null or resolve_claimed_at < now() - interval '5 minutes')
+             order by resolve_claimed_at nulls first, received_at, id
+             limit $2`,
+            [workspaceId, Math.max(0, Math.min(limit, SWEEP_CAP))],
+          )
+        ).rows,
+      SYSTEM,
+    );
+    for (const s of sources) await tryResolve(workspaceId, s.source_id);
+  };
+
   const hold = (workspaceId: string, sourceId: string, senderVerdict: string | null, threadVerdict: string | null, reason: string) =>
     withWorkspace(
       pool,
@@ -52,13 +132,8 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, _options: CaptureSto
     ).then(() => undefined);
 
   return {
-    resolveItem() {
-      return Promise.reject(new Error("not implemented"));
-    },
-
-    resolvePendingItems() {
-      return Promise.reject(new Error("not implemented"));
-    },
+    resolveItem,
+    resolvePendingItems,
 
     async insertHeldItem(workspaceId, item) {
       await withWorkspace(pool, workspaceId, (c) => insertHeldItemRow(c, workspaceId, item), SYSTEM);
@@ -145,6 +220,7 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, _options: CaptureSto
           ),
         SYSTEM,
       );
+      await tryResolve(workspaceId, sourceId);
     },
   };
 }

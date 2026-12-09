@@ -1,5 +1,6 @@
 import { createPool, ping } from "@mycrm/db";
-import { createCaptureRouter, pgCaptureStore, runReleaseTick, runSyncTick } from "@mycrm/api/capture";
+import { createCaptureRouter, pgCaptureStore, runReleaseTick, runResolveTick, runSyncTick } from "@mycrm/api/capture";
+import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, resolveReleasedItem } from "@mycrm/api/entity-resolution";
 import { runBackfillTick } from "@mycrm/api/onboarding";
 import { loadWorkerConfig } from "./config";
 import { createTick } from "./tick";
@@ -26,8 +27,14 @@ if (google) {
 const releaseStore = pgCaptureStore(
   pool,
   createCaptureRouter({ pool, env: process.env, encryptionKey: config.encryptionKey, fetch }),
+  {
+    resolver: async (workspaceId, itemId) => void (await resolveReleasedItem(pool, { workspaceId, itemId })),
+    isPermanent: (err) =>
+      err instanceof InvalidAddressError || err instanceof ItemNotFoundError || err instanceof ItemNotReleasedError,
+  },
 );
 jobs.push({ name: "capture-release", run: () => runReleaseTick({ pool, store: releaseStore }) });
+jobs.push({ name: "capture-resolve", run: () => runResolveTick({ pool, store: releaseStore }) });
 
 const tick = createTick(jobs, (job, err) => console.error(job, err));
 await tick();
