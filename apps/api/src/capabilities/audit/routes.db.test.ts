@@ -37,7 +37,7 @@ describe.skipIf(!enabled)("audit routes (database)", () => {
     const { sys, total } = have.rows[0] as { sys: number; total: number };
     await pool.query(
       `insert into audit_events (workspace_id, occurred_at, actor_kind, operation, table_name, row_id)
-       select $1, now() - (g || ' seconds')::interval, 'system', 'update', 'workspaces', $1::text
+       select $1, now() - (g || ' seconds')::interval, 'system', 'update', 'workspaces', $1::uuid::text
        from generate_series(1, $2::int) g`,
       [ws, 30 - sys],
     );

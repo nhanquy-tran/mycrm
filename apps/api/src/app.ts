@@ -13,7 +13,7 @@ import {
   type SessionContext,
 } from "./capabilities/workspaces";
 
-import type { AuditStore } from "./capabilities/audit";
+import { auditRoutes, type AuditStore } from "./capabilities/audit";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -47,6 +47,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
         deps.google?.config?.publicUrl ?? process.env.PUBLIC_URL ?? "",
       ),
     );
+    app.route("/", auditRoutes(deps.workspaces.pool, deps.workspaces.session, deps.audit?.store));
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google, deps.workspaces.mode ?? "multi"));
   }
   deps.routes?.(app);
