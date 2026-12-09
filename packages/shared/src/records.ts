@@ -37,6 +37,17 @@ export type DealView = {
   updatedAt: string;
 };
 
+export type SavedViewEntity = "contacts" | "companies" | "deals";
+
+export type SavedViewView = {
+  id: string;
+  entity: SavedViewEntity;
+  name: string;
+  filters: { q?: string; companyId?: string; stageId?: string };
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type TaskView = {
   id: string;
   title: string;
