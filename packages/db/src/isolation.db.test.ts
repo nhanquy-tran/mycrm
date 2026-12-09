@@ -97,6 +97,24 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  capture_sync_state: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into capture_sync_state (workspace_id, account_email, channel, cursor) values ($1, $2, 'gmail', '1') returning id",
+      [workspaceId, `${randomUUID()}@t.test`],
+    );
+    return r.rows[0]?.id;
+  },
+  capture_calendar_events: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into capture_calendar_events (workspace_id, account_email, source_id, status, summary, starts_at, ends_at) values ($1, $2, $3, 'confirmed', 's', now(), now()) returning id",
+      [workspaceId, `${randomUUID()}@t.test`, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
   contacts: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>("insert into contacts (workspace_id, first_name) values ($1, 'Isolation') returning id", [
