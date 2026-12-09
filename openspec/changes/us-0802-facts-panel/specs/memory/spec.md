@@ -73,9 +73,9 @@ The `FactsPanel` SHALL have a date input; choosing a date MUST request facts wit
 - **THEN** the client is called with `asOf` `2026-02-01T23:59:59.999Z`, the "As of" heading and the returned facts show, and after clearing the full list shows again
 
 ### Requirement: MEM-26 Record pages show the facts panel
-The contact and company detail views SHALL render the `FactsPanel` for the open record.
+The contact and company detail views SHALL render the `FactsPanel` for the open record, using the facts client that Root passes through the contacts and companies pages (the real client by default).
 
 #### Scenario: MEM-26 contact and company detail views show their facts
 - **GIVEN** a contact and a company detail view with a fake facts client
 - **WHEN** each is opened
-- **THEN** the client is called with that record's table and id and the panel's facts show
+- **THEN** the client is called with that record's table and id and the panel's facts show, and a facts client given to Root reaches both detail views

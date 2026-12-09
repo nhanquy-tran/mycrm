@@ -13,6 +13,7 @@
 ## Wiring
 
 - Forms: the as-of date input calls the facts client with asOf; success shows the facts true that day under "As of <date>", failure shows an alert "We could not load facts." with Retry; there is no other form.
+- Client wiring: `Root.tsx` gets an optional facts prop defaulting to the real facts client (like the evidence prop) and passes it to the contacts and companies pages, which pass it to their detail views. Without this the panel has no client in production.
 - Navigation: the panel is a section of the existing contact and company detail pages (reached from the list pages); no new page or nav item. Styling uses `table`, `muted`, `alert` and `button secondary` from `styles.css`, plus `<del>`.
 
 ## Access

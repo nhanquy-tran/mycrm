@@ -1,5 +1,5 @@
 Depends on: #173
-Touches: memory, apps/api/src/app.ts, apps/api/src/capabilities/memory/index.ts, packages/shared/src/index.ts, apps/web/src/api.ts, apps/web/src/ContactsPage.tsx, apps/web/src/CompaniesPage.tsx
+Touches: memory, apps/api/src/app.ts, apps/api/src/capabilities/memory/index.ts, packages/shared/src/index.ts, apps/web/src/api.ts, apps/web/src/Root.tsx, apps/web/src/ContactsPage.tsx, apps/web/src/CompaniesPage.tsx
 
 # Facts panel on record pages with history and an "as of" date
 
@@ -15,7 +15,7 @@ US-0802: a member must see what the CRM remembers about a person or company, whe
 
 - API (capability `memory`): `GET /records/:table/:id/facts` (`factsRoutes`) with optional asOf, backed by `listFactsPage` (keyset page of current and retired facts, with the evidence confidence for AI facts). Read-only; `facts` is never written here.
 - Shared: types `FactEntry` and `FactsPage`.
-- Web: `FactsApi` in `api.ts`, a `FactsPanel` component, mounted in the contact and company detail views.
+- Web: `FactsApi` in `api.ts`, a `FactsPanel` component, mounted in the contact and company detail views; Root passes a facts client (default: the real one) to the contacts and companies pages, which pass it to their detail views, the same way the evidence client is passed today.
 
 ## Out of scope
 
