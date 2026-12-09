@@ -60,6 +60,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  mailbox_connections: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into mailbox_connections (workspace_id, user_id, provider, account_email, scopes, refresh_token_ciphertext)
+       values ($1, $2, 'google', $3, array['gmail.readonly'], 'v1.a.b.c') returning id`,
+      [workspaceId, userId, `${randomUUID()}@t.test`],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(

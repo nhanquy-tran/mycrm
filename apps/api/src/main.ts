@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { parseDefaultCap, type InWorkspace } from "@mycrm/ai";
 import { createPool, ping } from "@mycrm/db";
+import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
@@ -9,6 +10,7 @@ const mode = readMode(process.env);
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
 const session = loadSessionConfig(process.env);
+const encryptionKey = loadEncryptionKey(process.env);
 const pool = createPool(url);
 const port = Number(process.env.PORT ?? 8080);
 const googleConfig = loadGoogleConfig(process.env);
@@ -23,5 +25,9 @@ const aiUsage = {
   defaultCapMicroUsd: parseDefaultCap(process.env.AI_DEFAULT_MONTHLY_CAP_USD),
 };
 const aiEgress = { inWorkspace: aiUsage.inWorkspace };
-serve({ fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress }).fetch, port });
+const connections = { pool, session, encryptionKey, google: { config: googleConfig, fetch: globalThis.fetch } };
+serve({
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections }).fetch,
+  port,
+});
 console.warn(`api listening on ${port}`);
