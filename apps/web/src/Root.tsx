@@ -1,17 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, type ApiClient } from "./api";
+import { createApiClient, createInvitationsApi, type ApiClient, type InvitationsApi } from "./api";
+import { AcceptInvitePage } from "./AcceptInvitePage";
+import { MembersPage } from "./MembersPage";
 import { SignInPage } from "./SignInPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
-export type RootProps = { api?: ApiClient; navigate?: (path: string) => void };
+export type RootProps = { api?: ApiClient; invitations?: InvitationsApi; navigate?: (path: string) => void };
 
 type ShellState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; me: MeResponse };
 
 const defaultApi = createApiClient();
+const defaultInvitations = createInvitationsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
-function Shell({ api, navigate }: { api: ApiClient; navigate: (path: string) => void }) {
+function Shell({
+  api,
+  navigate,
+  children,
+}: {
+  api: ApiClient;
+  navigate: (path: string) => void;
+  children: (me: MeResponse) => ReactNode;
+}) {
   const [state, setState] = useState<ShellState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -59,20 +70,44 @@ function Shell({ api, navigate }: { api: ApiClient; navigate: (path: string) => 
   return (
     <div>
       <WorkspaceHeader me={state.me} onSignOut={signOut} />
-      <section className="page">
-        <h1>Welcome to {state.me.workspace.name}</h1>
-      </section>
+      {children(state.me)}
     </div>
   );
 }
 
-export function Root({ api = defaultApi, navigate = defaultNavigate }: RootProps) {
+export function Root({ api = defaultApi, invitations = defaultInvitations, navigate = defaultNavigate }: RootProps) {
   const [location] = useState(() => ({
     path: window.location.pathname,
     error: new URLSearchParams(window.location.search).get("error"),
   }));
   if (location.path === "/sign-in") return <SignInPage error={location.error} />;
-  if (location.path === "/") return <Shell api={api} navigate={navigate} />;
+  if (location.path === "/") {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => (
+          <section className="page">
+            <h1>Welcome to {me.workspace.name}</h1>
+          </section>
+        )}
+      </Shell>
+    );
+  }
+  if (location.path === "/members") {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <MembersPage role={me.role} invitations={invitations} />}
+      </Shell>
+    );
+  }
+  const invite = /^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
+  const [, rawWorkspace, rawToken] = invite ?? [];
+  if (rawWorkspace !== undefined && rawToken !== undefined) {
+    try {
+      return <AcceptInvitePage workspaceId={decodeURIComponent(rawWorkspace)} token={decodeURIComponent(rawToken)} />;
+    } catch {
+      // malformed percent-encoding: fall through to not found
+    }
+  }
   return (
     <section className="page">
       <h1>Page not found</h1>

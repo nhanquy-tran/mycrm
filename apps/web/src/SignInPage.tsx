@@ -7,6 +7,8 @@ const MESSAGES: Record<string, string> = {
   invalid_token: "We could not verify your Google sign-in.",
   email_unverified: "Your Google email address is not verified.",
   signups_closed: "Sign-ups are closed on this server. Ask your admin for an invitation link.",
+  invite_invalid: "This invitation link is no longer valid. Ask your admin for a new one.",
+  invite_email_mismatch: "This invitation is for a different email address. Sign in with the invited Google account.",
   unavailable: "mycrm is unavailable right now. Please try again shortly.",
 };
 

@@ -1,4 +1,51 @@
-import type { MeResponse } from "@mycrm/shared";
+import type { InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
+
+export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };
+export type InvitationResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
+
+export type InvitationsApi = {
+  createInvitation: (email: string, role: WorkspaceRole) => Promise<InvitationResult<CreatedInvitation>>;
+  listInvitations: () => Promise<InvitationResult<InvitationView[]>>;
+  revokeInvitation: (id: string) => Promise<InvitationResult<null>>;
+};
+
+const ERROR_MESSAGES: Record<number, string> = {
+  400: "Enter a valid email address and role.",
+  403: "Only admins can manage invitations.",
+  404: "That invitation no longer exists.",
+  409: "This email already has a pending invitation.",
+  503: "mycrm is unavailable right now. Please try again shortly.",
+};
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+export function createInvitationsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): InvitationsApi {
+  async function call<T>(
+    path: string,
+    init: RequestInit,
+    okStatus: number,
+    parse: (res: Response) => Promise<T>,
+  ): Promise<InvitationResult<T>> {
+    try {
+      const res = await fetchFn(path, { credentials: "same-origin", ...init });
+      if (res.status !== okStatus) return { kind: "error", message: ERROR_MESSAGES[res.status] ?? GENERIC_ERROR };
+      return { kind: "ok", value: await parse(res) };
+    } catch {
+      return { kind: "error", message: GENERIC_ERROR };
+    }
+  }
+  return {
+    createInvitation: (email, role) =>
+      call(
+        "/api/invitations",
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, role }) },
+        201,
+        async (res) => (await res.json()) as CreatedInvitation,
+      ),
+    listInvitations: () => call("/api/invitations", {}, 200, async (res) => (await res.json()) as InvitationView[]),
+    revokeInvitation: (id) =>
+      call(`/api/invitations/${encodeURIComponent(id)}`, { method: "DELETE" }, 204, async () => null),
+  };
+}
 
 export type MeResult = { kind: "ok"; me: MeResponse } | { kind: "unauthenticated" } | { kind: "error" };
 
