@@ -35,6 +35,21 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  ai_budgets: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    await c.query("insert into ai_budgets (workspace_id, monthly_cap_micro_usd) values ($1, 10000000)", [workspaceId]);
+    return workspaceId;
+  },
+  ai_spend_months: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    await c.query(
+      "insert into ai_spend_months (workspace_id, month, spent_micro_usd, calls) values ($1, date_trunc('month', now())::date, 1000, 1)",
+      [workspaceId],
+    );
+    return workspaceId;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(

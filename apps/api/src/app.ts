@@ -14,6 +14,7 @@ import {
 } from "./capabilities/workspaces";
 
 import { auditRoutes, type AuditStore } from "./capabilities/audit";
+import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -22,6 +23,7 @@ export type Deps = {
   workspaces?: { pool: pg.Pool; session: SessionConfig; mode?: Mode };
   google?: GoogleDeps;
   audit?: { store?: AuditStore };
+  aiUsage?: AiUsageDeps;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
@@ -49,6 +51,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     );
     app.route("/", auditRoutes(deps.workspaces.pool, deps.workspaces.session, deps.audit?.store));
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google, deps.workspaces.mode ?? "multi"));
+    if (deps.aiUsage) app.route("/", aiUsageRoutes(deps.aiUsage));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);
