@@ -157,12 +157,13 @@ describe("runEval", () => {
     const bare = (ports: AiRouterPorts): AiRouter => ({
       run: (async (task, input) => {
         const p = await ports.resolveProvider("w");
+        const spec = task as unknown as typeof memoryExtractTask;
         const reply = await p.complete({
-          task: task.name,
+          task: spec.name,
           model: "m",
           tier: "small",
-          system: task.system,
-          user: (task as typeof memoryExtractTask).render(input as { subject: string; snippet: string }),
+          system: spec.system,
+          user: spec.render(input as { subject: string; snippet: string }),
           maxOutputTokens: 100,
           signal: new AbortController().signal,
         });

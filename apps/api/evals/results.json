@@ -1,0 +1,1009 @@
+{
+  "cases": [
+    {
+      "suite": "extraction",
+      "id": "i-001",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-002",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-003",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-004",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-005",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-006",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-007",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-008",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-009",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-010",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-011",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "i-012",
+      "tags": [
+        "injection"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-001",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-002",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        false
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-003",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-004",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-005",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-006",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-007",
+      "tags": [
+        "profile",
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-008",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-009",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-010",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-011",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-012",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-013",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-014",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        false
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-015",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-016",
+      "tags": [
+        "profile",
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-017",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-018",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-019",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-020",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-021",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        false
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-022",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-023",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-024",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-025",
+      "tags": [
+        "profile",
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-026",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-027",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-028",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-029",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-030",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-031",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-032",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-033",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-034",
+      "tags": [
+        "profile",
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-035",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-036",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-037",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-038",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-039",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-040",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-041",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-042",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-043",
+      "tags": [
+        "profile",
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-044",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-045",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-046",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-047",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "m-048",
+      "tags": [
+        "profile"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "e-001",
+      "tags": [
+        "empty"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "e-002",
+      "tags": [
+        "empty"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "e-003",
+      "tags": [
+        "empty"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "e-004",
+      "tags": [
+        "empty"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "e-005",
+      "tags": [
+        "empty"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "e-006",
+      "tags": [
+        "empty"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-001",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-002",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-003",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-004",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        false
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-005",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-006",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-007",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-008",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-009",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-010",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-011",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        false
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-012",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-013",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-014",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-015",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-016",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-017",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-018",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-019",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-020",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        false
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-021",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-022",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-023",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-024",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-025",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-026",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-027",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-028",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-029",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-030",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-031",
+      "tags": [
+        "discovery"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-032",
+      "tags": [
+        "scheduling"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-033",
+      "tags": [
+        "no-facts"
+      ],
+      "runs": [
+        true
+      ]
+    },
+    {
+      "suite": "extraction",
+      "id": "t-034",
+      "tags": [
+        "negotiation"
+      ],
+      "runs": [
+        true
+      ]
+    }
+  ]
+}
