@@ -32,17 +32,17 @@ Output that does not parse or does not pass the task's output validator SHALL re
 - **THEN** the result is `{ ok: false, error: "refused_injection" }` with no output
 
 ### Requirement: AIR-41 The row is completed with outcome, tokens and cost
-After the call the recorder SHALL set outcome, finish time, the four token counts and the cost (or null when unknown) on the same row; on failure it SHALL set the router's error code. The outcome MAY be `refused_injection`.
+After the call the recorder SHALL set outcome, finish time, the four token counts and the cost (or null when unknown) on the same row; on failure it SHALL set the router's error code. A `refused_injection` failure SHALL be recorded with outcome `invalid_output`, error code `refused_injection` and refusal reason `injection`; every other row MUST have a null refusal reason.
 
 #### Scenario: AIR-41 success and provider error both complete the row
 - **GIVEN** one fixture with usage 1000 input, 200 output, cost 300 micro-dollars, and one scripted provider error
 - **WHEN** both runs finish
 - **THEN** the first row has outcome `ok`, the token counts, cost 300 and a finish time; the second has outcome `provider_error`, error code `provider_error` and null tokens
 
-#### Scenario: SAF-04 a refused call completes its egress row as refused_injection
+#### Scenario: SAF-04 a refused call completes its egress row with refusal reason injection
 - **GIVEN** workspace A, an untrusted task and a fixture that proposes an action outside the task's list, with usage 1000 input and 200 output
 - **WHEN** `ai.run` runs it
-- **THEN** the `ai_egress_log` row has outcome `refused_injection`, error code `refused_injection`, the token counts and a finish time, and no column contains the input, output or action text; the admin egress list (`listEgress`) returns that row with outcome `refused_injection`
+- **THEN** the `ai_egress_log` row has outcome `invalid_output`, error code `refused_injection`, `refusal_reason` `injection`, the token counts and a finish time, and no column contains the input, output or action text; the admin egress list (`listEgress`) returns that row with `refusalReason` `injection`, and an insert setting `refusal_reason` to any other value, or with outcome `ok`, is rejected by the database
 
 ## ADDED Requirements
 
