@@ -58,10 +58,6 @@ export type RecordsApi = {
   updateTask: (id: string, input: TaskInput) => Promise<RecordsResult<TaskView>>;
 };
 
-const notImplemented = (): never => {
-  throw new Error("not implemented");
-};
-
 const RECORDS_ERRORS: Record<number, string> = {
   400: "Check the fields and try again.",
   403: "Your role can't change records.",
@@ -92,19 +88,29 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const list = <T>(table: "contacts" | "companies", cursor: string | null | undefined) =>
-    call<RecordsPage<T>>(
-      `/api/records/${table}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+  const list = <T>(
+    table: "contacts" | "companies" | "deals" | "tasks" | "pipeline-stages",
+    cursor: string | null | undefined,
+    limit?: number,
+  ) => {
+    const key = table === "pipeline-stages" ? "stages" : table;
+    const query = [
+      limit === undefined ? null : `limit=${limit}`,
+      cursor ? `cursor=${encodeURIComponent(cursor)}` : null,
+    ].filter((q): q is string => q !== null);
+    return call<RecordsPage<T>>(
+      `/api/records/${table}${query.length > 0 ? `?${query.join("&")}` : ""}`,
       {},
       [200],
       (body) => {
         const b = body as Record<string, unknown>;
-        const items = b[table];
+        const items = b[key];
         if (!Array.isArray(items)) throw new Error("bad page");
         return { items: items as T[], next: typeof b.next === "string" ? b.next : null };
       },
     );
-  const one = <T>(path: string, init: RequestInit, ok: number[]) => call<T>(path, init, ok, (body) => body as T);
+  };
+  const one =<T>(path: string, init: RequestInit, ok: number[]) => call<T>(path, init, ok, (body) => body as T);
   const url = (table: string, id?: string) => `/api/records/${table}${id === undefined ? "" : `/${encodeURIComponent(id)}`}`;
   return {
     listContacts: (cursor) => list<ContactView>("contacts", cursor),
@@ -115,15 +121,15 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     getCompany: (id) => one<CompanyView>(url("companies", id), {}, [200]),
     createCompany: (input) => one<CompanyView>(url("companies"), send("POST", input), [201]),
     updateCompany: (id, input) => one<CompanyView>(url("companies", id), send("PATCH", input), [200]),
-    listPipelineStages: notImplemented,
-    listDeals: notImplemented,
-    getDeal: notImplemented,
-    createDeal: notImplemented,
-    updateDeal: notImplemented,
-    listTasks: notImplemented,
-    getTask: notImplemented,
-    createTask: notImplemented,
-    updateTask: notImplemented,
+    listPipelineStages: () => list<PipelineStageView>("pipeline-stages", null, 100),
+    listDeals: (cursor) => list<DealView>("deals", cursor),
+    getDeal: (id) => one<DealView>(url("deals", id), {}, [200]),
+    createDeal: (input) => one<DealView>(url("deals"), send("POST", input), [201]),
+    updateDeal: (id, input) => one<DealView>(url("deals", id), send("PATCH", input), [200]),
+    listTasks: (cursor) => list<TaskView>("tasks", cursor),
+    getTask: (id) => one<TaskView>(url("tasks", id), {}, [200]),
+    createTask: (input) => one<TaskView>(url("tasks"), send("POST", input), [201]),
+    updateTask: (id, input) => one<TaskView>(url("tasks", id), send("PATCH", input), [200]),
   };
 }
 
