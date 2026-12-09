@@ -1,0 +1,1 @@
+{"id":"chatcmpl-2","object":"chat.completion","model":"m-mid","choices":[{"index":0,"message":{"role":"assistant","content":"{\"ok\":"},"finish_reason":"length"}],"usage":{"prompt_tokens":123,"completion_tokens":100,"total_tokens":223}}
