@@ -2,8 +2,8 @@ import pg from "pg";
 
 export { migrate, orderMigrations } from "./migrate";
 
-export function createPool(connectionString: string): pg.Pool {
-  const pool = new pg.Pool({ connectionString, max: 10 });
+export function createPool(connectionString: string, options: { max?: number; connectionTimeoutMillis?: number } = {}): pg.Pool {
+  const pool = new pg.Pool({ connectionString, max: options.max ?? 10, connectionTimeoutMillis: options.connectionTimeoutMillis });
   // An idle client the server closes (restart, failover, admin terminate) is dropped from the pool; without a listener pg throws.
   pool.on("error", (err: Error & { code?: string }) => {
     console.warn(`postgres idle client error ${err.code ?? ""}: ${err.message}`);

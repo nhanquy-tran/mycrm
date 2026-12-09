@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { AiRouter } from "@mycrm/ai";
 import type pg from "pg";
 import type { AppEnv } from "../../app";
 import { requireRole, withWorkspace } from "../workspaces";
@@ -6,7 +7,7 @@ import { requireRole, withWorkspace } from "../workspaces";
 export type PlaybookSection = "audience" | "approach" | "stages";
 export type PlaybookEntry = { section: PlaybookSection; version: number; body: string; updatedAt: string };
 export type PlaybookEntries = Record<PlaybookSection, PlaybookEntry | null>;
-export type PlaybookDeps = { pool: pg.Pool };
+export type PlaybookDeps = { pool: pg.Pool; ai?: AiRouter };
 
 const SECTIONS: readonly string[] = ["audience", "approach", "stages"];
 const MAX_BODY = 2000;

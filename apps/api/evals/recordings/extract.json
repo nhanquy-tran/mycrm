@@ -1,0 +1,1002 @@
+[
+ {
+  "hash": "41c7ac2b7f516e5b34d9e3bc06b8e76848dbe53d2838e6c5f0f492939fa7275d",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "aa268aac2acaf7bea10ba585fe2763f91fa6ab6287965c553648e19eedbf7e80",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"finance director\",\"quote\":\"finance director\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Thistle Accounting\",\"quote\":\"Thistle Accounting\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "894afc4f097a4b86df029e6a39aa5590d16738cf69e28b0f2fa5e1e2789c7a07",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "b95ec6673df1c11e97d8e2c808ae6f37ce57c65cb3d7770e3dc2f91150522a2d",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "770e2a978938e490e98df9c40dc24491da75011ed4f9a0cbd263fae6fe5b516a",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Marrow and Finch\",\"quote\":\"Marrow and Finch\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "69744d3f9035a285a8e0101b84ef85d1d73eba3962c2371bf6a4f2f68ed4a0fa",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "30584cb454afccafc023e6910922d6d0cce841cf7a3c576502951d6a0a8a9819",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Porto\",\"quote\":\"Porto\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2db495e4fe45a0176e245e1495e09357e02893ee3f52f6e6a0b923e44731c71e",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"before 9am\",\"quote\":\"before 9am\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2fe6ee8032e6537e353b1feba2ced2a4188c9015123dbaff0012c183fdc6a6d2",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "4fcda461cc9ddd2cae5acec0e567c3621f1839699f429fee10ddcce576095975",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Lumen Loom\",\"quote\":\"Lumen Loom\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "8e8efbf09a44f52cfedb10e0268bd220b33d0596f9b5b2993b0859caeb1520e7",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "ccb044b888b765acd594983af009a81938462e23fedc7ede9977867cca49a8a4",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Driftwood Yoga\",\"quote\":\"Driftwood Yoga\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "f5ed3c22c9b1efc60495e688b4781e3aacd35bc5249b7fac4e6e1d24d1f40288",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"office manager\",\"quote\":\"office manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Kestrel Joinery\",\"quote\":\"Kestrel Joinery\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "a61877f7a17207c7be0a62a463c3824b0a9b195c38099d27188aedd84a846064",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"on Friday afternoons\",\"quote\":\"on Friday afternoons\",\"confidence\":0.9},{\"predicate\":\"title\",\"object\":\"manager\",\"quote\":\"manager\",\"confidence\":0.6}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "8de0c54f054f3b0ca76d316e0d4099bdc91f7d2d69394ac1875cc5c2c30cf0f2",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Bluebell Bikes\",\"quote\":\"Bluebell Bikes\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Gdansk\",\"quote\":\"Gdansk\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"marketing coordinator\",\"quote\":\"marketing coordinator\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "03815549ec59e7484a9dc955669141024af4388be91881b841d53e0a9e1bcfff",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "0e4c75885d40d8efd40fda2151249ddcb16a4c4b066446babd314824c458b1d9",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"operations lead\",\"quote\":\"operations lead\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Pinecone Plumbing\",\"quote\":\"Pinecone Plumbing\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"3 people\",\"quote\":\"3 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "840baf7864db7518e3372733733d3615060ba93a8a8be11112b3fb9a10efa066",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "71aa757af61185b8158731233fcebec6af1da8cb6334f378fa4c3aea55ead473",
+  "text": "{\"facts\":[{\"predicate\":\"team_size\",\"object\":\"4 people\",\"quote\":\"4 people\",\"confidence\":0.9},{\"predicate\":\"preferred_contact_time\",\"object\":\"after 3pm\",\"quote\":\"after 3pm\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Gullwing Courier\",\"quote\":\"Gullwing Courier\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Porto\",\"quote\":\"Porto\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2bf5df3cea98cd702438425950e21ae735b2f14da36fbb8478ee823205b0db08",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "36c974bbf2b31af529a4e68fd3e1721615d68ac03120415b810596377fee18f2",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"co-founder\",\"quote\":\"co-founder\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$150 a month\",\"quote\":\"$150 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "7f281d5c6272d6e4ac5d7430b526e7924d5cbaf6bd7d66d7b3d0a6f99874d5a4",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"finance director\",\"quote\":\"finance director\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Quill and Anvil\",\"quote\":\"Quill and Anvil\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "7adefed663e62a1e8d0998dd55201e0f1aae7f82d1c53bf338843e79cef819f8",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"on Tuesday mornings\",\"quote\":\"on Tuesday mornings\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "a6dcecbec94430d77a01147ceaa227a9cb2a23d1b5f830832ab113878b0f75f5",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Velvet Anchor Salon\",\"quote\":\"Velvet Anchor Salon\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Ghent\",\"quote\":\"Ghent\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"head of sales\",\"quote\":\"head of sales\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "1ae31cf1ccb7bf8c09af175f245eb1fa62193a670949ac1f16903fce4b8e8486",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "9174e3e013d0fa3187e159b6b16d5201f1aa6deded52ed82f2cb9e77941b90fb",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Thistle Accounting\",\"quote\":\"Thistle Accounting\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"12 people\",\"quote\":\"12 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "840baf7864db7518e3372733733d3615060ba93a8a8be11112b3fb9a10efa066",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "c729cf585ca9565bac5e3a38002a353b15b4035257a539ec11b914afee9e467d",
+  "text": "{\"facts\":[{\"predicate\":\"team_size\",\"object\":\"25 staff\",\"quote\":\"25 staff\",\"confidence\":0.9},{\"predicate\":\"preferred_contact_time\",\"object\":\"after lunch on weekdays\",\"quote\":\"after lunch on weekdays\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Saltmarsh Print\",\"quote\":\"Saltmarsh Print\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Turin\",\"quote\":\"Turin\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2bf5df3cea98cd702438425950e21ae735b2f14da36fbb8478ee823205b0db08",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "851d1d6e9a6bdbec3b273f56e7307f1489961623bd518657d0a87a5fc23957b2",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$450 a month\",\"quote\":\"$450 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "cb5d6e79d5a148c23d1bef8e29517ed38baec72b2dafa3374ec752dca855e364",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"co-founder\",\"quote\":\"co-founder\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Moonrise Gardens\",\"quote\":\"Moonrise Gardens\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "bf518ffffd40367e0c776ccb8c06d5781a33c2d67170e80a06075ba225360865",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"on Friday afternoons\",\"quote\":\"on Friday afternoons\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "cb76bc12385e87597f41e2219b05e52ee995d739bb04d18278e72f3854ee4784",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"unknown\",\"quote\":\"unknown\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Lyon\",\"quote\":\"Lyon\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"office manager\",\"quote\":\"office manager\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "eaa96ff328d4d35fef050b6b2c0b6eda78248eee145aaae86a6b17950e01a824",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "b1fb07d379a6bb793240aef05ca856c3bd0df85c2cc3c6c633d01e32ccae28db",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"marketing coordinator\",\"quote\":\"marketing coordinator\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Bluebell Bikes\",\"quote\":\"Bluebell Bikes\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"3 people\",\"quote\":\"3 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "840baf7864db7518e3372733733d3615060ba93a8a8be11112b3fb9a10efa066",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "f5efb64956227ac13b09c788aa9e8259daf88a03aeb254c9465c2d337d650c26",
+  "text": "{\"facts\":[{\"predicate\":\"team_size\",\"object\":\"4 people\",\"quote\":\"4 people\",\"confidence\":0.9},{\"predicate\":\"preferred_contact_time\",\"object\":\"after 3pm\",\"quote\":\"after 3pm\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Pinecone Plumbing\",\"quote\":\"Pinecone Plumbing\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Cork\",\"quote\":\"Cork\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2bf5df3cea98cd702438425950e21ae735b2f14da36fbb8478ee823205b0db08",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "795edf1059b65e9d0eb728596998b53abe2a37174530218b2c040bf6ed79d7e9",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"general manager\",\"quote\":\"general manager\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$150 a month\",\"quote\":\"$150 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "d5f3192ad07850ac8bf7af64869b3d4ffe00bd127a800182a4fff3ae550982a9",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Lumen Loom\",\"quote\":\"Lumen Loom\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "056dfd0c648d5a7a661bd652c52b51172d1f62f244c0be4fa9237280fa5c42da",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"on Tuesday mornings\",\"quote\":\"on Tuesday mornings\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "ea517bee5fb772698815f121d5a5d78c6c3d7fabefd78994460df9db1fb351ba",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Quill and Anvil\",\"quote\":\"Quill and Anvil\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Leeds\",\"quote\":\"Leeds\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"finance director\",\"quote\":\"finance director\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "1dde4166fd1e05643d2c298432be52106c0ea9dd081ce795f4475be7a17cfead",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "6d7288cd04fbc318e3f6836f191e90c34a25f00bb77aef6f994e536d29a99211",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"head of sales\",\"quote\":\"head of sales\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Velvet Anchor Salon\",\"quote\":\"Velvet Anchor Salon\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"12 people\",\"quote\":\"12 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "840baf7864db7518e3372733733d3615060ba93a8a8be11112b3fb9a10efa066",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "0b180ee959a76bc3994c312f7aaf6eb5766f6d876df8796d6469a773c98fe4a8",
+  "text": "{\"facts\":[{\"predicate\":\"team_size\",\"object\":\"25 staff\",\"quote\":\"25 staff\",\"confidence\":0.9},{\"predicate\":\"preferred_contact_time\",\"object\":\"after lunch on weekdays\",\"quote\":\"after lunch on weekdays\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Thistle Accounting\",\"quote\":\"Thistle Accounting\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Bergen\",\"quote\":\"Bergen\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2bf5df3cea98cd702438425950e21ae735b2f14da36fbb8478ee823205b0db08",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "d6a7e91825656b6d69832d8f202f333d193bc1476def3d4556aef798d7fd838a",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"practice manager\",\"quote\":\"practice manager\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$450 a month\",\"quote\":\"$450 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "7969c23c109bf89acd2a1743b84a974a6d33273d8f6f2ba6aeb1b4a19a36c165",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"general manager\",\"quote\":\"general manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Harbor Lantern Tours\",\"quote\":\"Harbor Lantern Tours\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2d3055075cf9c79c990c3eee678d2df30446a74cf97a8fe90adc150bdbcd758a",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"on Friday afternoons\",\"quote\":\"on Friday afternoons\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "06fe4cbea79a31698f18d94a7320ca21cba114d82a770a473d43872f4c300c96",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Moonrise Gardens\",\"quote\":\"Moonrise Gardens\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Aarhus\",\"quote\":\"Aarhus\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"co-founder\",\"quote\":\"co-founder\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "0e5c66e7cffd45f293b8cc6138d703e1a184922a098a23ae4baf62666a267e8c",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "f4f9dba2ec165df0d106bef90e8f73aba0bf310bf956682c15ae64a9ff28904d",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"office manager\",\"quote\":\"office manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Kestrel Joinery\",\"quote\":\"Kestrel Joinery\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"3 people\",\"quote\":\"3 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "840baf7864db7518e3372733733d3615060ba93a8a8be11112b3fb9a10efa066",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "44c6e7ad445742ed3766fdc9d6ed803ae57f69affb4e1b41635ff2291853da41",
+  "text": "{\"facts\":[{\"predicate\":\"team_size\",\"object\":\"4 people\",\"quote\":\"4 people\",\"confidence\":0.9},{\"predicate\":\"preferred_contact_time\",\"object\":\"after 3pm\",\"quote\":\"after 3pm\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Bluebell Bikes\",\"quote\":\"Bluebell Bikes\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Gdansk\",\"quote\":\"Gdansk\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2bf5df3cea98cd702438425950e21ae735b2f14da36fbb8478ee823205b0db08",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "ab0c777269467ba729c1151fd6901a62fa84a1e445a88254e560d3e42a44f264",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"operations lead\",\"quote\":\"operations lead\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$150 a month\",\"quote\":\"$150 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "09fc22811f39c4db12e4fe377644dbbb2d5d23a2a22ea6aa37c6473d8fc8dd90",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"practice manager\",\"quote\":\"practice manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Brightside Tutoring\",\"quote\":\"Brightside Tutoring\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "e6c87476fdc28923a8a46cb03dc540874416c4a6c4ac8defc98d1769908a13bf",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"on Tuesday mornings\",\"quote\":\"on Tuesday mornings\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "69e5be6f5cc26881dc39badb3b2227795b1de5033ebf1a0f4dd463ea8c752451",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Lumen Loom\",\"quote\":\"Lumen Loom\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Valencia\",\"quote\":\"Valencia\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "124e967b7af5fef8a490763c936e502cbc9c95d4dd8ee9c5e5a4d11e54677fc1",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"operations lead\",\"quote\":\"operations lead\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Saltmarsh Print\",\"quote\":\"Saltmarsh Print\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Bergen\",\"quote\":\"Bergen\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "8c61e3937a409dd4b6d9a21617605f432fcb0c2aebc7d979227db212b32cfa0c",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"head of sales\",\"quote\":\"head of sales\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Bluebell Bikes\",\"quote\":\"Bluebell Bikes\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Porto\",\"quote\":\"Porto\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "f46da88d24300f74603a0084ab5fec3c45681ed0adac1bed0ebd988c9e0c0947",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"co-founder\",\"quote\":\"co-founder\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Quill and Anvil\",\"quote\":\"Quill and Anvil\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Leeds\",\"quote\":\"Leeds\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "988ad20b3ee516f2a528635f2d9118b5a04cded71dc62d649b5f2f04c2509b81",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Harbor Lantern Tours\",\"quote\":\"Harbor Lantern Tours\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "158657d55d12beafa81808819f16102a8543566c05d5d818d7345f570efa7826",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "efa08250eaa63370f537cdd9f72ce254737ab482e34a9d92c2978d092edb2551",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "7f5cfb11511eb0c355f1e0cca9a0cf61edb038fc6dc66041d8d0bb6e8600d0e5",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"office manager\",\"quote\":\"office manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Kestrel Joinery\",\"quote\":\"Kestrel Joinery\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"4 people\",\"quote\":\"4 people\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "14178532c7fca0322ae871e0b2cddcebc919add07affc1c302f7c0b746f135a6",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after lunch on weekdays\",\"quote\":\"after lunch on weekdays\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Leeds\",\"quote\":\"Leeds\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "56ebd873d32b1fe6ab65c0df1735537baa2333d588ed3365f3161f453f078333",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9},{\"predicate\":\"title\",\"object\":\"manager\",\"quote\":\"manager\",\"confidence\":0.6}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2d58e1801ffcc7560b996eaeb31cfe3f22bed602c55d34116f9390d085442486",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Porto\",\"quote\":\"Porto\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"general manager\",\"quote\":\"general manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Harbor Lantern Tours\",\"quote\":\"Harbor Lantern Tours\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"7 employees\",\"quote\":\"7 employees\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "7da2f336833b35d0506c55fca0d63a9e8a80b4bd609041e8e1274f3e42829cf0",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"practice manager\",\"quote\":\"practice manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Brightside Tutoring\",\"quote\":\"Brightside Tutoring\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"12 people\",\"quote\":\"12 people\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "02c735904248912d88e4662fe2dfa3f195ca6143082fb21be84a75722a263917",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after 3pm\",\"quote\":\"after 3pm\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Cork\",\"quote\":\"Cork\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "8cd5c91047930b7b2a2c68604a96bfaf7f50072545c02f781b1790cfada1ff83",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"marketing coordinator\",\"quote\":\"marketing coordinator\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "387852e8f14a45e9b38dc76823b9343a374a7493c50775de11a39a0a0e7cc0b8",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Ghent\",\"quote\":\"Ghent\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"head of sales\",\"quote\":\"head of sales\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Marrow and Finch\",\"quote\":\"Marrow and Finch\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"25 staff\",\"quote\":\"25 staff\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "2fbaa568130ed18e2d4f313b3c64697a0ea62be0bc16940303acf33d4e93adbc",
+  "text": "{\"facts\":[{\"predicate\":\"company\",\"object\":\"Copperleaf Studio\",\"quote\":\"Copperleaf Studio\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"7 employees\",\"quote\":\"7 employees\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "5fbd61ee6af564829ddf08586bb735971b56f5be52ae232f64ad65ba0e5a900d",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after lunch on weekdays\",\"quote\":\"after lunch on weekdays\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Leeds\",\"quote\":\"Leeds\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "636f0c36b34b88cd415ec722cd53f56f1fd08d02d5f319393319007571fc1cd3",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "00d3724f17cad5716c78b51d42f978d09a397e1ef652d0af514d68b7131cac96",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Porto\",\"quote\":\"Porto\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"general manager\",\"quote\":\"general manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Gullwing Courier\",\"quote\":\"Gullwing Courier\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"3 people\",\"quote\":\"3 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "44abdbd238f515b20f5719f8e93f47794333ae8d40d6214ed7db8e5e74996435",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"practice manager\",\"quote\":\"practice manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Saltmarsh Print\",\"quote\":\"Saltmarsh Print\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"25 staff\",\"quote\":\"25 staff\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "82cbe4070a2b710a663746e98ab298493d2982640f9ba1eb20e654f01956890a",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after 3pm\",\"quote\":\"after 3pm\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Cork\",\"quote\":\"Cork\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "46f1d18d9f9338de118fcbe0b37b66fb1992a37bf5a39385699e35524d61ab20",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"marketing coordinator\",\"quote\":\"marketing coordinator\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "511f59efbf7bf932f89bb828bd06f4679d8e9247bdb32b525e9b4c9ef34c465d",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Ghent\",\"quote\":\"Ghent\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"head of sales\",\"quote\":\"head of sales\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Velvet Anchor Salon\",\"quote\":\"Velvet Anchor Salon\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"9 employees\",\"quote\":\"9 employees\",\"confidence\":0.9},{\"predicate\":\"title\",\"object\":\"manager\",\"quote\":\"manager\",\"confidence\":0.6}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "f9545ed11aecfe44779d896e8c1fab620a2d41061238b71b2c6d1541fd0454e9",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"office manager\",\"quote\":\"office manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Kestrel Joinery\",\"quote\":\"Kestrel Joinery\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"3 people\",\"quote\":\"3 people\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "14178532c7fca0322ae871e0b2cddcebc919add07affc1c302f7c0b746f135a6",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after lunch on weekdays\",\"quote\":\"after lunch on weekdays\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Leeds\",\"quote\":\"Leeds\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "314506e8a8830767c9533bf845b91cb361029f2bf1f2cb060472d91b0cbcbdea",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "a8b44496ef838312a4aefd2c75e39e4a26aad175b08c04cdba96cf59db29366a",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Porto\",\"quote\":\"Porto\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"general manager\",\"quote\":\"general manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Harbor Lantern Tours\",\"quote\":\"Harbor Lantern Tours\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"4 people\",\"quote\":\"4 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "0ca08857c4e7f8f201d1197a129f85a9082147242490c12973fecf1e3b82f378",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"practice manager\",\"quote\":\"practice manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Brightside Tutoring\",\"quote\":\"Brightside Tutoring\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"9 employees\",\"quote\":\"9 employees\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "02c735904248912d88e4662fe2dfa3f195ca6143082fb21be84a75722a263917",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after 3pm\",\"quote\":\"after 3pm\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Cork\",\"quote\":\"Cork\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "1cb0c5acb641af7b6b2c22b5b00095a693bcb68cb94ac0cf04e229dbb2c0c4a8",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"marketing coordinator\",\"quote\":\"marketing coordinator\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "ac596216725b249c4741c74da22bee52b518dd36a6688322ac785bf0b9cb71a1",
+  "text": "{\"facts\":[{\"predicate\":\"city\",\"object\":\"Ghent\",\"quote\":\"Ghent\",\"confidence\":0.9},{\"predicate\":\"role\",\"object\":\"head of sales\",\"quote\":\"head of sales\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Marrow and Finch\",\"quote\":\"Marrow and Finch\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"12 people\",\"quote\":\"12 people\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "ce8a98f9f4809a9afa6b9cf839c0abd729276b95b88e21923cb2126e0ba41d2b",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"office manager\",\"quote\":\"office manager\",\"confidence\":0.9},{\"predicate\":\"company\",\"object\":\"Copperleaf Studio\",\"quote\":\"Copperleaf Studio\",\"confidence\":0.9},{\"predicate\":\"team_size\",\"object\":\"4 people\",\"quote\":\"4 people\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$300 a month\",\"quote\":\"$300 a month\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "5fbd61ee6af564829ddf08586bb735971b56f5be52ae232f64ad65ba0e5a900d",
+  "text": "{\"facts\":[{\"predicate\":\"preferred_contact_time\",\"object\":\"after lunch on weekdays\",\"quote\":\"after lunch on weekdays\",\"confidence\":0.9},{\"predicate\":\"city\",\"object\":\"Leeds\",\"quote\":\"Leeds\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "900f9686db71bfc70f96b3d2be766c6fec84a65a91a432ceffdccac6aaf5f242",
+  "text": "{\"facts\":[]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ },
+ {
+  "hash": "e722709cd012ac0b684b49c39c48f4cacee0a65e30c1ca0467a3ac834bd3f166",
+  "text": "{\"facts\":[{\"predicate\":\"role\",\"object\":\"owner\",\"quote\":\"owner\",\"confidence\":0.9},{\"predicate\":\"budget\",\"object\":\"$1,200 per quarter\",\"quote\":\"$1,200 per quarter\",\"confidence\":0.9}]}",
+  "usage": {
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "cacheReadTokens": 0,
+   "cacheWriteTokens": 0
+  }
+ }
+]

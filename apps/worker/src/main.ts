@@ -1,6 +1,7 @@
 import { createPool, ping } from "@mycrm/db";
 import { createCaptureRouter, pgCaptureStore, runReleaseTick, runResolveTick, runSyncTick } from "@mycrm/api/capture";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, NotAdmittedError, resolveReleasedItem } from "@mycrm/api/entity-resolution";
+import { runPlaybookReviewTick } from "@mycrm/api/memory";
 import { runBackfillTick } from "@mycrm/api/onboarding";
 import { runDealProposeTick } from "@mycrm/api/records";
 import { loadWorkerConfig } from "./config";
@@ -40,8 +41,9 @@ const releaseStore = pgCaptureStore(
 jobs.push({ name: "capture-release", run: () => runReleaseTick({ pool, store: releaseStore }) });
 jobs.push({ name: "capture-resolve", run: () => runResolveTick({ pool, store: releaseStore }) });
 jobs.push({ name: "deal-propose", run: () => runDealProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
+jobs.push({ name: "memory-review", run: () => runPlaybookReviewTick(pool, ai, { report: (line) => console.warn(line) }) });
 
-const tick = createTick(jobs, (job, err) => console.error(job, err));
+const tick =createTick(jobs, (job, err) => console.error(job, err));
 await tick();
 setInterval(() => void tick(), 60_000);
 console.warn("worker ready");
