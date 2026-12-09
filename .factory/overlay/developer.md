@@ -1,4 +1,4 @@
-# mycrm rules for the developer (and debugger)
+# mycrm rules for the developer
 
 These come from fix rounds on day 1. Check each one before you open the PR.
 
