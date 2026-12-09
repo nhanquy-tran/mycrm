@@ -9,12 +9,12 @@ The database SHALL have a `memory_reviews` table owned by `memory` with `workspa
 - **THEN** RLS is enabled and forced, the audit trigger and the primary key exist, an unknown `status` violates a check, and both the update and the delete fail with SQLSTATE 42501
 
 ### Requirement: MEM-51 The review sends the week's facts as data and keeps only valid changes
-`runPlaybookReview` SHALL send the router task `memory.review` (mid tier) at most 50 `ai` facts recorded in the last 7 days, each as id, predicate and object, with the current playbook, only as the task's data input; it MUST keep a change only when its section is `audience`, `approach` or `stages`, its trimmed body is 1 to 2000 characters and differs from the current body, and it cites 1 to 5 fact ids that were in the input.
+`runPlaybookReview` SHALL send the router task `memory.review` (mid tier) at most 50 active (not retired) `ai` facts recorded in the last 7 days, each as id, predicate and object, with the current playbook, only as the task's data input; it MUST keep a change only when its section is `audience`, `approach` or `stages`, its trimmed body is 1 to 2000 characters and differs from the current body, and it cites 1 to 5 fact ids that were in the input.
 
 #### Scenario: MEM-51 valid changes become proposals and invalid ones are dropped
-- **GIVEN** workspace A with three `ai` facts from this week, one from eight days ago, and a recorded provider answer with one valid change, one for section `pricing`, one citing an unknown fact id and one with a blank body
+- **GIVEN** workspace A with three `ai` facts from this week, one from eight days ago, one from this week that a person corrected (retired), and a recorded provider answer with one valid change, one for section `pricing`, one citing an unknown fact id and one with a blank body
 - **WHEN** `runPlaybookReview` runs
-- **THEN** the prompt holds the three facts and not the old one, mail text appears only inside the data wrapper, exactly one proposal exists, and the review row is `done` with `proposed` 1
+- **THEN** the prompt holds the three facts and neither the old nor the corrected one, mail text appears only inside the data wrapper, exactly one proposal exists, and the review row is `done` with `proposed` 1
 
 #### Scenario: MEM-51 a week without facts makes no model call
 - **GIVEN** workspace A with no fact recorded in the last 7 days
@@ -35,12 +35,12 @@ Each kept change MUST become one `pending` `settings` proposal through `createPr
 - **THEN** the provider is not called, no proposal exists and the review row is `skipped` with code `not_admitted`
 
 ### Requirement: MEM-53 Approving a proposal appends a playbook version unless a person edited since
-The `settings` approval handler registered by `registerPlaybookHandler` SHALL, for payload kind `memory.playbook`, append the proposed body as the next version through `savePlaybookSection` with the approver as actor when the section's current version equals `baseVersion`, and otherwise MUST write nothing and throw `StaleProposalError` with code `playbook-changed`; any other kind or a malformed payload MUST fail the approval and leave the proposal pending.
+The `settings` approval handler registered by `registerPlaybookHandler` SHALL, for payload kind `memory.playbook`, append the proposed body as the next version through `savePlaybookSection` with the approver as actor when the section's current version equals `baseVersion` on the approval's transaction, and otherwise MUST write nothing and throw `StaleProposalError` with code `playbook-changed`; any other kind or a malformed payload MUST fail the approval and leave the proposal pending.
 
 #### Scenario: MEM-53 approval writes the next version
 - **GIVEN** a pending `memory.playbook` proposal for section `approach` with `baseVersion` 2 and the section at version 2
-- **WHEN** an admin approves it through the proposals route
-- **THEN** version 3 of `approach` holds the proposed body with the admin as actor, and the proposal is `done`
+- **WHEN** an admin approves it through the proposals route, and in a second case the handler runs on a client whose transaction is then rolled back
+- **THEN** after the route version 3 of `approach` holds the proposed body with source `person` and the admin as actor and the proposal is `done`, and after the rollback the section is still at version 2 and no advisory lock on it is held
 
 #### Scenario: MEM-53 a person's edit since the proposal makes it stale
 - **GIVEN** a pending proposal with `baseVersion` 2 and the section edited by a person to version 3
@@ -48,12 +48,12 @@ The `settings` approval handler registered by `registerPlaybookHandler` SHALL, f
 - **THEN** the first answers 409 `stale` with reason `playbook-changed`, the proposal is `rejected` and the section stays at version 3, and the second answers 503 `handler_failed` with the proposal still `pending`
 
 ### Requirement: MEM-54 A weekly job reviews each workspace once a week
-`runPlaybookReviewTick` SHALL claim a `memory_reviews` row for the current UTC week with a single `insert ... on conflict` statement, review at most 10 workspaces per tick, review a workspace again only when its row is `failed` with fewer than 3 attempts, and MUST NOT let two concurrent ticks review the same workspace and week.
+`runPlaybookReviewTick` SHALL claim the current UTC week's row with one `insert ... on conflict` statement, list workspaces only through the security-definer function `list_review_workspaces`, which MUST return at most 10 workspace ids and nothing else, review a workspace again only when its row is `failed` with fewer than 3 attempts or stale `running`, never claim a `done` or `skipped` row, and MUST NOT let two concurrent ticks review the same workspace and week.
 
 #### Scenario: MEM-54 two concurrent ticks review a workspace once
-- **GIVEN** workspaces A and B with no review row this week, and a recorded provider
-- **WHEN** two ticks run at the same time, and a third runs afterwards
-- **THEN** each workspace has one review row for this week, the provider was called once per workspace with facts, and the third tick calls it for neither
+- **GIVEN** workspaces A and B with no review row this week, workspace C with a `done` row this week, and a recorded provider
+- **WHEN** `list_review_workspaces` is called as `mycrm_app` with no tenant set, two ticks run at the same time, a third runs afterwards, and a job-mode claim is tried for C
+- **THEN** the function returns only uuid ids (A and B, not C) and `public` cannot execute it, each workspace has one review row for this week, the provider was called once per workspace with facts, the third tick calls it for neither, and the claim for C returns no row and C's row is unchanged
 
 ### Requirement: MEM-55 An admin can run the review now
 `POST /playbook/review` SHALL run `runPlaybookReview` for the session's workspace for an admin and answer 200 with the review status and the number of proposals; it MUST answer 401 without a session, 403 for a member or viewer, 409 `already_running` while another run holds the claim, and 503 `unavailable` for a database or provider failure, and it MUST take the workspace from the session only.

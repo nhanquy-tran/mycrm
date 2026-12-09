@@ -6,6 +6,8 @@ Feature: F-08
 Requirement IDs: MEM-50..59
 Implements #178
 
+Assumed from #177: memory exports `savePlaybookSection(client, { section, body, expectedVersion, actorId })`, which runs on the passed client inside the caller's transaction (it takes the section's advisory lock there and never begins or commits), records source `person` with that actor, and returns the new version or a `version_conflict` result when the current version differs from the expected one. If #177 lands with another shape, the builder adapts the handler call, not this behaviour.
+
 # Weekly "what I learned" review proposes playbook changes for approval
 
 ## Why
@@ -14,7 +16,7 @@ US-0805: an owner wants memory to improve itself under their control. ADR-0006 l
 
 ## What changes
 
-- Migration `packages/db/migrations/NNNN_memory_reviews.sql` (`NNNN` = next free number on main): table `memory_reviews` (owner: memory), one row per workspace and week.
+- Migration `packages/db/migrations/NNNN_memory_reviews.sql` (`NNNN` = next free number on main): table `memory_reviews` (owner: memory), one row per workspace and week, and the security-definer function `list_review_workspaces(week date)` that gives the weekly job at most 10 workspace ids due for review (the job runs with no tenant set, and `workspaces` has forced RLS).
 - Router task `memory.review` (mid tier, non-essential, autonomy `settings`) declared in memory.
 - `runPlaybookReview` (exported by memory): gathers facts and playbook, runs the task, validates the output, and stores one proposal per change with `createProposal`.
 - `runPlaybookReviewTick` (exported by memory): the weekly job, called from the worker.
