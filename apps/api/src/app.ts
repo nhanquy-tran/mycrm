@@ -13,12 +13,15 @@ import {
   type SessionContext,
 } from "./capabilities/workspaces";
 
+import type { AuditStore } from "./capabilities/audit";
+
 export type AppEnv = { Variables: { session: SessionContext } };
 
 export type Deps = {
   dbReady: () => Promise<boolean>;
   workspaces?: { pool: pg.Pool; session: SessionConfig; mode?: Mode };
   google?: GoogleDeps;
+  audit?: { store?: AuditStore };
   routes?: (app: Hono<AppEnv>) => void;
 };
 

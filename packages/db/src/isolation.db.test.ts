@@ -27,6 +27,14 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  audit_events: async (c, workspaceId) => {
+    const r = await c.query<{ id: string }>(
+      `insert into audit_events (workspace_id, actor_kind, operation, table_name, row_id)
+       values ($1, 'system', 'insert', 'workspaces', $1::text) returning id`,
+      [workspaceId],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(

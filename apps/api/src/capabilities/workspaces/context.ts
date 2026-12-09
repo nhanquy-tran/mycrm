@@ -1,4 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- actor is unused until implemented */
 import type pg from "pg";
+import type { Actor } from "@mycrm/shared";
 
 export type { WorkspaceRole } from "@mycrm/shared";
 
@@ -39,11 +41,16 @@ export async function withWorkspace<T>(
   pool: pg.Pool,
   workspaceId: string,
   fn: (client: pg.PoolClient) => Promise<T>,
+  _actor?: Actor,
 ): Promise<T> {
   if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
   return inTransaction(pool, workspaceId, fn);
 }
 
-export async function withAppRole<T>(pool: pg.Pool, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function withAppRole<T>(
+  pool: pg.Pool,
+  fn: (client: pg.PoolClient) => Promise<T>,
+  _actor?: Actor,
+): Promise<T> {
   return inTransaction(pool, null, fn);
 }
