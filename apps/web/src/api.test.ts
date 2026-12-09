@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient } from "./api";
+import { createApiClient, createRecordsApi } from "./api";
 
 const me: MeResponse = {
   user: { id: "u1", email: "ana@acme.test", displayName: "Ana" },
@@ -68,5 +68,49 @@ describe("api client", () => {
       expect(String(url)).toBe("/api/audit?actorKind=system&table=invitations&before=c1&limit=50");
       expect(init?.credentials).toBe("same-origin");
     }
+  });
+
+  it("REC-11 the records client maps list, get, create and update responses and never throws", async () => {
+    const stamp = "2026-12-01T00:00:00.000Z";
+    const id = "11111111-1111-4111-8111-111111111111";
+    const contact = { id, companyId: null, firstName: "Ana", lastName: null, email: null, phone: null, title: null, createdAt: stamp, updatedAt: stamp };
+    const company = { id, name: "Acme", domain: null, createdAt: stamp, updatedAt: stamp };
+    const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ contacts: [contact], next: "c2" }, 200))
+      .mockResolvedValueOnce(json({ companies: [company], next: null }, 200))
+      .mockResolvedValueOnce(json(contact, 200))
+      .mockResolvedValueOnce(json({ error: "not_found" }, 404))
+      .mockResolvedValueOnce(json(contact, 201))
+      .mockResolvedValueOnce(json({ error: "invalid_request" }, 400))
+      .mockResolvedValueOnce(json({ error: "conflict" }, 409))
+      .mockResolvedValueOnce(json(company, 200))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createRecordsApi(fetchFn);
+
+    expect(await api.listContacts("c1")).toEqual({ kind: "ok", value: { items: [contact], next: "c2" } });
+    expect(await api.listCompanies()).toEqual({ kind: "ok", value: { items: [company], next: null } });
+    expect(await api.getContact(id)).toEqual({ kind: "ok", value: contact });
+    expect(await api.getContact(id)).toEqual({ kind: "not_found" });
+    expect(await api.createContact({ firstName: "Ana" })).toEqual({ kind: "ok", value: contact });
+    expect((await api.createContact({ firstName: "" })).kind).toBe("error");
+    expect((await api.createCompany({ name: "Acme" })).kind).toBe("error");
+    expect(await api.updateCompany(id, { domain: "acme.com" })).toEqual({ kind: "ok", value: company });
+    expect((await api.updateContact(id, { lastName: "Lee" })).kind).toBe("error");
+    expect((await api.listContacts()).kind).toBe("error");
+
+    const calls = fetchFn.mock.calls;
+    expect(calls).toHaveLength(10);
+    for (const [, init] of calls) expect(init?.credentials).toBe("same-origin");
+    expect(String(calls[0]?.[0])).toContain("/api/records/contacts");
+    expect(String(calls[0]?.[0])).toContain("c1");
+    expect(String(calls[1]?.[0])).toContain("/api/records/companies");
+    expect(String(calls[2]?.[0])).toContain(`/api/records/contacts/${id}`);
+    expect(calls[4]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(calls[4]?.[1]?.body))).toEqual({ firstName: "Ana" });
+    expect(String(calls[7]?.[0])).toContain(`/api/records/companies/${id}`);
+    expect(calls[7]?.[1]?.method).toBe("PATCH");
   });
 });
