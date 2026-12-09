@@ -192,8 +192,12 @@ describe.skipIf(!enabled)("review queue (database)", () => {
     expect(p3.nextCursor).toBeNull();
     const all = [...p1.items, ...p2.items, ...p3.items];
     expect(new Set(all.map((i) => i.id)).size).toBe(5);
-    const keys = all.map((i) => `${i.createdAt}|${i.id}`);
-    expect([...keys].sort().reverse()).toEqual(keys);
+    // created_at has microseconds; createdAt (ISO) only milliseconds, so compare with the database order
+    const ordered = await pool.query<{ id: string }>(
+      "select id from review_items where workspace_id = $1 order by created_at desc, id desc",
+      [a],
+    );
+    expect(all.map((i) => i.id)).toEqual(ordered.rows.map((r) => r.id));
     expect(typeof all[0]?.confidence).toBe("number");
 
     const connect = vi.fn();
