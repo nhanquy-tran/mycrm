@@ -30,6 +30,7 @@ import { factCorrectionRoutes, factsRoutes, playbookRoutes, playbookReviewRoutes
 import { customisationRoutes, type CustomisationDeps } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 import { askRoutes, type AskDeps } from "./capabilities/ask";
+import { meetingRoutes, type MeetingDeps } from "./capabilities/meetings";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -51,6 +52,7 @@ export type Deps = {
   memory?: PlaybookDeps;
   customisation?: CustomisationDeps;
   captureExclusions?: ExclusionStore;
+  meetings?: MeetingDeps;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
@@ -104,6 +106,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", factsRoutes(deps.workspaces.pool));
     app.route("/", customisationRoutes(deps.workspaces.pool, deps.customisation));
     app.route("/", factCorrectionRoutes(deps.workspaces.pool));
+    app.route("/", meetingRoutes(deps.workspaces.pool, deps.meetings));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);
