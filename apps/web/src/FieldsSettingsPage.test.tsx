@@ -23,7 +23,7 @@ function stub(initial: Partial<Store> = {}, over: Partial<CustomisationApi> = {}
   const store: Store = { contacts: [], companies: [], deals: [], ...initial };
   const api: CustomisationApi = {
     listFields: vi.fn(async (object: CustomFieldObject) => ({ kind: "ok" as const, value: [...store[object]] })),
-    createField: vi.fn(async (input) => {
+    createField: vi.fn(async (input: Parameters<CustomisationApi["createField"]>[0]) => {
       const created = def({ key: input.key, label: input.label, type: input.type, choices: input.choices ?? null, object: input.object });
       store[input.object].push(created);
       return { kind: "ok" as const, value: created };
@@ -57,7 +57,7 @@ describe("FieldsSettingsPage", () => {
   it("CUS-11 the page and the link by role", async () => {
     const admin = stub({ contacts: [def({ key: "tier" })] });
     render(<FieldsSettingsPage role="admin" customisation={admin} />);
-    expect(await screen.findByText("tier")).toBeTruthy();
+    expect((await screen.findAllByText("tier")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Only admins can manage fields.")).toBeNull();
     cleanup();
     render(<WorkspaceHeader me={meAs("admin")} onSignOut={vi.fn(async () => {})} />);

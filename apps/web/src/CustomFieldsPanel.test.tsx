@@ -210,7 +210,7 @@ describe("record pages with custom fields", () => {
     cleanup();
 
     open(`/companies/${ID_COMPANY}`, "member");
-    expect(await screen.findByText("Acme Corp")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Acme Corp" })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
     expect(screen.queryByRole("region", { name: "Custom fields" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Add fields" })).toBeNull();
@@ -222,10 +222,10 @@ describe("record pages with custom fields", () => {
     cleanup();
 
     open(`/deals/${ID_DEAL}`, "member");
-    expect(await screen.findByText("Big renewal")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Big renewal" })).toBeTruthy();
     const dealBox = within(await region());
     expect((await dealBox.findByRole("alert")).textContent).toContain("mycrm is unavailable");
     expect(dealBox.getByRole("button", { name: "Retry" })).toBeTruthy();
-    expect(screen.getByText("Big renewal")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Big renewal" })).toBeTruthy();
   });
 });
