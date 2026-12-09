@@ -47,7 +47,7 @@ A token endpoint error, a timeout (10 seconds) or a malformed response SHALL end
 ### Requirement: ONB-06 Reconnecting replaces and revokes the old token
 Connecting again for the same user and workspace SHALL replace the stored token in the same row and revoke the previous refresh token at Google. Two concurrent callbacks MUST end with one row.
 
-#### Scenario: ONB-06 reconnect revokes the superseded token
+#### Scenario: ONB-06 reconnect replaces the token and revokes the superseded one
 - **GIVEN** user U connected with refresh token `rt-old`
 - **WHEN** U connects again and receives `rt-new`, and two callbacks for U run concurrently
 - **THEN** there is one row for U and Google, it decrypts to a token from the latest exchange, and the stub received a revoke request for `rt-old`
