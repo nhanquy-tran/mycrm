@@ -13,11 +13,11 @@ US-0704: an admin wants nothing to leave the company without a person. `external
 
 ## What changes
 
-- `proposeSendMail` checks recipients and scope, calls `admit`, and stores a `send-mail` proposal with evidence.
-- `sendMailHandler` (the `external_send` handler, `payload.kind = 'send-mail'`, registered at start-up) checks that the approver is the sender, re-checks scope and recipients, then writes an `outbound_mail` row; it sends nothing.
+- `proposeSendMail` checks recipients and scope, calls `admit`, and stores a `send-mail` proposal with evidence plus an `awaiting` outbox row that alone holds the mail text.
+- `sendMailHandler` (the `external_send` handler, `payload.kind = 'send-mail'`, registered at start-up) checks that the approver is the sender, re-checks scope and recipients, then moves the outbox row to `queued`; it sends nothing.
 - `deliverQueued` (worker job) sends queued rows once through the `MailSender` interface; `GmailSender` is the real adapter, a fake is used in tests.
-- `connections` exports a scope check (backed by a narrow security-definer function) and the send scope constant; `records` exports a contact-email lookup.
-- Table `outbound_mail` and a proposed ADR-0012.
+- `connections` exports a scope check (backed by a narrow security-definer function) and the send scope constant; `records` exports a contact-email lookup. Both are injected into decisions by the api and worker entry points, so decisions imports neither.
+- Table `outbound_mail`, a redaction function that clears send-mail proposal summaries after 30 days, and a proposed ADR-0012.
 
 ## Out of scope
 
