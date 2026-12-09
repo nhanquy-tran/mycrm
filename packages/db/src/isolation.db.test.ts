@@ -131,6 +131,20 @@ const fixtures: IsolationFixtures = {
     ]);
     return r.rows[0]?.id;
   },
+  merge_suggestions: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const ids = await c.query<{ id: string }>(
+      "insert into contacts (workspace_id, first_name) values ($1, 'Iso'), ($1, 'Iso') returning id",
+      [workspaceId],
+    );
+    const [x, y] = ids.rows.map((r) => r.id).sort();
+    const r = await c.query<{ id: string }>(
+      "insert into merge_suggestions (workspace_id, contact_a, contact_b, score, reason) values ($1, $2, $3, 95, 'same_email') returning id",
+      [workspaceId, x, y],
+    );
+    return r.rows[0]?.id;
+  },
   entity_identities: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const k = await c.query<{ id: string }>("insert into contacts (workspace_id, first_name, email) values ($1, 'Iso', $2) returning id", [

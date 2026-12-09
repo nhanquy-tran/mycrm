@@ -5,6 +5,9 @@ type Queryable = Pick<pg.PoolClient, "query">;
 export type ContactMatch = { id: string; companyId: string | null };
 export type CompanyMatch = { id: string; domain: string | null };
 
+// stub for ENT-35: the developer lists every column that links to contacts and that mergeContacts moves
+export const CONTACT_LINKS: readonly { table: string; column: string }[] = [];
+
 export type NewContact = {
   workspaceId: string;
   firstName: string;
