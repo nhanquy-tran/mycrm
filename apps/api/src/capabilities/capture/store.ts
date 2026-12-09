@@ -24,6 +24,7 @@ export type ItemResolver = (workspaceId: string, itemId: string) => Promise<void
 export type CaptureStoreOptions = {
   resolver?: ItemResolver;
   isPermanent?: (err: unknown) => boolean;
+  isHeld?: (err: unknown) => boolean;
   backoffMs?: number[];
 };
 

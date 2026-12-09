@@ -3,7 +3,14 @@ import { evidenceTx, type EvidenceInput } from "../evidence";
 import { withWorkspace } from "../workspaces";
 import { readFields, type Field } from "./helpers";
 
-export type ApplyAiValueOptions = { admitted: boolean; client?: pg.PoolClient };
+// stub: the developer removes `admitted` and calls `admit` (DEC-20)
+export type ApplyAiValueOptions = { admitted?: boolean; client?: pg.PoolClient };
+
+export class NotAdmittedError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+  }
+}
 export type ApplyAiValueResult = { applied: boolean; reason?: "locked" };
 
 export type ApplyAiValue = (

@@ -12,7 +12,7 @@ const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 const system = { kind: "system", id: null } as const;
-const admitted = { admitted: true } as const;
+const admitted = {} as const;
 
 type Query = (sql: unknown, ...rest: unknown[]) => Promise<unknown>;
 
@@ -188,7 +188,7 @@ describe.skipIf(!enabled)("field locks (database)", () => {
       ws,
       async (t1) => {
         results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "CEO"), admitted));
-        results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "CTO"), { admitted: true, client: t1 }));
+        results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "CTO"), { client: t1 }));
       },
       system,
     );
@@ -214,8 +214,8 @@ describe.skipIf(!enabled)("field locks (database)", () => {
         pool,
         ws,
         async (client) => {
-          results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "A"), { admitted: true, client }));
-          results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "B"), { admitted: true, client }));
+          results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "A"), { client }));
+          results.push(await applyAiValue(pool, ws, ai("contacts", contact, "title", "B"), { client }));
           inside = ((await client.query("select title from contacts where id = $1", [contact])).rows[0] as { title: string | null }).title;
           throw sentinel;
         },
@@ -288,7 +288,6 @@ describe.skipIf(!enabled)("field locks (database)", () => {
     const auditBefore = await auditCount(ws);
 
     const calls = [
-      applyAiValue(pool, ws, ai("contacts", contact, "title", "X"), { admitted: false }),
       applyAiValue(pool, ws, ai("contacts", contact, "first_name", "Grace"), admitted),
       applyAiValue(pool, ws, ai("contacts", contact, "firstName", "  "), admitted),
       applyAiValue(pool, ws, ai("contacts", contact, "companyId", "nope"), admitted),
@@ -298,7 +297,7 @@ describe.skipIf(!enabled)("field locks (database)", () => {
     ];
     const settled = await Promise.allSettled(calls);
 
-    expect(settled.map((s) => s.status)).toEqual(Array(7).fill("rejected"));
+    expect(settled.map((s) => s.status)).toEqual(Array(6).fill("rejected"));
     expect(await count("select count(*) as n from field_values where workspace_id = $1", [ws])).toBe(evidenceBefore);
     expect(await auditCount(ws)).toBe(auditBefore);
     expect(await column("contacts", contact, "title")).toBe("Old");
