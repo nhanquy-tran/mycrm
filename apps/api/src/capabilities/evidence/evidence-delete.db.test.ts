@@ -54,8 +54,8 @@ describe.skipIf(!enabled)("evidence delete cascade (database)", () => {
           await c.query("release savepoint s");
           return undefined;
         } catch (e) {
-          await c.query("reset role");
           await c.query("rollback to savepoint s");
+          await c.query("reset role");
           return (e as { code?: string }).code;
         }
       };
