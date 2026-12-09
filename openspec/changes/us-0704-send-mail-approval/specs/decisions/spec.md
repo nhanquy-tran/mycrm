@@ -75,17 +75,17 @@ When the sender returns a failure or throws, `deliverQueued` SHALL set `failed` 
 - **THEN** each workspace sees only its own rows, no workspace sees nothing, the function returns false, each attempted change is rejected, and the user delete succeeds with that row's `from_user_id` null and its status unchanged (test: `apps/api/src/capabilities/decisions/send-mail.db.test.ts`)
 
 ### Requirement: DEC-68 Mail text is removed after 30 days everywhere and stuck rows are closed
-`deliverQueued` SHALL close `awaiting` rows of rejected proposals as `failed` `not-approved` and `queued` or `sending` rows queued more than 7 days ago as `failed` `abandoned`, without calling the sender; SHALL set subject and body to null on rows finished more than 30 days ago; and SHALL call `redact_decided_send_proposals` to replace the summary of send-mail proposals decided over 30 days ago with a fixed text, changing nothing else.
+`deliverQueued` SHALL close `awaiting` rows of rejected proposals as `failed` `not-approved` and `queued` or `sending` rows queued more than 7 days ago as `failed` `abandoned`, without calling the sender; SHALL set subject and body to null on rows finished more than 30 days ago only once their proposal's summary is redacted; and SHALL call `redact_decided_send_proposals` to replace the summary of send-mail proposals decided over 30 days ago with a fixed text, changing nothing else.
 
 #### Scenario: DEC-68 retention removes old mail text and closes stuck rows
 - **GIVEN** a `sent` row finished 31 days ago whose proposal was decided 31 days ago, a `failed` row finished 29 days ago, a `queued` row queued 8 days ago, and an `awaiting` row of a rejected proposal
 - **WHEN** `deliverQueued` runs
-- **THEN** the first row has null subject and body with its recipients kept and its proposal's summary is `Mail proposal (content removed after 30 days)` with status, decider and times unchanged, the second keeps its text, the third is `failed` `abandoned`, the fourth `failed` `not-approved`, and the sender was not called (test: `apps/api/src/capabilities/decisions/send-mail.db.test.ts`)
+- **THEN** the first row has null subject and body with its recipients kept and its proposal's summary is `Mail proposal (content removed after 30 days)` with status, decider and times unchanged, the second keeps its text, the third is `failed` `abandoned`, the fourth `failed` `not-approved`, and the sender was not called; in a second run where redaction changes 0 rows, a row finished 31 days ago keeps its subject and body and its workspace is still returned by `list_outbound_mail_workspaces` (test: `apps/api/src/capabilities/decisions/send-mail.db.test.ts`)
 
 ### Requirement: DEC-69 The Gmail sender fails closed
-`GmailSender` SHALL send one RFC 822 message through Gmail `users.messages.send` with an access token obtained from the stored refresh token, and MUST return `{ ok: false }` with a short code for a token failure, a non-2xx answer or a network error.
+`GmailSender` SHALL send one RFC 822 message, with a non-ASCII subject RFC 2047 encoded, through Gmail `users.messages.send` with an access token obtained from the stored refresh token, and MUST return `{ ok: false }` with a short code for a token failure, a non-2xx answer or a network error.
 
 #### Scenario: DEC-69 success and each failure
-- **GIVEN** an injected fetch that succeeds, then one that fails the token call, one that answers 500 and one that throws
+- **GIVEN** an injected fetch that succeeds for a subject `Café plan`, then one that fails the token call, one that answers 500 and one that throws
 - **WHEN** `GmailSender.send` runs for each
-- **THEN** the first posts one message to the recipients and returns ok, and the others return `{ ok: false }` with codes `auth`, `provider` and `timeout` and no token or mail text in the result (test: `apps/api/src/capabilities/decisions/gmail-sender.test.ts`)
+- **THEN** the first posts one message to the recipients with the subject header `=?UTF-8?B?...?=` that decodes to `Café plan` and returns ok, and the others return `{ ok: false }` with codes `auth`, `provider` and `timeout` and no token or mail text in the result (test: `apps/api/src/capabilities/decisions/gmail-sender.test.ts`)
