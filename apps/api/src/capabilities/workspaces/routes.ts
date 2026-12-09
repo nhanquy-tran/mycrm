@@ -5,7 +5,6 @@ import { withWorkspace } from "./context";
 import {
   clearedCookie,
   lookupSession,
-  requireSession,
   tokenFromRequest,
   type SessionConfig,
   type SessionContext,
@@ -16,7 +15,7 @@ type Env = { Variables: { session: SessionContext } };
 export function workspaceRoutes(pool: pg.Pool, config: SessionConfig): Hono<Env> {
   const app = new Hono<Env>();
 
-  app.get("/me", requireSession(pool, config), async (c) => {
+  app.get("/me", async (c) => {
     const s = c.get("session");
     try {
       const me = await withWorkspace(pool, s.workspaceId, async (client) => {

@@ -1,16 +1,31 @@
 import { Hono } from "hono";
 import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
-import { googleRoutes, workspaceRoutes, type GoogleDeps, type SessionConfig } from "./capabilities/workspaces";
+import {
+  assertRoleDeclarations,
+  sessionAndRole,
+  googleRoutes,
+  workspaceRoutes,
+  type GoogleDeps,
+  type SessionConfig,
+  type SessionContext,
+} from "./capabilities/workspaces";
+
+export type AppEnv = { Variables: { session: SessionContext } };
 
 export type Deps = {
   dbReady: () => Promise<boolean>;
   workspaces?: { pool: pg.Pool; session: SessionConfig };
   google?: GoogleDeps;
+  routes?: (app: Hono<AppEnv>) => void;
 };
 
-export function createApp(deps: Deps): Hono {
-  const app = new Hono();
+export function createApp(deps: Deps): Hono<AppEnv> {
+  if (deps.routes && !deps.workspaces) {
+    throw new Error("createApp: routes need workspaces (session and role middleware)");
+  }
+  const app = new Hono<AppEnv>();
+  if (deps.workspaces) app.use("*", sessionAndRole(deps.workspaces.pool, deps.workspaces.session));
   app.get("/healthz", (c) => c.json({ status: "ok" }));
   app.get("/readyz", async (c) => {
     const checks: HealthStatus["checks"] = { db: (await deps.dbReady()) ? "ok" : "fail" };
@@ -21,5 +36,7 @@ export function createApp(deps: Deps): Hono {
     app.route("/", workspaceRoutes(deps.workspaces.pool, deps.workspaces.session));
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google));
   }
+  deps.routes?.(app);
+  assertRoleDeclarations(app);
   return app;
 }
