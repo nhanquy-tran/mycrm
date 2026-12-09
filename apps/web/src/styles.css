@@ -1,0 +1,7 @@
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { max-width: 960px; margin: 0 auto; padding: 24px; }
+.shell-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; border-bottom: 1px solid #ddd; }
+.button { display: inline-block; padding: 8px 16px; border: 1px solid #1a56db; border-radius: 6px; background: #1a56db; color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
+.button.secondary { background: #fff; color: #1a56db; }
+.alert { color: #b42318; }
+.muted { color: #667085; }

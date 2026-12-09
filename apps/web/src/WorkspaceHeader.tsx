@@ -1,0 +1,34 @@
+import { useState } from "react";
+import type { MeResponse, WorkspaceRole } from "@mycrm/shared";
+
+const ROLE_LABELS: Record<WorkspaceRole, string> = { admin: "Admin", member: "Member", viewer: "Viewer" };
+
+export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: () => Promise<void> }) {
+  const [failed, setFailed] = useState(false);
+  const signOut = async () => {
+    setFailed(false);
+    try {
+      await onSignOut();
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <>
+      <header className="shell-header">
+        <strong>{me.workspace.name}</strong>
+        <span className="muted">
+          {me.user.displayName ?? me.user.email} · {ROLE_LABELS[me.role]}
+        </span>
+        <button type="button" className="button secondary" onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </header>
+      {failed && (
+        <p className="alert" role="alert">
+          Sign-out failed. Please try again.
+        </p>
+      )}
+    </>
+  );
+}
