@@ -1,0 +1,30 @@
+# AI factory settings for mycrm. Every key is optional; docs: https://github.com/nhanquy-tran/ai-factory/blob/main/docs/adopting.md
+factory: v1
+name: mycrm
+packs: []                        # node-postgres pack once upgrade U2 lands (docs/build-plan.md section 5)
+mode: light
+commands:
+  check: "npm run check:ci"
+  build: "npm run build"
+  typecheck: "npm run typecheck"
+  lint_fix: "npx eslint --fix ."
+paths:
+  migrations: packages/db/migrations
+  web_root: apps/web/src
+  protected: [docs/, .github/, .factory/, .env, LICENSE]
+  append_only: []
+  sources: [packages, apps]
+tests:
+  run: npx vitest run
+  glob: ["**/*.test.ts", "**/*.test.tsx"]
+traceability: { id: "[A-Z]{3}-\d{2,}" }   # requirement IDs (EVD-03) must appear in a test name
+risk:
+  # Capabilities that always get the architect and two review stages (feature map risk: high).
+  sensitive: [workspaces, onboarding, capture, evidence, decisions, memory, agent-surface, ai-router, safety]
+  new_capability_is_risky: false   # greenfield: a new capability alone is not risky
+models:
+  build: { provider: deepseek, model: deepseek-v4-pro, min_balance_usd: 5 }
+  review: { provider: anthropic, model: claude-sonnet-5-5 }
+# Off until the pilot build passes; then max_parallel rises with upgrade U1.
+scheduler: { enabled: false, max_parallel: 3, web_lanes: 2, min_queue: 5 }
+dashboard: { colour: "#0a2540" }

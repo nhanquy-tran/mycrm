@@ -1,0 +1,22 @@
+name: "Factory 7: sync PRs with main"
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: factory-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+  actions: write
+
+jobs:
+  sync:
+    uses: nhanquy-tran/ai-factory/.github/workflows/sync.yml@v1
+    with:
+      factory_ref: v1

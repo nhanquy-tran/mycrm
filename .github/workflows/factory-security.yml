@@ -1,0 +1,22 @@
+name: "Factory: security"
+
+# CodeQL code scanning on PRs, pushes to main and weekly (public repos; free). Secret and dependency scans run
+# in the factory job of ci.yml for every repo. Settings: security.* in .factory/config.yml.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  codeql:
+    uses: nhanquy-tran/ai-factory/.github/workflows/security.yml@v1
+    with:
+      factory_ref: v1
