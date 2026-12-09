@@ -1,5 +1,5 @@
-Depends on: #173, #175
-Touches: memory, apps/api/src/app.ts, apps/api/src/capabilities/memory/index.ts, apps/api/src/capabilities/memory/store.ts
+Depends on: #173, #175, #199
+Touches: memory, apps/api/src/app.ts, apps/api/src/capabilities/memory/index.ts, apps/api/src/capabilities/memory/store.ts, apps/api/src/capabilities/memory/corrections.routes.ts
 
 # A person's correction becomes a trusted fact
 
@@ -9,7 +9,7 @@ Requirement IDs: MEM-30..39
 
 ## Why
 
-US-0803: when a member sees a wrong fact they must be able to correct or retire it, and the CRM must keep the correction. #173 already ranks a person fact above an AI fact inside `assertFact`; this item adds the two member actions on a stored fact and proves the ranking end to end. #175 (facts panel) shares `app.ts` and `memory/index.ts`, so this builds after it.
+US-0803: when a member sees a wrong fact they must be able to correct or retire it, and the CRM must keep the correction. #173 already ranks a person fact above an AI fact inside `assertFact`; this item adds the two member actions on a stored fact and proves the ranking end to end. #175 (facts panel) and #199 (merge moves facts) share `app.ts`, `memory/index.ts` and the store, so this builds after both.
 
 ## What changes
 
