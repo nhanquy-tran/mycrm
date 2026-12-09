@@ -1,4 +1,4 @@
-Depends on: #73, #58
+Depends on: #73, #58, #96
 Touches: entity-resolution, records, packages/db/migrations, apps/api/src/app.ts
 
 # Merge suggestions with reason and match score
@@ -23,7 +23,7 @@ US-0402: when two contacts look like one person, a member sees a suggestion with
 
 - Any UI: a follow-up issue adds the buttons on the contacts pages. The issue lists #59 (records pages), but this change calls none of its code, so `Depends on` has #73 (`recordsWriter`, the resolver and its identities) and #58 (the `deals`, `tasks` and `notes` tables and `contacts_id_workspace_key` that accept and the table's foreign keys need) instead.
 - Company merges; auto-merge at `do_and_tell` or `do_silently`; model-based matching.
-- Copying values from the removed contact (the kept contact's values win; the removed row stays in the audit log); re-pointing evidence rows of the removed contact: `field_values` has no foreign key to `contacts` and is insert-only for `mycrm_app`, so after a merge the removed contact's evidence rows keep its old `record_id`; an F-05 follow-up needs an update grant or a redirect table.
+- Copying values from the removed contact (the kept contact's values win; the removed row stays in the audit log); moving the removed contact's evidence rows. The removed contact's own values are not kept, so its `field_values` rows go with it: #96's evidence trigger on `contacts` deletes them when `mergeContacts` deletes the row (hence `Depends on: #96`, so no merge ever leaves orphaned evidence). Moved deals, tasks and notes keep their evidence (their ids do not change), and the kept contact's evidence is untouched.
 - Undoing a merge.
 
 ## Impact

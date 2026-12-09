@@ -56,12 +56,12 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 ### Requirement: ENT-35 Accepting merges into the older contact without losing links
-`POST /merge-suggestions/:id/accept` SHALL, in one transaction, mark the suggestion accepted, move the removed contact's email identities and every row that links to it (deals, tasks, notes) onto the kept (older) contact, delete the removed contact, and answer 200 with `keepId`. Nothing is copied from the removed contact, the kept contact's values MUST NOT change, and every foreign key to `contacts` MUST be either moved by the merge or a suggestion link.
+`POST /merge-suggestions/:id/accept` SHALL, in one transaction, mark the suggestion accepted, move the removed contact's email identities and every row that links to it (deals, tasks, notes) onto the kept (older) contact, delete the removed one, and answer 200 with `keepId`. Nothing is copied from the removed contact, the removed contact's evidence rows are deleted with it, the kept contact's values and evidence MUST NOT change, and every contact foreign key MUST be moved or a suggestion link.
 
 #### Scenario: ENT-35 accept keeps the older contact and moves identities and links
-- **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com`, a deal, a task and a note, K has `title` `CEO` and D has `title` `Intern`, and a second pending suggestion names D with a third contact
+- **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com`, a deal, a task, a note and an evidence row for its `title` `Intern`, K has `title` `CEO` with an evidence row, and a second pending suggestion names D with a third contact
 - **WHEN** a member accepts it
-- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, the second suggestion is gone, resolving `d@acme.com` returns K, and the audit log has a delete event for D
+- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, K's evidence row is unchanged, no `field_values` row names D, the second suggestion is gone, resolving `d@acme.com` returns K, and the audit log has a delete event for D
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 #### Scenario: ENT-35 every contact foreign key is handled by the merge

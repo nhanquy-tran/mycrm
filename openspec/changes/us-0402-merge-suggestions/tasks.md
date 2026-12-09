@@ -7,7 +7,7 @@
 
 ## 3. Entity resolution
 - [ ] 3.1 `scoreContactPair` (pure) and `suggestMerges` (loops pages until one has fewer than 500 pairs)
-- [ ] 3.2 `mergeSuggestionRoutes`: list, scan, accept (email advisory locks before moving identities), reject; mount in `apps/api/src/app.ts`
+- [ ] 3.2 `mergeSuggestionRoutes`: list, scan, accept (lock both contacts in id order, then email advisory locks before moving identities), reject; mount in `apps/api/src/app.ts`
 
 ## 4. Tests (name the ENT id, written before the code)
 - [ ] 4.1 `merge-migration.test.ts`, `merge-scan.test.ts`, `merge-routes.test.ts`, `merge-isolation.test.ts` in `apps/api/src/capabilities/entity-resolution/`
