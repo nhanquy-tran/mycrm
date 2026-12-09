@@ -301,7 +301,7 @@ Errors the release step reports SHALL name the item's workspace id and source id
 - **THEN** A's cursor, event and held item are gone, A's released item and all of B's rows remain, and the unset deletes remove 0 rows
 
 ### Requirement: CAP-41 Disconnecting purges that account's sync state, calendar events and held mail
-Disconnecting a Google mailbox SHALL, in the same transaction that deletes the connection, delete the workspace's `capture_sync_state` and `capture_calendar_events` rows for that account email and its held `capture_items` whose source id starts with `<account_email>:`. Released items, other accounts' rows and other workspaces' rows MUST remain. A sync that read its targets before the disconnect committed MUST NOT write cursors, events or held mail for that account afterwards: sync writes take the same per-mailbox lock as the purge and write nothing once no connection uses the email.
+Disconnecting a Google mailbox SHALL, in the transaction that deletes the connection, delete that account's `capture_sync_state` and `capture_calendar_events` rows and held `capture_items` (source id prefix `<account_email>:`) in the workspace; released items and other accounts' or workspaces' rows MUST remain. Sync writes MUST take the purge's per-mailbox lock and write nothing once no connection uses the email.
 
 #### Scenario: CAP-41 disconnect deletes only that account's cursors, events and held mail
 - **GIVEN** member U connected as `a_x@x.com` in workspace A with a gmail and a calendar cursor, two events, two held mails (one with null subject and snippet) and one released mail for `a_x@x.com`, a held mail `abx@x.com:m2` in A, plus the same kinds of rows for `b@x.com` in A and for `a_x@x.com` in workspace B
