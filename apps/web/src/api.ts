@@ -13,6 +13,7 @@ import type {
   DealView,
   ExclusionKind,
   ExclusionRuleView,
+  FactsPage,
   FieldEvidenceView,
   HistoryPage,
   InvitationView,
@@ -626,5 +627,32 @@ export function createMergeSuggestionsApi(fetchFn: typeof fetch = (...args) => f
         return { keepId };
       }),
     reject: (id) => call(decide(id, "reject"), "POST", 204, () => null),
+  };
+}
+
+export type FactsListResult = { kind: "ok"; value: FactsPage } | { kind: "error"; message: string };
+export type FactsApi = {
+  list: (
+    table: "contacts" | "companies",
+    id: string,
+    options?: { asOf?: string; cursor?: string },
+  ) => Promise<FactsListResult>;
+};
+
+export function createFactsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): FactsApi {
+  return {
+    async list(table, id, options = {}) {
+      const p = new URLSearchParams();
+      if (options.asOf !== undefined) p.set("asOf", options.asOf);
+      if (options.cursor !== undefined) p.set("cursor", options.cursor);
+      const q = p.size > 0 ? `?${p.toString()}` : "";
+      try {
+        const res = await fetchFn(`/api/records/${table}/${id}/facts${q}`, { credentials: "same-origin" });
+        if (res.status !== 200) return { kind: "error", message: `status ${res.status}` };
+        return { kind: "ok", value: (await res.json()) as FactsPage };
+      } catch {
+        return { kind: "error", message: "network" };
+      }
+    },
   };
 }

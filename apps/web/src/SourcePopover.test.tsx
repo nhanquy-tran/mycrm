@@ -77,7 +77,8 @@ const evidenceApi = (...results: EvidenceResult[]): EvidenceApi => {
 
 function open(path: string, ev: EvidenceApi, c?: ContactView) {
   window.history.replaceState(null, "", path);
-  render(<Root api={api()} records={records(c)} evidence={ev} navigate={vi.fn()} />);
+  const facts = { list: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })) };
+  render(<Root api={api()} records={records(c)} evidence={ev} facts={facts} navigate={vi.fn()} />);
 }
 
 // the "Why?" button in the row of a label such as "Email": inside or right after the label's value
