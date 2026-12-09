@@ -453,4 +453,49 @@ describe("Root pipeline route", () => {
     for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
     expect(autonomy.update).not.toHaveBeenCalled();
   });
+
+  it("CUS-18 the route renders for an admin and refuses a member", async () => {
+    const contactId = "11111111-1111-4111-8111-111111111111";
+    const stamp = "2026-12-01T00:00:00.000Z";
+    const customisation = {
+      listFields: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: [{ id: "f1", object: "contacts" as const, key: "tier", label: "Tier", type: "text" as const, choices: null, createdAt: stamp }],
+      })),
+      createField: vi.fn(),
+      deleteField: vi.fn(),
+      getValues: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: [{ id: "f2", object: "contacts" as const, key: "seats", label: "Seats", type: "number" as const, choices: null, createdAt: stamp, value: "12" }],
+      })),
+      setValue: vi.fn(),
+    };
+    const records = {
+      getContact: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: { id: contactId, companyId: null, firstName: "Ana", lastName: "Lee", email: null, phone: null, title: null, createdAt: stamp, updatedAt: stamp },
+      })),
+      listCompanies: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })),
+    } as unknown as RecordsApi;
+    const asRole = (role: MeResponse["role"]) => fakeApi({ me: async () => ({ kind: "ok", me: { ...acme, role } }) });
+
+    at("/settings/fields");
+    render(<Root api={asRole("admin")} customisation={customisation} navigate={vi.fn()} />);
+    expect(await screen.findByText("tier")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(customisation.listFields).toHaveBeenCalledWith("contacts");
+    cleanup();
+
+    const callsBefore = customisation.listFields.mock.calls.length;
+    render(<Root api={asRole("member")} customisation={customisation} navigate={vi.fn()} />);
+    expect(await screen.findByText("Only admins can manage fields.")).toBeTruthy();
+    expect(customisation.listFields.mock.calls.length).toBe(callsBefore);
+    cleanup();
+
+    at(`/contacts/${contactId}`);
+    render(<Root api={asRole("member")} records={records} customisation={customisation} navigate={vi.fn()} />);
+    const box = within(await screen.findByRole("region", { name: "Custom fields" }));
+    expect(await box.findByText("Seats")).toBeTruthy();
+    expect(customisation.getValues).toHaveBeenCalledWith("contacts", contactId);
+  });
 });
