@@ -1,4 +1,4 @@
-Depends on: #289
+Depends on: #289, #290
 Touches: plans, apps/api/src/capabilities/plans/index.ts, apps/api/src/app.ts, apps/api/src/main.ts, packages/shared/src/index.ts, apps/web/src/Root.tsx, apps/web/src/WorkspaceHeader.tsx
 
 # Plan and usage page: what the plan includes and what is used (US-1502)
