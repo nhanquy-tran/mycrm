@@ -4,6 +4,8 @@ import type { ActorKind, AuditEventView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { requireRole, withAppRole, withWorkspace, type SessionConfig } from "../workspaces";
 
+export { listRowChanges } from "./row-changes";
+
 export type AuditQuery = {
   actorKind?: ActorKind;
   actorId?: string;

@@ -8,6 +8,7 @@ import { mountDeals } from "./deals";
 import { mountNotes } from "./notes";
 import { mountStages } from "./stages";
 import { mountTasks } from "./tasks";
+import { mountTimeline, pgTimelineSources } from "./timeline";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?[+-]\d\d(:?\d\d)?$/;
@@ -224,5 +225,6 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
   mountDeals(app, pool);
   mountTasks(app, pool);
   mountNotes(app, pool);
+  mountTimeline(app, pgTimelineSources(pool));
   return app;
 }
