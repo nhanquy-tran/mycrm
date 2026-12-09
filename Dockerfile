@@ -7,6 +7,7 @@ COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
+COPY packages/ai/package.json packages/ai/
 RUN npm ci
 COPY . .
 RUN npm run build
