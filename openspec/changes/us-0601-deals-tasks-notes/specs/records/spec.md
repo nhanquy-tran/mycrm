@@ -34,20 +34,20 @@ A workspace SHALL have at most one pipeline stage per name, compared case-insens
 - **THEN** create answers 201, get answers 200, patch answers 200 with the updated amount, the B-link post answers 400 `{"error":"link_not_found"}` with no row, delete answers 204, and each of the three writes on the first deal produced one audit event with actor kind `person` and actor id M
 
 ### Requirement: REC-23 Task CRUD with exactly one record link
-`POST /records/tasks`, `GET /records/tasks/:id`, `PATCH /records/tasks/:id` and `DELETE /records/tasks/:id` SHALL create, read, update and delete a task in the caller's workspace. A create or patch MUST name exactly one of `dealId`, `contactId` or `companyId`; zero or more than one MUST answer 400 before any query, and a link to a row outside the workspace MUST answer 400 `link_not_found`.
+`POST /records/tasks` and `GET/PATCH/DELETE /records/tasks/:id` SHALL create, read, update and delete a task in the caller's workspace. A create MUST name exactly one of `dealId`, `contactId` or `companyId` as a non-null uuid. A patch without those keys SHALL keep the link; a patch with any of them MUST name exactly one non-null uuid and SHALL move the link, clearing the others. Any other link body MUST answer 400 before any query; a link outside the workspace MUST answer 400 `link_not_found`.
 
 #### Scenario: REC-23 a member creates and completes a task, and bad links answer 400
-- **GIVEN** a member M of workspace A, a deal of A and a contact of workspace B
-- **WHEN** M posts a task `Call back` with the deal's id, posts a task with no link, posts a task with both `dealId` and `contactId`, patches the first task's `completedAt`, and posts a task with B's contact id
-- **THEN** the first create answers 201, the no-link and both-link posts answer 400 with no row, the patch answers 200 with `completedAt` set, the B-link post answers 400 `{"error":"link_not_found"}` with no row, and each successful write produced one audit event with actor M
+- **GIVEN** a member M of workspace A, a deal and a contact of A, and a contact of workspace B
+- **WHEN** M posts a task `Call back` with the deal's id, posts a task with no link, posts a task with both `dealId` and `contactId`, patches the first task's `completedAt` only, patches it with `contactId` set to A's contact, patches it with `dealId` and `contactId` both set, and posts a task with B's contact id
+- **THEN** the first create answers 201, the no-link and both-link posts answer 400 with no row, the `completedAt` patch answers 200 with `completedAt` set and the deal link unchanged, the move patch answers 200 with `contactId` set and `dealId` null, the two-link patch answers 400 and the task is unchanged, the B-link post answers 400 `{"error":"link_not_found"}` with no row, and each successful write produced one audit event with actor M
 
 ### Requirement: REC-24 Note CRUD through the API
-`POST /records/notes`, `GET /records/notes/:id`, `PATCH /records/notes/:id` and `DELETE /records/notes/:id` SHALL create, read, update and delete a note in the caller's workspace, naming exactly one record link, with a link to a row outside the workspace answering 400 `link_not_found`.
+`POST /records/notes`, `GET /records/notes/:id`, `PATCH /records/notes/:id` and `DELETE /records/notes/:id` SHALL create, read, update and delete a note in the caller's workspace, with the same link rule as tasks (REC-23): exactly one link on create, links unchanged by a patch without link keys, and a patch with one link moving it; a link outside the workspace MUST answer 400 `link_not_found`.
 
 #### Scenario: REC-24 a member writes a note on a company and edits it
 - **GIVEN** a member M of workspace A and a company of A
-- **WHEN** M posts a note `Met the founder` linked to the company, gets it, patches its body, and deletes it
-- **THEN** create answers 201 with the note, get answers 200, patch answers 200 with the new body, delete answers 204, and the audit log has three note events with actor M
+- **WHEN** M posts a note `Met the founder` linked to the company, gets it, patches its body, patches it with `contactId` set to a contact of A, and deletes it
+- **THEN** create answers 201 with the note, get answers 200, the body patch answers 200 with the new body and the company link unchanged, the move patch answers 200 with `contactId` set and `companyId` null, delete answers 204, and the audit log has four note events with actor M
 
 ### Requirement: REC-25 Pipeline tables are isolated per workspace
 Rows in `pipeline_stages`, `deals`, `tasks` and `notes` SHALL be visible and writable only within their workspace under row-level security; `workspace_id` MUST come from the request context, not the body, and a record link MUST reference a row in the same workspace.
