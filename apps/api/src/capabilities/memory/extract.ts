@@ -28,7 +28,7 @@ export type ExtractInput = {
 
 export type ExtractResult =
   | { status: "skipped"; code: string }
-  | { status: "done"; facts: { predicate: string; outcome: AssertOutcome | "skipped" }[]; proposalId: string | null };
+  | { status: "done"; facts: { predicate: string; outcome: AssertOutcome | "skipped" }[]; proposalId: string | null; skippedRetired?: number };
 
 export type ExtractOptions = { report?: (line: string) => void };
 
@@ -125,5 +125,7 @@ export async function extractMailFacts(
     throw new ExtractionUnavailableError(typeof code === "string" && /^[a-z_]+$/.test(code) ? code : "write_failed");
   }
   if (outcome.refused) return skip("not_admitted");
-  return { status: "done", facts: outcome.facts, proposalId: outcome.proposalId };
+  const skippedRetired = outcome.facts.filter((f) => f.outcome === "skipped_retired").length;
+  if (skippedRetired > 0) options.report?.(`extract skipped_retired workspace=${workspaceId} item=${itemId} count=${skippedRetired}`);
+  return { status: "done", facts: outcome.facts, proposalId: outcome.proposalId, skippedRetired };
 }
