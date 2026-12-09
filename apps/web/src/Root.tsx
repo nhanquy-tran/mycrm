@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, createInvitationsApi, type ApiClient, type InvitationsApi } from "./api";
+import { createApiClient, createInvitationsApi, type ApiClient, type InvitationsApi, type RecordsApi } from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
 import { MembersPage } from "./MembersPage";
 import { SignInPage } from "./SignInPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
-export type RootProps = { api?: ApiClient; invitations?: InvitationsApi; navigate?: (path: string) => void };
+export type RootProps = {
+  api?: ApiClient;
+  invitations?: InvitationsApi;
+  records?: RecordsApi;
+  navigate?: (path: string) => void;
+};
 
 type ShellState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; me: MeResponse };
 

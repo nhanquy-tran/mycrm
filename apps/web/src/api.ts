@@ -1,4 +1,51 @@
-import type { ActorKind, AuditEventView, InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
+import type {
+  ActorKind,
+  AuditEventView,
+  CompanyView,
+  ContactView,
+  InvitationView,
+  MeResponse,
+  WorkspaceRole,
+} from "@mycrm/shared";
+
+export type RecordsResult<T> = { kind: "ok"; value: T } | { kind: "not_found" } | { kind: "error"; message: string };
+export type RecordsPage<T> = { items: T[]; next: string | null };
+export type ContactInput = {
+  firstName?: string;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  title?: string | null;
+  companyId?: string | null;
+};
+export type CompanyInput = { name?: string; domain?: string | null };
+
+export type RecordsApi = {
+  listContacts: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<ContactView>>>;
+  getContact: (id: string) => Promise<RecordsResult<ContactView>>;
+  createContact: (input: ContactInput) => Promise<RecordsResult<ContactView>>;
+  updateContact: (id: string, input: ContactInput) => Promise<RecordsResult<ContactView>>;
+  listCompanies: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<CompanyView>>>;
+  getCompany: (id: string) => Promise<RecordsResult<CompanyView>>;
+  createCompany: (input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
+  updateCompany: (id: string, input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
+};
+
+export function createRecordsApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): RecordsApi {
+  const notImplemented = (): never => {
+    throw new Error("not implemented");
+  };
+  return {
+    listContacts: notImplemented,
+    getContact: notImplemented,
+    createContact: notImplemented,
+    updateContact: notImplemented,
+    listCompanies: notImplemented,
+    getCompany: notImplemented,
+    createCompany: notImplemented,
+    updateCompany: notImplemented,
+  };
+}
 
 export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };
 export type InvitationResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
