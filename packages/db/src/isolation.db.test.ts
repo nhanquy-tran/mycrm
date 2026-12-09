@@ -341,6 +341,15 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  memory_reviews: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into memory_reviews (workspace_id, week_start, status, attempts) values ($1, date_trunc('week', now())::date, 'done', 1) returning id",
+      [workspaceId],
+    );
+    return r.rows[0]?.id;
+  },
   playbook_versions: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");

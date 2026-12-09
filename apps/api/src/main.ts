@@ -57,7 +57,7 @@ const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
 const ask = { pool, ai };
-const memory = { pool };
+const memory = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("record_create", createDealFromProposal);

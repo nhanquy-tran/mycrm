@@ -26,7 +26,7 @@ import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
 import { decisionsRoutes } from "./capabilities/decisions";
-import { factCorrectionRoutes, factsRoutes, playbookRoutes, type PlaybookDeps } from "./capabilities/memory";
+import { factCorrectionRoutes, factsRoutes, playbookRoutes, playbookReviewRoutes, type PlaybookDeps } from "./capabilities/memory";
 import { customisationRoutes, type CustomisationDeps } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 import { askRoutes, type AskDeps } from "./capabilities/ask";
@@ -90,7 +90,10 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     }
     if (deps.briefs) app.route("/", briefRoutes(deps.briefs));
     if (deps.ask) app.route("/", askRoutes(deps.ask));
-    if (deps.memory) app.route("/", playbookRoutes(deps.memory));
+    if (deps.memory) {
+      app.route("/", playbookRoutes(deps.memory));
+      app.route("/", playbookReviewRoutes(deps.memory));
+    }
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
