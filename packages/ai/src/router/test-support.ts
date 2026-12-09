@@ -1,3 +1,4 @@
+import { dataRule, wrapData } from "./delimit.ts";
 import { fixtureKey } from "./fake-provider.ts";
 import type { BudgetGate, CallOutcome, CallRecorder, CallStart, Fixture, TaskSpec, Tier } from "./types.ts";
 
@@ -25,11 +26,16 @@ export function memoryRecorder(opts: { failStart?: boolean; failFinish?: boolean
 
 const MODELS: Record<Tier, string> = { small: "fake-small", mid: "fake-mid", large: "fake-large" };
 
-// The router sends exactly `<data>${render(input)}</data>` as the user message.
+// The router sends `<data>${render(input)}</data>`; a task with `untrusted` gets render plus the text wrapped
+// in a random delimiter, which the fixture key replaces with the fixed text DELIM.
 export function fixtureFor<I>(task: TaskSpec<I, unknown>, tier: Tier, input: I, text: string): Fixture {
-  const user = `<data>${task.render(input)}</data>`;
+  const untrusted = task.untrusted;
+  const user = untrusted
+    ? `${task.render(input)}\n\n${wrapData(untrusted(input), "DELIM")}`
+    : `<data>${task.render(input)}</data>`;
+  const system = untrusted ? `${task.system}\n\n${dataRule("DELIM")}` : task.system;
   return {
-    key: fixtureKey({ task: task.name, model: MODELS[tier], system: task.system, user }),
+    key: fixtureKey({ task: task.name, model: MODELS[tier], system, user }),
     text,
     usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
   };

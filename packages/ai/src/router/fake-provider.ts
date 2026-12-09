@@ -3,10 +3,16 @@ import type { Fixture, ModelProvider, Tier } from "./types.ts";
 
 export type FakeFailure = "error" | "timeout" | "bad_json";
 
-export interface FakeRequest { task: string; model: string; system: string; user: string }
+export interface FakeRequest { task: string; model: string; system: string; user: string; delimiter?: string }
 
 export function fixtureKey(parts: FakeRequest): string {
-  const canonical = JSON.stringify({ task: parts.task, model: parts.model, system: parts.system, user: parts.user });
+  const fix = (s: string) => (parts.delimiter ? s.split(parts.delimiter).join("DELIM") : s);
+  const canonical = JSON.stringify({
+    task: parts.task,
+    model: parts.model,
+    system: fix(parts.system),
+    user: fix(parts.user),
+  });
   return createHash("sha256").update(canonical).digest("hex");
 }
 
@@ -24,7 +30,13 @@ export function createFakeProvider(opts: {
     requests,
     modelFor: (tier) => models[tier],
     complete: async (req) => {
-      const parts = { task: req.task, model: req.model, system: req.system, user: req.user };
+      const parts: FakeRequest = {
+        task: req.task,
+        model: req.model,
+        system: req.system,
+        user: req.user,
+        ...(req.delimiter ? { delimiter: req.delimiter } : {}),
+      };
       requests.push(parts);
       const failure = opts.failures?.[req.task];
       if (failure === "error") throw new Error("fake provider error");

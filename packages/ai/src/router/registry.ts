@@ -10,6 +10,9 @@ export function defineTask<I, O>(spec: TaskSpec<I, O>): TaskSpec<I, O> {
   if (!Number.isInteger(spec.maxOutputTokens) || spec.maxOutputTokens <= 0) {
     throw new Error(`task ${spec.name}: maxOutputTokens must be positive`);
   }
+  if (spec.untrusted && (!Array.isArray(spec.actions) || !spec.proposed || !spec.cited || !spec.knownIds)) {
+    throw new Error(`task ${spec.name}: untrusted needs actions, proposed, cited and knownIds`);
+  }
   tasks.set(spec.name, spec as TaskSpec<unknown, unknown>);
   return spec;
 }
