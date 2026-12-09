@@ -11,7 +11,7 @@ on:
         required: false
         default: normal
   pull_request:
-    types: [labeled]
+    types: [labeled, synchronize]
 
 concurrency:
   group: review-${{ github.event.pull_request.number || inputs.pr }}
@@ -25,11 +25,15 @@ permissions:
 
 jobs:
   review:
-    if: github.event_name == 'workflow_dispatch' || (github.actor == github.repository_owner && github.event.label.name == 're-review')
+    # synchronize: a push by a person or a PAT (pushes by the workflow token start no workflows) makes the old verdict stale.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.action == 'labeled' && github.actor == github.repository_owner && github.event.label.name == 're-review')
+      || (github.event.action == 'synchronize' && startsWith(github.head_ref, 'factory/'))
     uses: nhanquy-tran/ai-factory/.github/workflows/review.yml@v1
     with:
       pr: ${{ format('{0}', github.event.pull_request.number || inputs.pr) }}
       risk: ${{ inputs.risk || 'normal' }}
-      clear_rereview: ${{ github.event_name == 'pull_request' }}
+      clear_rereview: ${{ github.event.action == 'labeled' }}
       factory_ref: v1
     secrets: inherit
