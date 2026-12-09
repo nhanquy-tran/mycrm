@@ -206,7 +206,7 @@ The endpoint SHALL answer `initialize` with a supported protocol version and the
 `decide_proposal` SHALL refuse `approve` for every token with tool error `person_approval_required` and leave the proposal unchanged; `reject` SHALL admit `internal_write` for the token (scope `draft`) and then reject through the `decisions` export with the token owner as decider, answering `rejected`, `not_found` or `not_pending`, with the audit row carrying actor kind `agent` and the token id.
 
 #### Scenario: AGT-16 a token cannot approve its own proposal
-- **GIVEN** a token with `write` and `send`, a level `run` for `external_send`, a registered `external_send` handler and a released message in the workspace
+- **GIVEN** a token with `write` and `send`, a level `suggest` for `external_send` (the highest the schema allows), a registered `external_send` handler and a released message in the workspace
 - **WHEN** the token calls `propose_change` for an `external_send` with that message as evidence, then `decide_proposal` approve on the returned id
 - **THEN** the approve is a `person_approval_required` tool error, the proposal is still `pending` with no `decided_by`, and the handler never ran (test: `apps/api/src/capabilities/agent-surface/mcp-tools.db.test.ts`)
 
