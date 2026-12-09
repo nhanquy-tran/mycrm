@@ -232,8 +232,19 @@ describe("Root deals and tasks routes", () => {
     cleanup();
 
     at("/tasks");
-    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    const viewerRecords = fakeRecords();
+    viewerRecords.listTasks = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: {
+        items: [REC_TASK, { ...REC_TASK, id: "22222222-2222-4222-8222-222222222222", title: "Send quote", completedAt: REC_STAMP }],
+        next: null,
+      },
+    }));
+    render(<Root api={viewerApi()} records={viewerRecords} navigate={vi.fn()} />);
     expect(await screen.findByText("Call back")).toBeTruthy();
+    const doneCell = (title: string) => within(screen.getByText(title).closest("tr") as HTMLElement).queryByText("Done");
+    expect(doneCell("Send quote")).toBeTruthy();
+    expect(doneCell("Call back")).toBeNull();
     expect(screen.queryByRole("link", { name: /^new/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /edit/i })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();

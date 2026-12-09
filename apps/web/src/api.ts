@@ -61,7 +61,7 @@ export type RecordsApi = {
 const RECORDS_ERRORS: Record<number, string> = {
   400: "Check the fields and try again.",
   403: "Your role can't change records.",
-  409: "A company with this name already exists.",
+  409: "A record with this name already exists.",
   503: "mycrm is unavailable right now. Please try again shortly.",
 };
 

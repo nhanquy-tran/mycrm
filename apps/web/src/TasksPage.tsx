@@ -51,6 +51,7 @@ function TaskList({ records, canWrite }: { records: RecordsApi; canWrite: boolea
   const [moreError, setMoreError] = useState<string | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     let live = true;
@@ -77,8 +78,15 @@ function TaskList({ records, canWrite }: { records: RecordsApi; canWrite: boolea
   };
 
   const toggle = async (t: TaskView) => {
+    if (pending.has(t.id)) return;
     setToggleError(null);
+    setPending((prev) => new Set(prev).add(t.id));
     const r = await records.updateTask(t.id, { completedAt: t.completedAt === null ? new Date().toISOString() : null });
+    setPending((prev) => {
+      const nextSet = new Set(prev);
+      nextSet.delete(t.id);
+      return nextSet;
+    });
     if (r.kind === "ok") setRows((prev) => prev.map((row) => (row.id === t.id ? r.value : row)));
     else setToggleError(r.kind === "error" ? r.message : "Task not found.");
   };
@@ -129,13 +137,16 @@ function TaskList({ records, canWrite }: { records: RecordsApi; canWrite: boolea
             {rows.map((t) => (
               <tr key={t.id}>
                 <td>
-                  {canWrite && (
+                  {canWrite ? (
                     <input
                       type="checkbox"
                       aria-label="Done"
                       checked={t.completedAt !== null}
+                      disabled={pending.has(t.id)}
                       onChange={() => void toggle(t)}
                     />
+                  ) : (
+                    t.completedAt !== null && "Done"
                   )}
                 </td>
                 <td>{t.title}</td>
@@ -282,7 +293,9 @@ function TaskForm({
         <label>
           Link target
           <select value={values.target} onChange={(e) => setValues((v) => ({ ...v, target: e.target.value }))}>
-            <option value="">No link</option>
+            <option value="" disabled={original !== null && original.target !== ""}>
+              No link
+            </option>
             {groups.map((g) => (
               <optgroup key={g.kind} label={KIND_LABELS[g.kind]}>
                 {g.options.map((o) => (
