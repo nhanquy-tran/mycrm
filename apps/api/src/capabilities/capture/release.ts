@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { createPlatformRouter, type AiRouter, type InWorkspace } from "@mycrm/ai";
+import { listSyncTargets } from "../connections";
 import { withAppRole, withWorkspace } from "../workspaces";
 import type { CaptureStore } from "./store";
 
@@ -45,6 +46,28 @@ export async function runReleaseTick(opts: {
       } catch (err) {
         report(describe(workspaceId, sourceId, err));
       }
+    }
+  }
+}
+
+export async function runResolveTick(opts: {
+  pool: pg.Pool;
+  store: Pick<CaptureStore, "resolvePendingItems">;
+  report?: (message: string) => void;
+}): Promise<void> {
+  const report = opts.report ?? ((m: string) => console.error(m));
+  let workspaces: string[];
+  try {
+    workspaces = [...new Set((await listSyncTargets(opts.pool)).map((t) => t.workspaceId))];
+  } catch (err) {
+    report(describe("-", null, err));
+    return;
+  }
+  for (const workspaceId of workspaces) {
+    try {
+      await opts.store.resolvePendingItems(workspaceId, BATCH_LIMIT);
+    } catch (err) {
+      report(describe(workspaceId, null, err));
     }
   }
 }
