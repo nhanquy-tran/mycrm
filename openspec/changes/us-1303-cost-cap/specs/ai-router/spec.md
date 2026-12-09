@@ -61,12 +61,17 @@ A workspace without a budget row SHALL use `AI_DEFAULT_MONTHLY_CAP_USD`, or 25 U
 - **THEN** the first read shows `capUsd` 25, the first put returns 200 with `capUsd` 50, the zero cap returns 400, the member gets 403, and the stored cap is 50000000 micro-dollars
 
 ### Requirement: AIR-37 The usage meter shows spend, cap and state
-`GET /api/ai/usage` SHALL return the current UTC month, spent and cap in dollars, the percent used and the state `normal`, `step_down` or `stopped`.
+`GET /api/ai/usage` SHALL return the current UTC month, spent and cap in dollars, the percent used and the state `normal`, `step_down` or `stopped`, and SHALL be served by the running API.
 
 #### Scenario: AIR-37 the meter reports step_down at 85%
 - **GIVEN** workspace A with a cap of 20 USD and 17 USD spent in 2026-12
 - **WHEN** an admin calls `GET /api/ai/usage`
 - **THEN** the body is `{ month: "2026-12", spentUsd: 17, capUsd: 20, percent: 85, state: "step_down" }`
+
+#### Scenario: AIR-37 the usage route answers through createApp with the aiUsage deps
+- **GIVEN** an app built by `createApp` with the `workspaces` deps and the `aiUsage` deps that `main.ts` passes, and an admin session of workspace A without a budget row
+- **WHEN** the admin sends `GET /ai/usage`
+- **THEN** the response is 200 with the default `capUsd`, and an app built without the `aiUsage` deps answers 404
 
 ### Requirement: AIR-38 Budgets and spend are isolated per workspace
 Rows in `ai_budgets` and `ai_spend_months` SHALL be visible and writable only within their workspace under row-level security, as the app role `mycrm_app`.
@@ -75,3 +80,11 @@ Rows in `ai_budgets` and `ai_spend_months` SHALL be visible and writable only wi
 - **GIVEN** budget and spend rows for workspaces A and B, connected as the app role `mycrm_app`
 - **WHEN** acting as A it selects both tables, updates B's spend row and inserts a spend row with B's id, and then with no workspace set it selects both tables
 - **THEN** A sees only its rows, the update changes 0 rows, the insert fails with SQLSTATE `42501`, and the unset selections return 0 rows
+
+### Requirement: AIR-39 Spend and budget writes are audited with their actor
+Every write to `ai_budgets` and `ai_spend_months` SHALL be recorded by the ADR-0010 audit trigger with actor `system` for a run without `actorUserId` and the person for a run or request by a signed-in user.
+
+#### Scenario: AIR-39 a job's spend is audited as system and a user's run as the person
+- **GIVEN** workspace A with the audit trigger of #10, a priced fake provider, and user U
+- **WHEN** one task runs without `actorUserId` and one runs with `actorUserId` U
+- **THEN** `audit_events` has two `ai_spend_months` events, the first with actor kind `system` and no actor id and the second with actor kind `person` and actor U

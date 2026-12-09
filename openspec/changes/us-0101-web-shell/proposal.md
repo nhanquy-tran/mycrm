@@ -1,4 +1,4 @@
-Depends on: #2, #4
+Depends on: #2, #3, #4
 Touches: workspaces, apps/web/src
 Story: US-0101
 Feature: F-01

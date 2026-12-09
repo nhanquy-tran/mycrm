@@ -27,11 +27,15 @@ Migration `packages/db/migrations/NNNN_google_identities.sql` (next free number 
 `user_identities`, preceded by `-- factory: no-tenant an identity belongs to a user, who can be in several workspaces; only the definer function reads or writes it` and `-- owner: workspaces`:
 `provider text not null check (provider in ('google'))`, `subject text not null check (char_length(subject) between 1 and 255)`, `user_id uuid not null references users(id) on delete cascade`, `email text not null`, `created_at timestamptz not null default now()`, `primary key (provider, subject)`; index on `user_id`. Enable and force RLS; one select policy (defence in depth): `exists (select 1 from public.workspace_members m where m.user_id = user_identities.user_id and m.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)`. No grants to `mycrm_app`.
 
-Function `public.sign_in_with_identity(p_provider text, p_subject text, p_email text, p_name text) returns table (user_id uuid, workspace_id uuid)`, `language plpgsql security definer set search_path = ''`, all names schema-qualified:
+Unique index `users_email_lower_key on public.users (lower(email))`, in the same migration. `users` holds only test rows today, and every test seeds a random email (`<uuid>@t.test`), so the index builds without a clash. A first sign-in whose email already belongs to another user (a second Google subject for the same address) hits the index; the function's transaction rolls back and the callback answers `unavailable`, so no second user is created for one email. Linking such identities is a later item.
+
+Function `public.sign_in_with_identity(p_provider text, p_subject text, p_email text, p_name text) returns table (user_id uuid, workspace_id uuid)`, `language plpgsql security definer set search_path = ''`, all names schema-qualified. The body starts with `#variable_conflict use_column`: the OUT columns `user_id` and `workspace_id` share names with table columns, and without it plpgsql raises "column reference is ambiguous". Table columns are also qualified with their table alias.
 1. `perform pg_advisory_xact_lock(hashtextextended('identity:' || p_provider || ':' || p_subject, 0))`.
 2. Identity exists → its user; workspace = that user's earliest membership (`order by created_at, workspace_id limit 1`); if the user has no membership left, create a workspace and an `admin` membership.
-3. Otherwise insert the user (`email`, `display_name` = trimmed name, at most 200 characters, or null), the identity, a workspace named `<name or email local part>'s workspace` (cut to 100 characters) and an `admin` membership.
+3. Otherwise insert the user (`email`, `display_name` = trimmed name, at most 200 characters, or null when the trimmed name is null or empty), the identity, a workspace named `<display name, or the email local part when the trimmed name is empty>'s workspace` (cut to 100 characters) and an `admin` membership.
 `revoke execute ... from public; grant execute ... to mycrm_app`.
+
+**Definer owner (until hosting gate #30).** `user_identities`, `users`, `workspaces` and `workspace_members` have forced RLS and no insert policy, so `sign_in_with_identity` can read and write them only because its owner, the migration login, is a superuser today (forced RLS applies to the table owner; a superuser or a `bypassrls` role is exempt). Do not move the migrations to a non-superuser owner before hosting gate #30 gives the definer functions an owner with `bypassrls` or explicit policies (`docs/platform-notes.md`).
 
 Existing rows: none. Retention: identities live as long as their user (cascade on user delete); no delete path ships here. Stored personal data is the Google subject, email and display name, the minimum to sign in.
 
@@ -56,6 +60,7 @@ Existing rows: none. Retention: identities live as long as their user (cascade o
 - Forged, replayed or mismatched callback (state, nonce, audience, issuer, expiry, signature): `invalid_request` or `invalid_token`, no session.
 - Database down during sign-in or session creation: `unavailable`, no session cookie; no partial rows because each step is one transaction.
 - Two first sign-ins at once for one Google account: the advisory lock and the identity primary key give one user and one workspace.
+- A first sign-in with an email that another user already has: the unique index on `lower(email)` refuses it, the transaction rolls back, `unavailable`.
 - Config missing: routes answer 503; the rest of the API runs.
 
 ## Alternatives

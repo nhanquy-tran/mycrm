@@ -45,12 +45,17 @@ The app role SHALL NOT delete rows and SHALL update only the outcome, error code
 - **THEN** both fail with SQLSTATE `42501` and the row is unchanged
 
 ### Requirement: AIR-45 Admins read the log page by page
-`GET /api/ai/egress` SHALL return the workspace's rows newest first, filtered by optional date range and task, at most 100 per page with a cursor for the next page, to admins only.
+`GET /api/ai/egress` SHALL return the workspace's rows newest first, filtered by optional date range and task, at most 100 per page with a cursor for the next page, to admins only, and SHALL be served by the running API.
 
 #### Scenario: AIR-45 pages are bounded and members are refused
 - **GIVEN** 120 rows in workspace A
 - **WHEN** an admin requests `limit=100`, then the next page with the returned cursor, and a member requests the first page
 - **THEN** the admin gets 100 rows newest first and then 20 rows with `next: null`, with no row repeated, and the member gets 403
+
+#### Scenario: AIR-45 the egress route answers through createApp with the aiEgress deps
+- **GIVEN** an app built by `createApp` with the `workspaces` deps and the `aiEgress` deps that `main.ts` passes, and an admin session of workspace A with no egress rows
+- **WHEN** the admin sends `GET /ai/egress`
+- **THEN** the response is 200 with `{ rows: [], next: null }`, and an app built without the `aiEgress` deps answers 404
 
 ### Requirement: AIR-46 Egress rows are isolated per workspace
 Rows in `ai_egress_log` SHALL be visible and writable only within their workspace under row-level security, as the app role `mycrm_app`.
@@ -59,3 +64,11 @@ Rows in `ai_egress_log` SHALL be visible and writable only within their workspac
 - **GIVEN** egress rows for workspaces A and B, connected as the app role `mycrm_app`
 - **WHEN** acting as A it selects all rows, updates the outcome of B's row and inserts a row with B's id, and then with no workspace set it selects all rows
 - **THEN** A sees only its rows, the update changes 0 rows, the insert fails with SQLSTATE `42501`, and the unset selection returns 0 rows
+
+### Requirement: AIR-47 Egress writes are audited with their actor
+Every insert and update of an `ai_egress_log` row SHALL be recorded by the ADR-0010 audit trigger with actor `system` for a run without a user and the person for a run by a signed-in user.
+
+#### Scenario: AIR-47 a job's egress row is audited as system and a user's run as the person
+- **GIVEN** workspace A with the audit trigger of #10, the fake provider, and user U
+- **WHEN** one task runs without `actorUserId` and one runs with `actorUserId` U
+- **THEN** `audit_events` has an `insert` and an `update` event for each run's `ai_egress_log` row, those of the first with actor kind `system` and no actor id and those of the second with actor kind `person` and actor U

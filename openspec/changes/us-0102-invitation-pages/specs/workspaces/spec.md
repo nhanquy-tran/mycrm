@@ -18,7 +18,7 @@ The Members page SHALL let admins invite by email and role, copy the link, see p
 - **THEN** the page shows "Only admins can manage members.", no invite form and no pending list, and the header has no Members link
 
 ### Requirement: WSP-48 The accept page starts sign-in with the invitation
-The page at `/invite/:workspaceId/:token` SHALL work signed out and link to Google sign-in with the invitation attached. The sign-in page SHALL explain `invite_invalid` and `invite_email_mismatch`.
+The page at `/invite/:workspaceId/:token` SHALL work signed out and link to Google sign-in with the invitation attached. The sign-in page SHALL explain `invite_invalid` and `invite_email_mismatch`. The accept page MUST NOT send its URL as a referrer.
 
 #### Scenario: WSP-48 the accept page links to sign-in with the invitation
 - **GIVEN** the path `/invite/<workspace id>/<token>`
@@ -29,3 +29,8 @@ The page at `/invite/:workspaceId/:token` SHALL work signed out and link to Goog
 - **GIVEN** `/sign-in?error=invite_invalid`, and separately `/sign-in?error=invite_email_mismatch`
 - **WHEN** `Root` renders each
 - **THEN** the alerts are "This invitation link is no longer valid. Ask your admin for a new one." and "This invitation is for a different email address. Sign in with the invited Google account."
+
+#### Scenario: WSP-48 the accept page sends no referrer
+- **GIVEN** the accept page opened at `/invite/<workspaceId>/<token>`
+- **WHEN** it renders, and then unmounts
+- **THEN** while mounted `document.head` has `<meta name="referrer" content="no-referrer">` and the sign-in link has `rel="noreferrer"`, and after unmount the meta element is gone
