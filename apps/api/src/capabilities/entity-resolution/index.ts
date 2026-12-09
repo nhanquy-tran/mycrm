@@ -2,6 +2,9 @@ import type pg from "pg";
 import { recordsReader, recordsWriter } from "../records";
 import { withWorkspace } from "../workspaces";
 
+export { colleagueGuard } from "./colleague-guard";
+export type { GuardResult } from "./colleague-guard";
+
 export type ResolveInput = { workspaceId: string; address: string; displayName: string | null; signature: string | null };
 export type Resolved = { contactId: string; companyId: string | null };
 
