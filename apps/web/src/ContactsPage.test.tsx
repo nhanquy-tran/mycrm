@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanyView, ContactView, MeResponse, WorkspaceRole } from "@mycrm/shared";
-import type { ApiClient, RecordsApi } from "./api";
+import type { ApiClient, EvidenceApi, RecordsApi } from "./api";
 import { Root } from "./Root";
 
 const ID1 = "11111111-1111-4111-8111-111111111111";
@@ -70,6 +70,53 @@ function open(path: string, rec: RecordsApi, role: WorkspaceRole = "member", nav
 }
 
 afterEach(cleanup);
+
+describe("ContactsPage value history", () => {
+  it("EVD-36 the History button on a contact field opens that field's panel", async () => {
+    const history = vi.fn(async (_table: string, _id: string, field: string) => ({
+      kind: "ok" as const,
+      value: {
+        items: [
+          {
+            id: `h-${field}`,
+            kind: "person" as const,
+            value: `stored-under-${field}`,
+            editedBy: null,
+            createdAt: "2026-12-02T10:00:00.000Z",
+          },
+        ],
+        next: null,
+      },
+    }));
+    const value = vi.fn(async () => ({ kind: "ok" as const, value: null }));
+    const evidence: EvidenceApi = { value, history };
+    at(`/contacts/${ID1}`);
+    const withPhone = records({ getContact: vi.fn(async () => ({ kind: "ok" as const, value: contact({ phone: "555-0100" }) })) });
+    render(<Root api={api()} records={withPhone} evidence={evidence} navigate={vi.fn()} />);
+
+    // firstName, lastName, email, phone, title
+    const buttons = await screen.findAllByRole("button", { name: /^history$/i });
+    expect(buttons).toHaveLength(5);
+    expect(screen.getAllByRole("button", { name: /why\?/i })).toHaveLength(5);
+
+    const rowOf = (label: string) => (screen.getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement);
+    const historyIn = (label: string) => within(rowOf(label)).getByRole("button", { name: /^history$/i });
+
+    fireEvent.click(historyIn("First name") as HTMLElement);
+    expect(await screen.findByText(/stored-under-firstName/)).toBeTruthy();
+    fireEvent.click(historyIn("Phone") as HTMLElement);
+    expect(await screen.findByText(/stored-under-phone/)).toBeTruthy();
+
+    expect(history.mock.calls.map((c) => c[2])).toEqual(["firstName", "phone"]);
+    expect(history.mock.calls.every((c) => c[0] === "contacts" && c[1] === ID1)).toBe(true);
+    expect(screen.queryByText(/stored-under-firstName/)).toBeNull();
+    expect(screen.queryAllByText(/stored-under-/)).toHaveLength(1);
+
+    // the Why? button of the same row asks for the same key
+    fireEvent.click(within(rowOf("Phone")).getByRole("button", { name: /why\?/i }));
+    await waitFor(() => expect(value).toHaveBeenCalledWith("contacts", ID1, "phone"));
+  });
+});
 
 describe("ContactsPage", () => {
   it("REC-10 the contacts page lists contacts and shows an empty state", async () => {

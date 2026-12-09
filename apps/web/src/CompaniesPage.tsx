@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, WorkspaceRole } from "@mycrm/shared";
 import type { CompanyInput, EvidenceApi, RecordsApi } from "./api";
 import { SourcePopover } from "./SourcePopover";
+import { HistoryButton, ValueHistoryPanel } from "./ValueHistoryPanel";
 import { UUID } from "./ContactsPage";
 
 const BackLink = () => <a href="/companies">Back to companies</a>;
@@ -117,6 +118,7 @@ function CompanyDetail({
     { kind: "loading" } | { kind: "ok"; company: CompanyView } | { kind: "not_found" } | { kind: "error" }
   >({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [historyField, setHistoryField] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -173,11 +175,20 @@ function CompanyDetail({
         <dd>
           {c.name}
           <SourcePopover api={evidence} recordTable="companies" recordId={c.id} field="name" displayed={c.name} />
+          <HistoryButton open={historyField === "name"} onToggle={() => setHistoryField((f) => (f === "name" ? null : "name"))} />
+          {historyField === "name" && <ValueHistoryPanel api={evidence} table="companies" id={c.id} field="name" label="Name" />}
         </dd>
         <dt>Domain</dt>
         <dd>
           {c.domain ?? "—"}
           <SourcePopover api={evidence} recordTable="companies" recordId={c.id} field="domain" displayed={c.domain} />
+          <HistoryButton
+            open={historyField === "domain"}
+            onToggle={() => setHistoryField((f) => (f === "domain" ? null : "domain"))}
+          />
+          {historyField === "domain" && (
+            <ValueHistoryPanel api={evidence} table="companies" id={c.id} field="domain" label="Domain" />
+          )}
         </dd>
       </dl>
       {canWrite && (

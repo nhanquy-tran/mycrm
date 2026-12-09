@@ -5,6 +5,7 @@ import type {
   ContactView,
   DealView,
   FieldEvidenceView,
+  HistoryPage,
   InvitationView,
   MeResponse,
   PipelineStageView,
@@ -242,10 +243,28 @@ export function createApiClient(fetchFn: typeof fetch = (...args) => fetch(...ar
 export type EvidenceResult = { kind: "ok"; value: FieldEvidenceView | null } | { kind: "error"; message: string };
 export type EvidenceApi = {
   value: (recordTable: "contacts" | "companies", recordId: string, field: string) => Promise<EvidenceResult>;
+  history: (
+    table: "contacts" | "companies",
+    id: string,
+    field: string,
+    cursor?: string,
+  ) => Promise<{ kind: "ok"; value: HistoryPage } | { kind: "error"; message: string }>;
 };
 
 export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...args)): EvidenceApi {
   return {
+    async history(table, id, field, cursor) {
+      const q = cursor === undefined ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+      try {
+        const res = await fetchFn(`/api/records/${table}/${id}/fields/${field}/history${q}`, {
+          credentials: "same-origin",
+        });
+        if (res.status !== 200) return { kind: "error", message: `status ${res.status}` };
+        return { kind: "ok", value: (await res.json()) as HistoryPage };
+      } catch {
+        return { kind: "error", message: "network" };
+      }
+    },
     async value(recordTable, recordId, field) {
       const p = new URLSearchParams({ recordTable, recordId, field });
       try {

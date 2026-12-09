@@ -53,3 +53,20 @@ export type FieldEvidenceView = {
   confidence: number;
   createdAt: string;
 };
+
+export type HistoryEntry =
+  | {
+      id: string;
+      kind: "ai";
+      value: string | null;
+      sourceType: FieldEvidenceView["sourceType"];
+      sourceId: string;
+      quote: string;
+      model: string;
+      task: string;
+      confidence: number;
+      createdAt: string;
+    }
+  | { id: string; kind: "person"; value: string | null; editedBy: string | null; createdAt: string };
+
+export type HistoryPage = { items: HistoryEntry[]; next: string | null };
