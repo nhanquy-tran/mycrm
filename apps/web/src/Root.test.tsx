@@ -96,7 +96,13 @@ describe("Root", () => {
     at("/");
     const navigate = vi.fn();
     const api = fakeApi({ signOut: vi.fn(async () => false) });
-    render(<Root api={api} navigate={navigate} />);
+    const brief = {
+      get: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: { generatedAt: "2026-12-09T08:00:00.000Z", truncated: false, tasks: [], atRisk: [] },
+      })),
+    };
+    render(<Root api={api} brief={brief} navigate={navigate} />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Sign-out failed. Please try again.");
     expect(screen.getByRole("banner")).toBeTruthy();
