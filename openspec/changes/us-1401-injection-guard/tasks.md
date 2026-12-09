@@ -5,8 +5,9 @@
 
 ## Egress
 - [ ] Recorder maps `refused_injection` to its own outcome and error code (`egress/recorder.ts`)
-- [ ] Migration widening the outcome check (next free number)
+- [ ] Add `refused_injection` to the outcome union in `packages/shared/src/ai-egress.ts`
+- [ ] Migration widening the outcome check (next free number; drop and re-add the check in one file)
 
 ## Tests
 - [ ] `packages/ai/src/router/injection.test.ts` (SAF-01 to SAF-03, SAF-05 to SAF-09)
-- [ ] `packages/ai/src/egress/injection.db.test.ts` (SAF-04)
+- [ ] `packages/ai/src/egress/injection.db.test.ts` (SAF-04, including the row read back through `listEgress`)
