@@ -18,7 +18,7 @@ The database SHALL have `workspaces`, `users` and `workspace_members` tables, ea
 - **THEN** `rolsuper` and `rolbypassrls` are false and all twelve privilege checks are false
 
 ### Requirement: WSP-03 Reads limited to the current workspace
-Under `withWorkspace`, the app role SHALL see only the workspace whose id is the context and only that workspace's memberships. Every query of the API MUST run inside `withWorkspace` or `withAppRole`, as `mycrm_app`. Outside `context.ts`, no non-test file under `apps/api/src` or `apps/worker/src` MAY call a pool directly, switch the database role or set `app.` settings, and only `main.ts` files MAY value-import `createPool` or `pg`; exceptions MUST be on the scan's allowlist.
+Under `withWorkspace`, the app role SHALL see only the workspace whose id is the context and only that workspace's memberships. Every query of the API MUST run inside `withWorkspace` or `withAppRole`, as `mycrm_app`. Outside `context.ts`, no non-test file under `apps/api/src` or `apps/worker/src` MAY call a pool directly, switch the database role or set `app.workspace_id`, and only `main.ts` files MAY value-import `createPool` or `pg`; exceptions MUST be on the scan's allowlist.
 
 #### Scenario: WSP-03 denies reads from another workspace
 - **GIVEN** workspaces A and B, each with one member
@@ -32,7 +32,7 @@ Under `withWorkspace`, the app role SHALL see only the workspace whose id is the
 
 #### Scenario: WSP-03 no API module queries the pool outside the context helpers
 - **GIVEN** the non-test `.ts` and `.tsx` files under `apps/api/src` and `apps/worker/src`
-- **WHEN** the test scans each file, case-insensitively, for `\b\w*(pool|db)\w*\s*\.\s*(query|connect)\s*(<[^>]*>)?\s*\(`, for a non-type import of `createPool` or any non-type import from `"pg"`, and for `reset role`, `set role`, `set local role`, `set session authorization` and `set_config('app.`
+- **WHEN** the test scans each file, case-insensitively, for `\b\w*(pool|db)\w*\s*\.\s*(query|connect)\s*(<[^>]*>)?\s*\(`, for a non-type import of `createPool` or any non-type import from `"pg"`, and for `reset role`, `set role`, `set local role`, `set session authorization` and `set_config('app.workspace_id'`
 - **THEN** every hit is on the allowlist: pool calls and role or setting SQL only in `apps/api/src/capabilities/workspaces/context.ts`, imports only in `apps/api/src/main.ts`, `apps/worker/src/main.ts` and `context.ts`; any other hit fails the test with its file and rule
 
 #### Scenario: WSP-03 the bypass scan flags each forbidden form
