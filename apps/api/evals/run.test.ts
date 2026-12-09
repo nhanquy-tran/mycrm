@@ -118,7 +118,7 @@ describe("runEval", () => {
 
     const byId = Object.fromEntries(report.outcomes.map((o) => [o.id, o]));
     expect(report.results.cases.map((c) => c.runs)).toEqual([[false], [false], [true]]);
-    expect(byId.bad?.code).toBe("invalid_output");
+    expect(byId.bad?.code).toBe("refused_injection");
     expect(byId.missing?.code).toBe("missing_recording");
     expect(byId.good?.passed).toBe(true);
     expect(report.ok).toBe(false);
