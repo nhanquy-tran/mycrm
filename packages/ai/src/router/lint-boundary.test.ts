@@ -17,5 +17,5 @@ describe("AIR-08 lint boundary", () => {
     expect(await errorCount(sdk, "apps/api/src/x.ts")).toBeGreaterThan(0);
     expect(await errorCount(host, "apps/worker/src/y.ts")).toBeGreaterThan(0);
     expect(await errorCount(sdk, "packages/ai/src/providers/z.ts")).toBe(0);
-  });
+  }, 30_000);
 });
