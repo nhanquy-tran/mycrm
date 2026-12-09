@@ -144,6 +144,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  person_edits: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into person_edits (workspace_id, record_table, record_id, field, value, edited_by)
+       values ($1, 'contacts', $2, 'phone', '+49 30 1234', $3) returning id`,
+      [workspaceId, randomUUID(), userId],
+    );
+    return r.rows[0]?.id;
+  },
   pipeline_stages: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>("insert into pipeline_stages (workspace_id, name) values ($1, $2) returning id", [

@@ -19,7 +19,22 @@ export type EvidenceInput = {
 
 export type EvidenceView = EvidenceInput & { id: string; createdAt: string };
 
+export type PersonEditInput = { recordTable: string; recordId: string; field: string; value: string | null };
+
+export type WinningValue = {
+  value: string | null;
+  source: "person" | "ai";
+  createdAt: string;
+  editedBy?: string | null;
+  evidence?: EvidenceView;
+};
+
 export type EvidenceStore = {
+  recordPersonEdit(workspaceId: string, input: PersonEditInput, actor: Actor): Promise<void>;
+  getWinningValue(
+    workspaceId: string,
+    query: { recordTable: string; recordId: string; field: string },
+  ): Promise<WinningValue | null>;
   insertValue(workspaceId: string, input: EvidenceInput, actor?: Actor): Promise<EvidenceView>;
   listValues(
     workspaceId: string,
@@ -90,6 +105,53 @@ function assertEvidence(input: EvidenceInput): void {
 }
 
 export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
+  recordPersonEdit: async (workspaceId, input, actor) => {
+    assertTarget(input.recordTable, input.recordId, input.field);
+    if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
+    if (actor.kind !== "person" || !actor.id || !UUID.test(actor.id)) {
+      throw new Error("a person edit needs a person actor");
+    }
+    const editor = actor.id;
+    await withWorkspace(
+      pool,
+      workspaceId,
+      async (client) => {
+        await client.query(
+          `insert into person_edits (workspace_id, record_table, record_id, field, value, edited_by)
+           values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5)`,
+          [input.recordTable, input.recordId, input.field, input.value, editor],
+        );
+      },
+      actor,
+    );
+  },
+  getWinningValue: async (workspaceId, query) => {
+    assertTarget(query.recordTable, query.recordId, query.field);
+    if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
+    const args = [query.recordTable, query.recordId, query.field];
+    return withWorkspace(pool, workspaceId, async (client) => {
+      const edit = await client.query<{ value: string | null; edited_by: string | null; created_at: Date }>(
+        `select value, edited_by, created_at from person_edits
+         where record_table = $1 and record_id = $2 and field = $3
+         order by created_at desc, id desc limit 1`,
+        args,
+      );
+      const e = edit.rows[0];
+      if (e) {
+        return { value: e.value, source: "person" as const, createdAt: e.created_at.toISOString(), editedBy: e.edited_by };
+      }
+      const ai = await client.query<Row>(
+        `select ${COLUMNS} from field_values
+         where record_table = $1 and record_id = $2 and field = $3
+         order by created_at desc, id desc limit 1`,
+        args,
+      );
+      const a = ai.rows[0];
+      if (!a) return null;
+      const evidence = toView(a);
+      return { value: evidence.value, source: "ai" as const, createdAt: evidence.createdAt, evidence };
+    });
+  },
   insertValue: async (workspaceId, input, actor = SYSTEM) => {
     assertEvidence(input);
     return withWorkspace(

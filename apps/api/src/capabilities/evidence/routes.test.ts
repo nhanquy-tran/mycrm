@@ -64,6 +64,12 @@ const storeOf = (rows: (workspaceId: string, q: Query) => EvidenceView[]) => {
       throw new Error("unused");
     },
     listValues,
+    recordPersonEdit: async () => {
+      throw new Error("unused");
+    },
+    getWinningValue: async () => {
+      throw new Error("unused");
+    },
   };
   return { store, listValues };
 };
@@ -122,6 +128,12 @@ describe("evidence routes (unit)", () => {
       },
       listValues: async () => {
         throw new Error("db down: secret quote");
+      },
+      recordPersonEdit: async () => {
+        throw new Error("unused");
+      },
+      getWinningValue: async () => {
+        throw new Error("unused");
       },
     });
     const down = await get(failing, `recordTable=contacts&recordId=${R}&field=email`);
