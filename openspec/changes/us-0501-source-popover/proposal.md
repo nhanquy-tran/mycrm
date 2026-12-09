@@ -15,7 +15,7 @@ US-0501: a member must check any AI-written value in one click. #64 stores the e
 - `evidenceRoutes(pool)`: `GET /evidence/value?recordTable=&recordId=&field=` returns the newest ledger value for that record field as `FieldEvidenceView`, or `null`, using the #64 evidence store. Mounted in `apps/api/src/app.ts`.
 - `FieldEvidenceView` in `@mycrm/shared`: `value`, `quote`, `model`, `task`, `sourceType`, `confidence`, `createdAt`.
 - `createEvidenceApi` in `apps/web/src/api.ts`: typed call to the route, ok/error result, never throws.
-- `SourcePopover`: a "Why?" button beside each field on the contact and company detail views (#59). It shows the quote, model, time and confidence of the AI value, or "No AI source recorded for this value."
+- `SourcePopover`: a "Why?" button beside each scalar field on the contact (`firstName`, `lastName`, `email`, `phone`, `title`) and company (`name`, `domain`) detail views (#59). It shows the quote, model, time and confidence of the AI value, or "No AI source recorded for this value."
 
 ## Out of scope
 
@@ -28,3 +28,4 @@ US-0501: a member must check any AI-written value in one click. #64 stores the e
 - New: `apps/api/src/capabilities/evidence/routes.ts`, `apps/web/src/SourcePopover.tsx`.
 - Changed: `apps/api/src/capabilities/evidence/index.ts`, `apps/api/src/app.ts`, `packages/shared/src/index.ts`, `apps/web/src/api.ts`, `ContactsPage.tsx`, `CompaniesPage.tsx`.
 - No new dependency, table or environment variable.
+- Order: this change creates `evidence/routes.ts` (`evidenceRoutes`) and its `app.ts` mount; US-0503 (#102) extends that module, so it builds after this one (#64, #59, #68, #102).

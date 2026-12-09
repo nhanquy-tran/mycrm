@@ -37,20 +37,20 @@ The route SHALL read through the evidence store inside the workspace context, so
 - **THEN** A's answer carries the quote and `confidence` 0.9 as a number, and B's is `{ value: null }`
 
 ### Requirement: EVD-54 The popover shows quote, model, time and confidence
-Each field on a contact or company detail view SHALL have a "Why?" button that, when clicked, loads the evidence and shows the quote, the model, the time and the confidence as a whole percent, when the evidence value equals the displayed value.
+The contact detail view SHALL have a "Why?" button beside `firstName`, `lastName`, `email`, `phone` and `title`, and the company detail view beside `name` and `domain`, each requesting that property name as `field`. When clicked, it SHALL load the evidence and show the quote, the model, the time and the confidence as a whole percent, when the evidence value equals the displayed value.
 
 #### Scenario: EVD-54 clicking Why? shows the evidence
 - **GIVEN** a contact detail whose email is `ana@acme.test` and a client returning evidence for it with quote "reach me at ana@acme.test", model `m1`, confidence 0.9
 - **WHEN** the member clicks "Why?" beside the email
-- **THEN** the popover shows the quote, `m1`, a date and time, and "90%", and the button has `aria-expanded` true
+- **THEN** the client was called with `(contacts, <id>, email)`, the popover shows the quote, `m1`, a date and time, and "90%", and the button has `aria-expanded` true
 
 ### Requirement: EVD-55 A value without matching evidence says so
-When the ledger has no value, or its newest value differs from the displayed one (trimmed), the popover MUST show "No AI source recorded for this value." and MUST NOT show a quote.
+When the ledger has no value, its newest value is `null`, empty or blank, the displayed field is empty, or the two differ after trimming, the popover MUST show "No AI source recorded for this value." and MUST NOT show a quote. An empty displayed field MUST NOT trigger a request.
 
-#### Scenario: EVD-55 no evidence and a mismatched value show no AI source
-- **GIVEN** a contact detail and a client returning `null`, and separately evidence whose value is `old@acme.test` while the field shows `new@acme.test`
+#### Scenario: EVD-55 no evidence, a mismatch, a null value and an empty field show no AI source
+- **GIVEN** a contact detail and four cases: a client returning `null`; evidence whose value is `old@acme.test` while the field shows `new@acme.test`; evidence whose value is `null` while the `phone` field is empty; and an empty `title` field with a client that counts calls
 - **WHEN** the member clicks "Why?" in each case
-- **THEN** both show "No AI source recorded for this value." and neither shows a quote
+- **THEN** all four show "No AI source recorded for this value.", none shows a quote, and the empty `title` case makes no client call
 
 ### Requirement: EVD-56 Quotes render as plain text
 The popover MUST render the quote as text only, never as HTML, markdown or a link.

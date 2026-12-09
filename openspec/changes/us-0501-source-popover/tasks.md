@@ -15,7 +15,7 @@
 ## 3. Web
 
 - [ ] 3.1 `apps/web/src/api.ts`: `createEvidenceApi`.
-- [ ] 3.2 `apps/web/src/SourcePopover.tsx`; use it beside each field in `ContactsPage.tsx` and `CompaniesPage.tsx` detail views.
+- [ ] 3.2 `apps/web/src/SourcePopover.tsx`; use it beside the listed fields in the `ContactsPage.tsx` (`firstName`, `lastName`, `email`, `phone`, `title`) and `CompaniesPage.tsx` (`name`, `domain`) detail views.
 
 ## 4. Finish
 
