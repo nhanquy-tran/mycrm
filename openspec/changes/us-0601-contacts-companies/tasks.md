@@ -1,0 +1,23 @@
+# Tasks
+
+## 1. Tests first (each test title starts with its requirement ID)
+
+- [ ] 1.1 `apps/api/src/capabilities/records/records.db.test.ts` (real Postgres, as the app role `mycrm_app`): REC-01 (forced RLS, grants, audit trigger), REC-02 (concurrent company-name inserts), REC-05 (delete company keeps the contact), REC-06 (isolation: other workspace, no workspace, cross-workspace company link).
+- [ ] 1.2 `apps/api/src/capabilities/records/routes.test.ts`: REC-03 (create/read/update/delete a contact; missing id 404), REC-04 (company CRUD; duplicate name 409), REC-07 (viewer read-only), REC-08 (400 and 503), REC-09 (pagination) — through `createApp` with the `workspaces` deps.
+
+## 2. Database
+
+- [ ] 2.1 `packages/db/migrations/NNNN_records.sql` (`NNNN` = the next free number on main): `companies` and `contacts` with `-- owner: records`, checks, unique company name, composite same-workspace FK, enable and force RLS, four policies each, grants, and the #10 audit trigger (design, Data model).
+
+## 3. Records capability (`apps/api/src/capabilities/records/`)
+
+- [ ] 3.1 `routes.ts`: `recordsRoutes(pool)` with inline validation and SQL in `withWorkspace`, id-only keyset pagination, actor on writes (design, Decisions).
+- [ ] 3.2 `index.ts` exporting `recordsRoutes`; mount inside the existing `if (deps.workspaces)` block in `apps/api/src/app.ts`.
+
+## 4. Shared types
+
+- [ ] 4.1 `packages/shared/src/records.ts` with `ContactView` and `CompanyView`; one `export * from "./records.js";` line in `packages/shared/src/index.ts`.
+
+## 5. Finish
+
+- [ ] 5.1 Run `npm run check` and fix all failures.
