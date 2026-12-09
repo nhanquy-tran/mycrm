@@ -1,3 +1,4 @@
+import type { AiRouter } from "@mycrm/ai";
 import type pg from "pg";
 import { captureReader } from "../capture";
 import { evidenceTx } from "../evidence";
@@ -17,7 +18,14 @@ function parseSender(sender: string): { address: string; displayName: string | n
   return { address: m[2] ?? sender, displayName: name === "" ? null : name };
 }
 
-export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: string; itemId: string }): Promise<Resolved> {
+export type ResolveReleasedOptions = { ai?: AiRouter; report?: (line: string) => void };
+
+export async function resolveReleasedItem(
+  pool: pg.Pool,
+  input: { workspaceId: string; itemId: string },
+  options: ResolveReleasedOptions = {},
+): Promise<Resolved> {
+  void options;
   const { workspaceId, itemId } = input;
   const item = await withWorkspace(pool, workspaceId, (client) => captureReader(client).getItem(itemId), { kind: "system", id: null });
   if (!item) throw new ItemNotFoundError("capture item not found");

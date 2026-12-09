@@ -5,3 +5,6 @@ export type { FactsPageQuery } from "./facts-read";
 export { searchFacts } from "./search";
 export { factsRoutes } from "./facts.routes";
 export { factCorrectionRoutes } from "./corrections.routes";
+export { extractMailFacts, ExtractionUnavailableError } from "./extract";
+export type { ExtractInput, ExtractResult, ExtractOptions } from "./extract";
+export { registerFactHandler } from "./handler";

@@ -68,6 +68,10 @@ export type EvidenceTx = {
     query: { recordTable: string; recordId: string; field: string },
   ): Promise<WinningValue | null>;
   insertValue(workspaceId: string, input: EvidenceInput): Promise<EvidenceView>;
+  findValue(
+    workspaceId: string,
+    query: { recordTable: string; recordId: string; field: string; sourceId: string; value: string },
+  ): Promise<EvidenceView | null>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -239,6 +243,7 @@ export const evidenceTx = (client: Queryable): EvidenceTx => ({
     if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
     return insertEvidence(client, input);
   },
+  findValue: () => Promise.reject(new Error("not implemented")),
 });
 
 export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
