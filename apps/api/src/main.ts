@@ -12,7 +12,7 @@ import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
 import { proposeSendMail, registerHandler, sendMailHandler, type SendMailInput } from "./capabilities/decisions";
-import { existingContactEmails } from "./capabilities/records";
+import { createDealFromProposal, existingContactEmails } from "./capabilities/records";
 import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
@@ -57,8 +57,10 @@ const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
 const ask = { pool, ai };
+const memory = { pool };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
+registerHandler("record_create", createDealFromProposal);
 registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
 registerFactHandler();
 // sentStyle(userId) has no workspace argument, so the session's workspace travels in async context
@@ -88,6 +90,7 @@ serve({
     onboarding,
     briefs,
     ask,
+    memory,
     customisation,
     routes: (app) => {
       app.use("/briefs/deals/*", (c, next) => requestWorkspace.run(c.get("session").workspaceId, next));

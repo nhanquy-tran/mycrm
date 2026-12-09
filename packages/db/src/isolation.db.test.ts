@@ -123,6 +123,17 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  deal_threads: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const sourceId = randomUUID();
+    await c.query("insert into capture_items (workspace_id, source_id, sender) values ($1, $2, 'iso@t.test')", [workspaceId, sourceId]);
+    const r = await c.query<{ id: string }>(
+      "insert into deal_threads (workspace_id, source_id, state) values ($1, $2, 'none') returning id",
+      [workspaceId, sourceId],
+    );
+    return r.rows[0]?.id;
+  },
   capture_exclusions: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
@@ -330,6 +341,15 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  playbook_versions: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into playbook_versions (workspace_id, section, version, body, source) values ($1, 'audience', 1, 'Dentists', 'seed') returning id",
+      [workspaceId],
+    );
+    return r.rows[0]?.id;
+  },
 };
 
 const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);
@@ -378,5 +398,80 @@ describe.skipIf(!url)("workspace isolation (every tenant table in public)", () =
 
   it("WSP-65 unset and empty workspace see nothing", () => {
     expect(only("unset")).toEqual([]);
+  });
+
+  it("MEM-44 other workspaces and no context see nothing, writes are audited", async () => {
+    const a = randomUUID();
+    const b = randomUUID();
+    const admin = randomUUID();
+    const owner = await pool.connect();
+    try {
+      await owner.query("begin");
+      await owner.query("select set_config('app.actor_kind', 'system', true)");
+      for (const ws of [a, b]) {
+        await ensureWorkspace(owner, ws);
+        await owner.query(
+          "insert into playbook_versions (workspace_id, section, version, body, source) values ($1, 'audience', 1, 'Dentists', 'seed')",
+          [ws],
+        );
+      }
+      await owner.query("insert into users (id, email) values ($1, $2)", [admin, `${admin}@t.test`]);
+      await owner.query("commit");
+    } finally {
+      owner.release();
+    }
+    try {
+      const asApp = async <T>(ws: string | null, fn: (c: pg.PoolClient) => Promise<T>, actor = false): Promise<T> => {
+        const c = await pool.connect();
+        try {
+          await c.query("begin");
+          await c.query("set local role mycrm_app");
+          if (ws) await c.query("select set_config('app.workspace_id', $1, true)", [ws]);
+          if (actor) await c.query("select set_config('app.actor_kind', 'person', true), set_config('app.actor_id', $1, true)", [admin]);
+          const out = await fn(c);
+          await c.query("commit");
+          return out;
+        } catch (e) {
+          await c.query("rollback");
+          throw e;
+        } finally {
+          c.release();
+        }
+      };
+      const seen = await asApp(a, async (c) => (await c.query("select workspace_id from playbook_versions")).rows as { workspace_id: string }[]);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const r of seen) expect(r.workspace_id).toBe(a);
+
+      await expect(
+        asApp(a, (c) =>
+          c.query("insert into playbook_versions (workspace_id, section, version, body, source) values ($1, 'approach', 1, 'x', 'person')", [b]),
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+
+      const none = await asApp(null, (c) => c.query("select 1 from playbook_versions"));
+      expect(none.rows).toHaveLength(0);
+
+      await asApp(
+        a,
+        (c) =>
+          c.query(
+            "insert into playbook_versions (workspace_id, section, version, body, source, actor_id) values ($1, 'audience', 2, 'Private strategy text', 'person', $2)",
+            [a, admin],
+          ),
+        true,
+      );
+      const audit = (
+        await pool.query(
+          "select actor_kind, actor_id, row_id, changed_columns::text as cols from audit_events where workspace_id = $1 and table_name = 'playbook_versions' and actor_kind = 'person'",
+          [a],
+        )
+      ).rows as { actor_kind: string; actor_id: string; row_id: string; cols: string }[];
+      expect(audit).toHaveLength(1);
+      expect(audit[0]).toMatchObject({ actor_kind: "person", actor_id: admin });
+      expect(JSON.stringify(audit[0])).not.toContain("Private strategy text");
+    } finally {
+      await pool.query("delete from workspaces where id = any($1)", [[a, b]]);
+      await pool.query("delete from users where id = $1", [admin]);
+    }
   });
 });

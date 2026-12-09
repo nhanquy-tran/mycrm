@@ -11,6 +11,7 @@ export { searchRecords } from "./search";
 export { listTotalDeals } from "./total";
 export type { TotalDeals } from "./total";
 export type { BriefDealSignal, BriefSignals } from "./brief-signals";
+export { proposeDeals, runDealProposeTick, createDealFromProposal } from "./deal-propose";
 export { applyAiValue, NotAdmittedError } from "./ai-value";
 export type { ApplyAiValueOptions, ApplyAiValueResult } from "./ai-value";
 export { existingContactEmails } from "./contact-emails";
