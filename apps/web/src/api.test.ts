@@ -168,4 +168,27 @@ describe("api client", () => {
     expect(calls[9]?.[1]?.method).toBe("PATCH");
     expect(JSON.parse(String(calls[9]?.[1]?.body))).toEqual({ completedAt: stamp });
   });
+
+  it("REC-43 moveDeal patches only the stage and maps failures", async () => {
+    const stamp = "2026-12-01T00:00:00.000Z";
+    const id = "11111111-1111-4111-8111-111111111111";
+    const stageId = "44444444-4444-4444-8444-444444444444";
+    const deal = { id, name: "Expansion", stageId, companyId: null, contactId: null, amount: null, createdAt: stamp, updatedAt: stamp };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(deal), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "not_found" }), { status: 404 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createRecordsApi(fetchFn);
+
+    expect(await api.moveDeal(id, stageId)).toEqual({ kind: "ok", value: deal });
+    expect((await api.moveDeal(id, null)).kind).not.toBe("ok");
+    expect((await api.moveDeal(id, stageId)).kind).toBe("error");
+
+    const [first] = fetchFn.mock.calls;
+    expect(String(first?.[0])).toContain(`/api/records/deals/${id}`);
+    expect(first?.[1]?.method).toBe("PATCH");
+    expect(JSON.parse(String(first?.[1]?.body))).toEqual({ stageId });
+    expect(JSON.parse(String(fetchFn.mock.calls[1]?.[1]?.body))).toEqual({ stageId: null });
+  });
 });

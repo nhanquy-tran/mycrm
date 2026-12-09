@@ -185,6 +185,7 @@ function fakeRecords(): RecordsApi {
     getDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
     createDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
     updateDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
+    moveDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
     listTasks: vi.fn(async () => ({ kind: "ok" as const, value: { items: [REC_TASK], next: null } })),
     getTask: vi.fn(async () => ({ kind: "ok" as const, value: REC_TASK })),
     createTask: vi.fn(async () => ({ kind: "ok" as const, value: REC_TASK })),
@@ -295,5 +296,24 @@ describe("Root records routes", () => {
     await screen.findByRole("banner");
     expect(screen.queryByLabelText(/first name/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /save|create/i })).toBeNull();
+  });
+});
+
+describe("Root pipeline route", () => {
+  it("REC-43 the header links to the pipeline board", async () => {
+    const member = { ...acme, role: "member" as const };
+    for (const me of [member, acme]) {
+      at("/");
+      render(<Root api={fakeApi({ me: async () => ({ kind: "ok", me }) })} records={fakeRecords()} navigate={vi.fn()} />);
+      const header = await screen.findByRole("banner");
+      expect(within(header).getByRole("link", { name: "Pipeline" }).getAttribute("href")).toBe("/pipeline");
+      cleanup();
+
+      at("/pipeline");
+      render(<Root api={fakeApi({ me: async () => ({ kind: "ok", me }) })} records={fakeRecords()} navigate={vi.fn()} />);
+      expect(await screen.findByRole("heading", { name: "No stage" })).toBeTruthy();
+      expect(screen.getByText("Expansion")).toBeTruthy();
+      cleanup();
+    }
   });
 });

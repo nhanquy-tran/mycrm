@@ -52,6 +52,7 @@ export type RecordsApi = {
   getDeal: (id: string) => Promise<RecordsResult<DealView>>;
   createDeal: (input: DealInput) => Promise<RecordsResult<DealView>>;
   updateDeal: (id: string, input: DealInput) => Promise<RecordsResult<DealView>>;
+  moveDeal: (id: string, stageId: string | null) => Promise<RecordsResult<DealView>>;
   listTasks: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<TaskView>>>;
   getTask: (id: string) => Promise<RecordsResult<TaskView>>;
   createTask: (input: TaskInput) => Promise<RecordsResult<TaskView>>;
@@ -126,6 +127,9 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     getDeal: (id) => one<DealView>(url("deals", id), {}, [200]),
     createDeal: (input) => one<DealView>(url("deals"), send("POST", input), [201]),
     updateDeal: (id, input) => one<DealView>(url("deals", id), send("PATCH", input), [200]),
+    moveDeal: () => {
+      throw new Error("not implemented");
+    },
     listTasks: (cursor) => list<TaskView>("tasks", cursor),
     getTask: (id) => one<TaskView>(url("tasks", id), {}, [200]),
     createTask: (input) => one<TaskView>(url("tasks"), send("POST", input), [201]),
