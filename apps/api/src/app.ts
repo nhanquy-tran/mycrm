@@ -104,7 +104,6 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", factsRoutes(deps.workspaces.pool));
     app.route("/", customisationRoutes(deps.workspaces.pool, deps.customisation));
     app.route("/", factCorrectionRoutes(deps.workspaces.pool));
-    app.route("/", customisationRoutes(deps.workspaces.pool));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);
