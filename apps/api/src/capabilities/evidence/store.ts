@@ -109,12 +109,15 @@ const toView = (r: Row): EvidenceView => ({
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
-function assertTarget(recordTable: unknown, recordId: unknown, field: unknown): void {
+const CUSTOM_FIELD = /^custom\.[a-z][a-z0-9_]{0,39}$/;
+
+function assertTarget(recordTable: unknown, recordId: unknown, field: unknown, allowCustom = false): void {
   if (typeof recordTable !== "string" || !(RECORD_TABLES as readonly string[]).includes(recordTable)) {
     throw new Error("record table is not supported");
   }
   if (typeof recordId !== "string" || !UUID.test(recordId)) throw new Error("record id must be a uuid");
   if (!filled(field)) throw new Error("field is required");
+  if (allowCustom && CUSTOM_FIELD.test(field)) return;
   if (!(RECORD_FIELDS[recordTable] ?? []).includes(field)) {
     throw new Error(`field ${field} is not allowed on ${recordTable}`);
   }
@@ -153,7 +156,7 @@ function decodeCursor(cursor: unknown): { at: string; id: string } {
 }
 
 function assertEdit(workspaceId: string, input: PersonEditInput, actor: Actor): string {
-  assertTarget(input.recordTable, input.recordId, input.field);
+  assertTarget(input.recordTable, input.recordId, input.field, true);
   if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
   if (actor.kind !== "person" || !actor.id || !UUID.test(actor.id)) {
     throw new Error("a person edit needs a person actor");
@@ -163,7 +166,9 @@ function assertEdit(workspaceId: string, input: PersonEditInput, actor: Actor): 
 
 type Query = { recordTable: string; recordId: string; field: string };
 
-async function insertEdit(client: pg.PoolClient, input: PersonEditInput, editor: string): Promise<void> {
+type Queryable = Pick<pg.PoolClient, "query">;
+
+async function insertEdit(client: Queryable, input: PersonEditInput, editor: string): Promise<void> {
   await client.query(
     `insert into person_edits (workspace_id, record_table, record_id, field, value, edited_by)
      values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5)`,
@@ -171,7 +176,7 @@ async function insertEdit(client: pg.PoolClient, input: PersonEditInput, editor:
   );
 }
 
-async function readWinner(client: pg.PoolClient, query: Query): Promise<WinningValue | null> {
+async function readWinner(client: Queryable, query: Query): Promise<WinningValue | null> {
   const args = [query.recordTable, query.recordId, query.field];
   const edit = await client.query<{ value: string | null; edited_by: string | null; created_at: Date }>(
     `select value, edited_by, created_at from person_edits
@@ -195,7 +200,7 @@ async function readWinner(client: pg.PoolClient, query: Query): Promise<WinningV
   return { value: evidence.value, source: "ai" as const, createdAt: evidence.createdAt, evidence };
 }
 
-async function insertEvidence(client: pg.PoolClient, input: EvidenceInput): Promise<EvidenceView> {
+async function insertEvidence(client: Queryable, input: EvidenceInput): Promise<EvidenceView> {
   const r = await client.query<Row>(
     `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
      values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -219,13 +224,13 @@ async function insertEvidence(client: pg.PoolClient, input: EvidenceInput): Prom
 }
 
 // The same calls as the store, on a caller's transaction client already inside withWorkspace.
-export const evidenceTx = (client: pg.PoolClient): EvidenceTx => ({
+export const evidenceTx = (client: Queryable): EvidenceTx => ({
   recordPersonEdit: async (workspaceId, input, actor) => {
     const editor = assertEdit(workspaceId, input, actor);
     await insertEdit(client, input, editor);
   },
   getWinningValue: async (workspaceId, query) => {
-    assertTarget(query.recordTable, query.recordId, query.field);
+    assertTarget(query.recordTable, query.recordId, query.field, true);
     if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
     return readWinner(client, query);
   },
@@ -310,7 +315,7 @@ export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
     await withWorkspace(pool, workspaceId, (client) => insertEdit(client, input, editor), actor);
   },
   getWinningValue: async (workspaceId, query) => {
-    assertTarget(query.recordTable, query.recordId, query.field);
+    assertTarget(query.recordTable, query.recordId, query.field, true);
     if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
     return withWorkspace(pool, workspaceId, (client) => readWinner(client, query));
   },

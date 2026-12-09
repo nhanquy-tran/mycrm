@@ -1,3 +1,18 @@
+export type CustomFieldObject = "contacts" | "companies" | "deals";
+export type CustomFieldType = "text" | "number" | "date" | "choice";
+
+export type FieldDefinition = {
+  id: string;
+  object: CustomFieldObject;
+  key: string;
+  label: string;
+  type: CustomFieldType;
+  choices: string[] | null;
+  createdAt: string;
+};
+
+export type CustomValue = FieldDefinition & { value: string | null };
+
 export type CompanyView = {
   id: string;
   name: string;
