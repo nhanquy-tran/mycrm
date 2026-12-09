@@ -5,6 +5,7 @@ AI-native CRM for first-time small-business buyers. Monorepo: `apps/web` (React 
 ## Read what your task needs
 - Scope and IDs: `docs/product/feature-map.yml`; plan: `docs/build-plan.md`
 - Traceability rules: `docs/traceability/README.md` (always follow them)
+- Architecture: `docs/architecture.md`; factory workflow: `docs/factory-workflow.md`
 - Decisions: `docs/decisions/README.md`; platform facts that caused bugs: `docs/platform-notes.md`
 - Current behaviour: `openspec/specs/<capability>/spec.md`
 
