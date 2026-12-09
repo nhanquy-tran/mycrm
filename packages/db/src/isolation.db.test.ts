@@ -249,6 +249,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  facts: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into facts (workspace_id, subject_type, subject_id, predicate, object, valid_from, source)
+       values ($1, 'contacts', $2, 'stage', 'Lead', now(), 'person') returning id`,
+      [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(
