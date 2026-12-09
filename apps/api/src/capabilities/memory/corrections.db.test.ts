@@ -1,9 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createPool } from "@mycrm/db";
 import type { Actor } from "@mycrm/shared";
+import { Hono } from "hono";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pgMemoryStore } from "./index";
+import type { AppEnv } from "../../app";
+import { sessionAndRole } from "../workspaces";
+import { factCorrectionRoutes, pgMemoryStore } from "./index";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
@@ -354,5 +357,62 @@ describe.skipIf(!enabled)("memory corrections (database)", () => {
     }
 
     expect(JSON.stringify(await facts(a))).toBe(before);
+  });
+
+  it("MEM-34 a database failure answers 503 and the fact stays active", async () => {
+    const ws = await newWorkspace();
+    const c = await contact(ws);
+    const lead = await seed(ws, c, "stage", "Lead", "person", -60);
+
+    // the real store on the real database, except that inserting the new fact fails after the old one was retired
+    const failingInsert = {
+      connect: async () => {
+        const client = await pool.connect();
+        const query = client.query.bind(client) as (...args: unknown[]) => Promise<unknown>;
+        return new Proxy(client, {
+          get(target, prop, receiver) {
+            if (prop !== "query") return Reflect.get(target, prop, receiver) as unknown;
+            return (...args: unknown[]) => {
+              const sql = typeof args[0] === "string" ? args[0] : "";
+              if (/insert\s+into\s+facts/i.test(sql)) return Promise.reject(new Error("connection lost"));
+              return query(...args);
+            };
+          },
+        });
+      },
+    } as unknown as pg.Pool;
+
+    const secret = "s".repeat(32);
+    const token = randomBytes(32).toString("base64url");
+    const sig = createHmac("sha256", secret).update(`cookie:${token}`).digest("base64url");
+    const sessionPool = {
+      connect: async () => ({
+        query: async (sql: string) =>
+          sql.includes("session_lookup")
+            ? { rows: [{ session_id: randomUUID(), user_id: randomUUID(), workspace_id: ws, role: "member" }] }
+            : { rows: [], command: sql.trim().toLowerCase() === "commit" ? "COMMIT" : "SELECT" },
+        release: () => undefined,
+      }),
+    } as unknown as pg.Pool;
+    const app = new Hono<AppEnv>();
+    app.use("*", sessionAndRole(sessionPool, { secret, ttlHours: 168, secureCookie: false }));
+    app.route("/", factCorrectionRoutes(sessionPool, pgMemoryStore(failingInsert)));
+
+    const res = await app.request(`/facts/${lead}/correct`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `mycrm_session=${token}.${sig}` },
+      body: JSON.stringify({ object: "Customer" }),
+    });
+
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect((JSON.parse(text) as { error?: string }).error).toBe("unavailable");
+    expect(text).not.toContain("Customer");
+
+    const row = await factById(lead);
+    expect(row.object).toBe("Lead");
+    expect(row.valid_to).toBeNull();
+    expect(row.retired_at).toBeNull();
+    expect((await active(ws, "stage")).map((f) => f.object)).toEqual(["Lead"]);
   });
 });
