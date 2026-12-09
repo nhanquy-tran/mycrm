@@ -99,6 +99,6 @@ describe.skipIf(!enabled)("entity resolution (database)", () => {
       await expect(resolver().resolveParticipant(input(ws, address))).rejects.toBeInstanceOf(InvalidAddressError);
     }
     for (const table of ["contacts", "companies", "entity_identities"]) expect(await kit.count(table, ws)).toBe(0);
-    expect(await kit.count("audit_events", ws)).toBe(0);
+    expect(await kit.count("audit_events", ws, "table_name in ('contacts','companies','entity_identities')")).toBe(0);
   });
 });

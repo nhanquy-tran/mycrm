@@ -122,6 +122,18 @@ const fixtures: IsolationFixtures = {
     ]);
     return r.rows[0]?.id;
   },
+  entity_identities: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const k = await c.query<{ id: string }>("insert into contacts (workspace_id, first_name, email) values ($1, 'Iso', $2) returning id", [
+      workspaceId,
+      `${randomUUID()}@t.test`,
+    ]);
+    const r = await c.query<{ id: string }>(
+      "insert into entity_identities (workspace_id, kind, value, contact_id) values ($1, 'email', $2, $3) returning id",
+      [workspaceId, `${randomUUID()}@t.test`, k.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   field_values: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
