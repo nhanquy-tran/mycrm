@@ -27,12 +27,12 @@ The database SHALL have a `saved_views` table with `workspace_id` and `user_id`,
 - **THEN** the first six answer 400 `{"error":"invalid_request"}` with no store call, and the unknown entity answers 404
 
 ### Requirement: REC-52 Saved view CRUD for the caller
-`GET /records/views`, `POST /records/views`, `PATCH /records/views/:id` and `DELETE /records/views/:id` SHALL list (100 per page, newest first, keyset cursor), create, update (`name` and `filters` only) and delete the caller's saved views, each write with an audit event of actor kind `person`. A name the caller already uses for that entity MUST answer 409; another member's or workspace's view, a missing view or a non-uuid id MUST answer 404.
+`GET`, `POST /records/views` and `PATCH`, `DELETE /records/views/:id` SHALL list (keyset, 100 per page, newest first), create, update (`name` and `filters` only) and delete the caller's saved views, every handler including `GET` running with the session member as database actor, and each write audited with actor kind `person`. A duplicate name for that entity MUST answer 409; another member's or workspace's view, a missing view or a non-uuid id MUST answer 404.
 
 #### Scenario: REC-52 a member creates, lists, updates and deletes a view
-- **GIVEN** a member M of workspace A with 120 saved views
+- **GIVEN** a member M of workspace A with 120 saved views, and a member N of workspace A with one saved view
 - **WHEN** M posts a deals view `Open big` with a `stageId` and `q` filter, lists with `limit=100` then the returned cursor, patches its `filters` and `name`, and deletes it
-- **THEN** create answers 201 with a `SavedViewView`, the two list pages hold 100 and 21 views newest first with no repeat, patch answers 200 with the new values and an unchanged `entity`, delete answers 204, and each of the three writes produced one audit event with actor kind `person` and actor id M
+- **THEN** create answers 201 with a `SavedViewView`, the two list pages (a `GET` as M through the real database) hold 100 and 21 of M's views newest first with no repeat and no view of N, patch answers 200 with the new values and an unchanged `entity`, delete answers 204, and each of the three writes produced one audit event with actor kind `person` and actor id M
 
 #### Scenario: REC-52 duplicate names answer 409 and concurrent creates leave one view
 - **GIVEN** M with a contacts view `Hot` and a contacts view `Cold`, and no deals view `Hot`

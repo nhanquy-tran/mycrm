@@ -8,6 +8,7 @@ Builds on #57 (contacts, companies), #58 (deals, `pipeline_stages`) and #59 (pag
 - **`q` is a case-insensitive contains match with `%`, `_` and `\` escaped** (`ilike ... escape '\'`), over contacts `first_name`, `last_name`, `email`; companies `name`, `domain`; deals `name`. Values are bound parameters; column names come from a fixed map, never from input.
 - **A stale filter is not an error.** A `companyId` or `stageId` naming a row since deleted returns 200 with no rows. Ids inside `filters` have no foreign key (jsonb).
 - **Privacy of a view is enforced in the database**: the `saved_views` policies require `workspace_id = app.workspace_id` and `user_id = nullif(current_setting('app.actor_id', true), '')::uuid`. `user_id` is set from the session actor on insert, never from the body; PATCH accepts only `name` and `filters` (`entity` is fixed at creation).
+- **Every `/records/views` handler sets the actor, reads included.** `GET /records/views` and the lookups inside `PATCH` and `DELETE` run `withWorkspace(pool, workspaceId, fn, { kind: "person", id: session.userId })`, because the select policy reads `app.actor_id`; the records `run(c, write, fn)` helper sets the actor only when `write` is true (`apps/api/src/capabilities/records/routes.ts`), so views handlers use their own helper that always passes the actor instead of calling `run(c, true, ...)` for reads. Without an actor the select policy matches no row (fail closed). The table query `GET /records/table/:entity` stays actor-less (workspace policies only).
 - **Table query is read only and uses the #57 keyset** (`(created_at, id) desc`, cursor base64url of `<created_at text>|<id>`, `limit` 1..100 default 50). Response `{ rows, next }`; rows have the contact, company or deal view shape from #57 and #58.
 - **HTTP answers.** Malformed body, filter, cursor or limit: 400 `invalid_request` before any query. Unknown `:entity`, non-uuid view `:id` (rejected before any query), missing view, another member's or workspace's view: 404. Duplicate name for the same member and entity (trimmed, case-insensitive): 409 `conflict` from the unique index (23505). Viewers: `GET` allowed; view `POST`, `PATCH`, `DELETE` 403 (default role rules, unchanged). No session 401. Any other database failure 503 `unavailable`; each request is one transaction.
 - **Writes are guarded.** Update and delete are `where id = $1` under RLS, so a retry changes nothing and answers 404. Name is trimmed before the unique check.
@@ -48,7 +49,8 @@ create unique index saved_views_user_entity_name_key
 
 ## Contracts
 
-- `packages/shared/src/records.ts` gains `SavedViewView` `{ id, entity, name, filters, createdAt, updatedAt }`, re-exported through the existing index line.- HTTP (browser paths, the proxy strips `/api`): `GET /records/table/:entity` -> `{ rows, next }`; `GET /records/views` -> `{ views, next }`; `POST /records/views` 201; `PATCH` 200; `DELETE` 204. No device or extension contract.
+- `packages/shared/src/records.ts` gains `SavedViewView` `{ id, entity, name, filters, createdAt, updatedAt }`, re-exported through the existing index line.
+- HTTP (browser paths, the proxy strips `/api`): `GET /records/table/:entity` -> `{ rows, next }`; `GET /records/views` -> `{ views, next }`; `POST /records/views` 201; `PATCH` 200; `DELETE` 204. No device or extension contract.
 
 ## Failure modes
 
