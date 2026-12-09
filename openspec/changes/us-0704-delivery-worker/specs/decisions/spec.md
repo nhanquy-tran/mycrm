@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: DEC-70 Queued mail is sent from the sender's Gmail and marked sent
-`deliverQueued` SHALL send each `queued` `outbound_mail` row through the `GmailSender` for its sender and, on success, set `sent`, `sent_at` and `finished_at`. It MUST claim the row (`queued` to `sending`, guarded by `status = 'queued'`) in a committed transaction before calling the sender.
+`deliverQueued` SHALL pass each claimed `queued` `outbound_mail` row's stored `to_emails` through the #218 recipient guard (guardRecipients) just before the sender, send the guard's verified recipients through the `GmailSender` for its sender and, on success, set `sent`, `sent_at` and `finished_at`. It MUST claim the row (`queued` to `sending`, guarded by `status = 'queued'`) in a committed transaction before calling the sender.
 
 #### Scenario: DEC-70 a queued row is sent once and marked sent
 - **GIVEN** one `queued` row and a sender that succeeds
 - **WHEN** `deliverQueued` runs twice
-- **THEN** the sender is called once with the row's recipients, subject and body, and the row is `sent` with `sent_at` and `finished_at` set (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
+- **THEN** the guard is called once with the row's `to_emails` before the sender, the sender is called once with the guard's verified recipients and the row's subject and body, and the row is `sent` with `sent_at` and `finished_at` set (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
 
 ### Requirement: DEC-71 A pass sends at most 20 rows per workspace and survives a failing workspace
 `runDeliveryTick` SHALL take workspaces from `list_outbound_mail_workspaces()`, and `deliverQueued` SHALL send at most 20 rows per workspace per pass in `(queued_at, id)` order. An error in one workspace MUST NOT stop the others and MUST NOT log mail text. With no sender configured, `runDeliveryTick` SHALL still run `maintainOutbox` for every listed workspace and send nothing.
@@ -16,13 +16,13 @@
 - **WHEN** `runDeliveryTick` runs, then `deliverQueued` runs for A alone with a working sender, then `runDeliveryTick` runs with no sender
 - **THEN** B's row is sent, the logged error holds the workspace id but no subject or body, the A-only pass handles exactly 20 rows in `(queued_at, id)` order and leaves 5 `queued`, and the no-sender tick runs `maintainOutbox` for each listed workspace and sends nothing (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
 
-### Requirement: DEC-72 The send scope is checked again and fails closed
-`deliverQueued` MUST re-check the sender's `gmail.send` scope before claiming a row. A false answer, or a row whose `from_user_id` is null, SHALL mark the row `failed` with `scope-missing` and send nothing; a thrown check MUST leave the row `queued` and send nothing.
+### Requirement: DEC-72 The send scope and recipients are checked again and fail closed
+`deliverQueued` MUST re-check the sender's `gmail.send` scope before claiming a row. A false answer, or a row whose `from_user_id` is null, SHALL mark the row `failed` with `scope-missing` and send nothing; a thrown check MUST leave the row `queued` and send nothing. A guard answer `recipient_not_contact` SHALL mark the row `failed` with `recipient-unknown`; a guard answer `unavailable` or a thrown guard MUST leave the row `queued`; in both cases the sender MUST NOT be called.
 
-#### Scenario: DEC-72 a lost scope fails the row and a broken check holds it
-- **GIVEN** a queued row whose scope check returns false, another whose check throws, and a third with a null `from_user_id`
+#### Scenario: DEC-72 a lost scope or a stranger fails the row and a broken check holds it
+- **GIVEN** queued rows whose scope check returns false, whose scope check throws, with a null `from_user_id`, whose recipient is not a contact, and whose contact lookup throws
 - **WHEN** `deliverQueued` runs
-- **THEN** the first and third are `failed` with `scope-missing` (the third without a scope check), the second is still `queued`, and the sender is never called (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
+- **THEN** the first and third are `failed` with `scope-missing` (the third without a scope check), the fourth is `failed` with `recipient-unknown`, the second and fifth are still `queued`, and the sender is never called (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
 
 ### Requirement: DEC-73 Delivery is at most once and failures carry a code
 A sender failure SHALL mark the row `failed` with the sender's kebab-case code (`token-failed`, `send-rejected`, `send-unavailable`, `invalid-message`) and never be retried. A row left in `sending` MUST NOT be sent again, and two concurrent passes MUST send a row at most once.

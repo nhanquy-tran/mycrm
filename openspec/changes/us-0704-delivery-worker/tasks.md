@@ -17,4 +17,4 @@
 ## 4. Worker
 
 - [ ] 4.1 `apps/api/package.json`: add `./decisions` and `./connections` exports.
-- [ ] 4.2 `apps/worker/src/main.ts`: always add the `outbound-mail` job; build the sender (token lookup and `connectionHasScope`) only when Google config is set, otherwise pass no sender and log the delivery-disabled warning.
+- [ ] 4.2 `apps/worker/src/main.ts`: always add the `outbound-mail` job; build the sender (token lookup, `connectionHasScope` and the #172 contact lookup for the #218 guard) only when Google config is set, otherwise pass no sender and log the delivery-disabled warning.

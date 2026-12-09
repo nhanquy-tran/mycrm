@@ -1,4 +1,4 @@
-Depends on: #172
+Depends on: #172, #218
 Touches: decisions, apps/api/src/capabilities/decisions/index.ts, apps/api/package.json, apps/worker/src/main.ts
 
 Story: US-0704
@@ -13,7 +13,7 @@ US-0704 part (b). #172 stores, approves and queues mail but sends nothing. This 
 
 ## What changes
 
-- `deliverQueued` sends up to 20 `queued` rows of one workspace through a `GmailSender`, claiming each row first so it is sent at most once; it re-checks the send scope and marks `sent` or `failed` with a code.
+- `deliverQueued` sends up to 20 `queued` rows of one workspace through a `GmailSender`, claiming each row first so it is sent at most once; it re-checks the send scope, passes the stored recipients through the #218 recipient guard (guardRecipients) just before the sender, and marks `sent` or `failed` with a code.
 - `maintainOutbox` per workspace: rejects pending send proposals older than 30 days (`expired`), closes rows of rejected proposals (`not-approved`) and rows queued or sending for 7 days (`abandoned`), redacts decided send-proposal summaries after 30 days, then clears outbox text only for rows whose proposal is redacted.
 - `runDeliveryTick` lists workspaces with work (new definer function `list_outbound_mail_workspaces`), runs `maintainOutbox` and `deliverQueued` for each, and is registered as a worker job.
 - One migration: the listing function, `redact_decided_send_proposals(interval)`, and a `create or replace` of the proposals transition trigger function. No table is created or altered.
