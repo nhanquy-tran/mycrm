@@ -14,6 +14,7 @@ export type CaptureItemInput = {
 export type CaptureStore = {
   insertHeldItem(workspaceId: string, item: CaptureItemInput): Promise<void>;
   processHeldItem(workspaceId: string, sourceId: string): Promise<void>;
+  listHeldSourceIds(workspaceId: string, limit: number): Promise<string[]>;
 };
 
 const SYSTEM: Actor = { kind: "system", id: null };
@@ -46,6 +47,26 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
           ),
         SYSTEM,
       );
+    },
+
+    async listHeldSourceIds(workspaceId, limit) {
+      const rows = await withWorkspace(
+        pool,
+        workspaceId,
+        async (c) =>
+          (
+            await c.query<{ source_id: string }>(
+              `select source_id from capture_items
+               where workspace_id = $1 and status = 'held' and kind is null
+                 and (held_reason is null or held_reason not in ('sender', 'thread', 'input_invalid'))
+               order by received_at, source_id
+               limit $2`,
+              [workspaceId, limit],
+            )
+          ).rows,
+        SYSTEM,
+      );
+      return rows.map((r) => r.source_id);
     },
 
     async processHeldItem(workspaceId, sourceId) {
