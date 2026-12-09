@@ -24,7 +24,6 @@ export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: s
   if (item.status !== "released") throw new ItemNotReleasedError("capture item is not released");
 
   const { address, displayName } = parseSender(item.sender);
-  // ADR-0005: a system job with no autonomy setting; US-0701 replaces the marker with the admission call
   const onWritten = async (client: pg.PoolClient, written: WrittenValue[]): Promise<void> => {
     const evidence = evidenceTx(client);
     for (const w of written) {
@@ -44,7 +43,7 @@ export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: s
           task: "resolve-participant",
           confidence: w.confidence,
         },
-        { client, admitted: true },
+        { client },
       );
     }
   };
