@@ -1,2 +1,2 @@
-export { pgMemoryStore, memoryTx } from "./store";
-export type { FactInput, FactView, MemoryStore, AssertOutcome } from "./store";
+export { pgMemoryStore, memoryTx, MemoryError } from "./store";
+export type { FactInput, FactView, MemoryStore, AssertOutcome, MemoryErrorCode } from "./store";
