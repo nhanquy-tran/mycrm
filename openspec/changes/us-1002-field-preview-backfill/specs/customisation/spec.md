@@ -55,12 +55,12 @@ Approving a `custom_field_backfill` proposal SHALL, for an admin and without any
 - Test: `apps/api/src/capabilities/customisation/fill.db.test.ts`
 
 ### Requirement: CUS-36 Approval skips what a person owns, and stale or malformed proposals do not write
-At approval, an item MUST be skipped when its contact no longer exists, a `custom_field_values` row exists, or the winning value for `custom.<key>` is a person's edit or clear; a deleted definition MUST reject the proposal as stale with reason `field-gone`; a malformed payload MUST leave the proposal pending with no write.
+At approval, an item MUST be skipped when its contact no longer exists, a `custom_field_values` row exists, or the winning value for `custom.<key>` is a person's edit or clear made after the definition was created (a person's edit or clear from before the field was recreated with the same key MUST NOT block an item); a deleted definition MUST reject the proposal as stale with reason `field-gone`; a malformed payload MUST leave the proposal pending with no write.
 
 #### Scenario: CUS-36 skipped items, a stale definition and a bad payload
-- **GIVEN** a backfill proposal with items for C1 (deleted since), C2 (value set by a member), C3 (cleared by a member) and C4 (untouched), then a second proposal whose definition is deleted, then a third whose payload has a value that fails the field's type
+- **GIVEN** a backfill proposal with items for C1 (deleted since), C2 (value set by a member), C3 (cleared by a member), C4 (untouched) and C5 (cleared by a member on an earlier field `industry` that was deleted before this definition was created), then a second proposal whose definition is deleted, then a third whose payload has a value that fails the field's type
 - **WHEN** an admin approves each
-- **THEN** the first is `done` and only C4 gets a value and an evidence row, the second answers 409 `stale` with reason `field-gone` and is `rejected`, the third answers 503 `handler_failed`, stays `pending` and writes nothing
+- **THEN** the first is `done` and only C4 and C5 get a value and an evidence row, the second answers 409 `stale` with reason `field-gone` and is `rejected`, the third answers 503 `handler_failed`, stays `pending` and writes nothing
 - Test: `apps/api/src/capabilities/customisation/fill.db.test.ts`
 
 ### Requirement: CUS-37 Mail is data and blank mail is never sent
