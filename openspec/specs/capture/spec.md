@@ -489,12 +489,13 @@ When `processHeldItem` releases an item, it SHALL call the injected resolver onc
 - **THEN** the item is `released`, the resolver was called once with that workspace id and item id, and `resolve_state` is `resolved`
 
 ### Requirement: CAP-52 Transient errors are retried with backoff
-A resolver error that `isPermanent` rejects SHALL be retried in the same run, up to 3 attempts with the configured backoff between them.
+A resolver error that both `isPermanent` and `isHeld` reject SHALL be retried in the same run, up to 3 attempts with the configured backoff between them.
 
 #### Scenario: CAP-52 two transient failures then success
 - **GIVEN** a released item and a resolver that throws a transient error twice and then succeeds, with backoff `[0, 0]`
 - **WHEN** `resolveItem` runs
 - **THEN** the resolver was called 3 times and `resolve_state` is `resolved`
+- Test file: `apps/api/src/capabilities/capture/resolve.db.test.ts`
 
 ### Requirement: CAP-53 Exhausted retries leave the item pending
 When all attempts fail transiently, `resolveItem` MUST leave `resolve_state` `pending`, set `resolve_error` to `retries_exhausted`, and MUST NOT mark it `failed`; `resolvePendingItems` SHALL retry it once its lease (5 minutes after `resolve_claimed_at`) has expired.
@@ -551,3 +552,12 @@ When no resolver is configured, `processHeldItem` SHALL release exactly as befor
 - **GIVEN** a store built without a resolver and an item whose checks allow release
 - **WHEN** `processHeldItem` runs
 - **THEN** the item is `released` and `resolve_state` is `pending`
+
+### Requirement: DEC-26 A held resolution is attempted once per lease
+A resolver error that `isHeld` accepts (and `isPermanent` rejects) SHALL end the attempt loop after that call with no backoff, leave `resolve_state` `pending`, set `resolve_error` to the error's class name without its message, and keep the claim, so `resolvePendingItems` MUST NOT call the resolver for that item again until its lease (5 minutes after `resolve_claimed_at`) has expired. The worker SHALL pass `isHeld` accepting `NotAdmittedError`.
+
+#### Scenario: DEC-26 a refused item is attempted once per sweep, not three times
+- **GIVEN** a released item, backoff `[60000, 60000]`, and a resolver that throws `NotAdmittedError` with a message containing `bad@x.test`
+- **WHEN** `resolveItem` runs, then the sweep runs at once, then `resolve_claimed_at` is moved 6 minutes back, the resolver now succeeds and the sweep runs again
+- **THEN** the first run returns without waiting for the backoff after one resolver call, the state is `pending` with `resolve_error` `NotAdmittedError` and no column contains `bad@x.test`; the immediate sweep does not call the resolver; the later sweep calls it once more and sets `resolved`
+- Test file: `apps/api/src/capabilities/capture/resolve.db.test.ts`

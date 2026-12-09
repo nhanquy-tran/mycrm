@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyAiValue } from "../records";
+import { NotAdmittedError } from "../records";
 import { pgEvidenceStore } from "../evidence";
-import { InvalidAddressError, pgEntityResolver, resolveReleasedItem } from "./index";
+import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, pgEntityResolver, resolveReleasedItem } from "./index";
 import { enabled, useDatabase } from "./testkit.test";
 
 describe.skipIf(!enabled)("captured mail records (database)", () => {
@@ -157,22 +157,24 @@ describe.skipIf(!enabled)("captured mail records (database)", () => {
     expect((await evidence(ws, `record_id = '${second.contactId}'`)).length).toBeGreaterThan(0);
   });
 
-  it("ENT-41 a write that is not admitted is rejected and stores no evidence", async () => {
+  it("DEC-24 a refused release resolves after the level is raised", async () => {
     const ws = await kit.newWorkspace();
-    const contactId = String((await kit.pool().query("insert into contacts (workspace_id, first_name, email) values ($1, 'Hal', 'hal@acme.com') returning id", [ws])).rows[0].id);
-    const input = {
-      recordTable: "contacts",
-      recordId: contactId,
-      field: "title",
-      value: "CTO",
-      sourceType: "message",
-      sourceId: "m1",
-      quote: "CTO",
-      model: "rules",
-      task: "resolve-participant",
-      confidence: 0.8,
-    };
-    await expect(applyAiValue(kit.pool(), ws, input, { admitted: false })).rejects.toThrow();
+    await kit.pool().query("insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'record_create', 'off')", [ws]);
+    const id = await item(ws, "Ida Cole <ida@acme.com>", "Ida Cole\nCOO\nAcme Inc");
+
+    const first = await resolveReleasedItem(kit.pool(), { workspaceId: ws, itemId: id }).catch((e: unknown) => e);
+    expect(first).toBeInstanceOf(NotAdmittedError);
+    expect(first).not.toBeInstanceOf(ItemNotFoundError);
+    expect(first).not.toBeInstanceOf(ItemNotReleasedError);
+    expect(first).not.toBeInstanceOf(InvalidAddressError);
+    expect(await kit.count("contacts", ws)).toBe(0);
+    expect(await kit.count("companies", ws)).toBe(0);
     expect(await evidence(ws)).toEqual([]);
+
+    await kit.pool().query("update autonomy_settings set level = 'do_and_tell' where workspace_id = $1 and action_class = 'record_create'", [ws]);
+    await resolveReleasedItem(kit.pool(), { workspaceId: ws, itemId: id });
+    expect(await rows("select email from contacts where workspace_id = $1", [ws])).toEqual([{ email: "ida@acme.com" }]);
+    expect(await kit.count("companies", ws)).toBe(1);
+    expect((await evidence(ws)).length).toBeGreaterThanOrEqual(3);
   });
 });
