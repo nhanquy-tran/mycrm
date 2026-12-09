@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: MEM-54 A weekly job reviews each workspace once a week
-`runPlaybookReviewTick` SHALL claim the current UTC week's row with one `insert ... on conflict` statement, list workspaces only through the security-definer function `list_review_workspaces`, which MUST return at most 10 ids, review a workspace again only when its row is `failed` or stale `running` with fewer than 3 attempts, never claim a `done` or `skipped` row, and MUST NOT let two concurrent ticks review the same workspace and week. A Free workspace is claimed and ended `skipped` (PLN-25).
+`runPlaybookReviewTick` SHALL claim the current UTC week's row with one `insert ... on conflict` statement, list workspaces only through the security-definer function `list_review_workspaces`, which MUST return at most 10 workspace ids and nothing else, review a workspace again only when its row is `failed` or stale `running` with fewer than 3 attempts, never claim a `done` or `skipped` row, and MUST NOT let two concurrent ticks review the same workspace and week. A Free workspace is claimed and ended `skipped` (PLN-25).
 
 #### Scenario: MEM-54 two concurrent ticks review a workspace once
 - **GIVEN** Pro workspaces A and B with no review row this week, C with a `done` row, D with a `running` row started 11 minutes ago with 1 attempt, and a recorded provider

@@ -1,5 +1,5 @@
 Depends on: #289
-Touches: memory, workspaces, apps/api/src/capabilities/memory/review.ts, apps/api/src/capabilities/audit/index.ts
+Touches: memory, workspaces, plans, apps/api/src/capabilities/memory/review.ts, apps/api/src/capabilities/audit/index.ts
 
 # Weekly memory review needs Pro; audit export needs Team (US-1502, part 2)
 
