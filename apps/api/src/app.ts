@@ -14,6 +14,7 @@ import {
 } from "./capabilities/workspaces";
 
 import { auditRoutes, type AuditStore } from "./capabilities/audit";
+import type { AiUsageDeps } from "./capabilities/ai-usage";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -22,6 +23,7 @@ export type Deps = {
   workspaces?: { pool: pg.Pool; session: SessionConfig; mode?: Mode };
   google?: GoogleDeps;
   audit?: { store?: AuditStore };
+  aiUsage?: AiUsageDeps;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
