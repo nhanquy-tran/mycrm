@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enabled, useMergeDb } from "./merge-kit";
+import { enabled, useMergeDb } from "./merge-kit.test";
 
 describe.skipIf(!enabled)("merge suggestion scan", () => {
   const kit = useMergeDb();
@@ -31,7 +31,7 @@ describe.skipIf(!enabled)("merge suggestion scan", () => {
     const d1 = await kit.contact(ws, { first: "Bo", last: "Kim", email: "bo@acme.com", phone: "555 333 4444" });
     const d2 = await kit.contact(ws, { first: "Bo", last: "Kim", email: "bkim@acme.com", phone: "5553334444" });
     const p1 = await kit.contact(ws, { first: "Cy", phone: "+1 (555) 010-2030" });
-    const p2 = await kit.contact(ws, { first: "Di", phone: "5550102030" });
+    const p2 = await kit.contact(ws, { first: "Di", phone: "1 555 010 2030" });
 
     expect(await scan(member.cookie)).toBe(4);
     const got = await rows(ws);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAuditCoverage } from "../audit";
 import { CONTACT_LINKS } from "../records";
-import { enabled, sqlState, useMergeDb } from "./merge-kit";
+import { enabled, sqlState, useMergeDb } from "./merge-kit.test";
 
 describe.skipIf(!enabled)("merge suggestions migration", () => {
   const kit = useMergeDb();

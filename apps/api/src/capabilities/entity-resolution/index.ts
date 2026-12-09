@@ -2,6 +2,8 @@ import type pg from "pg";
 import { recordsReader, recordsWriter } from "../records";
 import { withWorkspace } from "../workspaces";
 
+export { mergeSuggestionRoutes } from "./merge-routes";
+export type { MergeSuggestionView } from "./merge-routes";
 export { colleagueGuard } from "./colleague-guard";
 export type { GuardResult } from "./colleague-guard";
 
