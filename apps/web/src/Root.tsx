@@ -6,6 +6,8 @@ import {
   createAutonomyApi,
   createBriefApi,
   createConnectionsApi,
+  createAgentTokensApi,
+  type AgentTokensApi,
   createEvidenceApi,
   createExclusionsApi,
   createFactsApi,
@@ -13,9 +15,11 @@ import {
   createInvitationsApi,
   createMergeSuggestionsApi,
   createProposalsApi,
+  createAskApi,
   createRecordsApi,
   createViewsApi,
   type ApiClient,
+  type AskApi,
   type BackfillApi,
   type AutonomyApi,
   type BriefApi,
@@ -36,6 +40,7 @@ import { AutonomyPage } from "./AutonomyPage";
 import { BriefPage } from "./BriefPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
+import { AgentTokensPage } from "./AgentTokensPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
 import { createCustomisationApi, type CustomisationApi } from "./customisationApi";
@@ -43,6 +48,7 @@ import { ExclusionsPage } from "./ExclusionsPage";
 import { FieldsSettingsPage } from "./FieldsSettingsPage";
 import { InboxPage } from "./InboxPage";
 import { MembersPage } from "./MembersPage";
+import { AskPage } from "./AskPage";
 import { MergeSuggestionsPage } from "./MergeSuggestionsPage";
 import { PipelineInterviewPage } from "./PipelineInterviewPage";
 import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
@@ -61,6 +67,7 @@ export type RootProps = {
   facts?: FactsApi;
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
+  agentTokens?: AgentTokensApi;
   backfill?: BackfillApi;
   brief?: BriefApi;
   firstValue?: FirstValueApi;
@@ -69,6 +76,7 @@ export type RootProps = {
   autonomy?: AutonomyApi;
   customisation?: CustomisationApi;
   proposals?: ProposalsApi;
+  ask?: AskApi;
   navigate?: (path: string) => void;
 };
 
@@ -82,7 +90,8 @@ const defaultEvidence = createEvidenceApi();
 const defaultFacts = createFactsApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
-const defaultBackfill = createBackfillApi();
+const defaultAgentTokens = createAgentTokensApi();
+const defaultBackfill =createBackfillApi();
 const defaultBrief = createBriefApi();
 const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
@@ -90,6 +99,7 @@ const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultCustomisation = createCustomisationApi();
 const defaultProposals = createProposalsApi();
+const defaultAsk = createAskApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -166,6 +176,7 @@ export function Root({
   facts = defaultFacts,
   onboarding = defaultOnboarding,
   connections = defaultConnections,
+  agentTokens = defaultAgentTokens,
   backfill = defaultBackfill,
   brief = defaultBrief,
   firstValue = defaultFirstValue,
@@ -174,6 +185,7 @@ export function Root({
   autonomy = defaultAutonomy,
   customisation = defaultCustomisation,
   proposals = defaultProposals,
+  ask = defaultAsk,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -265,6 +277,13 @@ export function Root({
       </Shell>
     );
   }
+  if (/^\/settings\/agent-tokens\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {() => <AgentTokensPage tokens={agentTokens} />}
+      </Shell>
+    );
+  }
   if (/^\/settings\/autonomy\/?$/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
@@ -276,6 +295,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <ExclusionsPage role={me.role} exclusions={exclusions} />}
+      </Shell>
+    );
+  }
+  if (/^\/ask\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {() => <AskPage ask={ask} />}
       </Shell>
     );
   }

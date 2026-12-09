@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
+  createAskApi,
   createAutonomyApi,
   createBriefApi,
   createConnectionsApi,
@@ -95,6 +96,44 @@ const me: MeResponse = {
   workspace: { id: "w1", name: "Acme" },
   role: "admin",
 };
+
+describe("ask client", () => {
+  it("ASK-10 the client maps answers and fails safe", async () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    const citations = [{ kind: "contact", id: "11111111-1111-4111-8111-111111111111", title: "Ana Lee" }];
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ status: "answered", answer: "Ana works at Acme.", citations }))
+      .mockResolvedValueOnce(json({ status: "refused", answer: null, citations: [] }))
+      .mockResolvedValueOnce(json({ error: "invalid_question" }, 400))
+      .mockResolvedValueOnce(json({ error: "unauthenticated" }, 401))
+      .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(json({ status: "answered", answer: "No citations key" }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createAskApi(fetchFn);
+    const results = [];
+    for (let i = 0; i < 8; i += 1) results.push(await api.ask("Who is Ana?"));
+
+    expect(results.map((r) => r.kind)).toEqual([
+      "answered",
+      "refused",
+      "invalid",
+      "signed_out",
+      "forbidden",
+      "unavailable",
+      "unavailable",
+      "unavailable",
+    ]);
+    expect(results[0]).toEqual(expect.objectContaining({ answer: "Ana works at Acme.", citations }));
+    expect(fetchFn).toHaveBeenCalledTimes(8);
+    for (const call of fetchFn.mock.calls) {
+      expect(call[0]).toBe("/api/ask");
+      expect((call[1] as RequestInit).method).toBe("POST");
+      expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({ question: "Who is Ana?" });
+    }
+  });
+});
 
 describe("connections client", () => {
   it("ONB-54 status mapping", async () => {

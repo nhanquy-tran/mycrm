@@ -45,6 +45,7 @@ export function WorkspaceHeader({
           {me.user.displayName ?? me.user.email} · {ROLE_LABELS[me.role]}
         </span>
         <a href="/">Brief</a>
+        <a href="/ask">Ask</a>
         <a href="/contacts">Contacts</a>
         <a href="/companies">Companies</a>
         <a href="/deals">Deals</a>
@@ -52,6 +53,7 @@ export function WorkspaceHeader({
         <a href="/tasks">Tasks</a>
         <a href="/views">Views</a>
         <a href="/settings/connections">Connections</a>
+        {canReview && <a href="/settings/agent-tokens">Agent tokens</a>}
         <a href="/settings/autonomy">Autonomy</a>
         {canReview && <a href="/inbox">{inboxLabel}</a>}
         {(me.role === "admin" || me.role === "member") && <a href="/exclusions">Exclusions</a>}
