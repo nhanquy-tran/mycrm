@@ -35,9 +35,13 @@ export type MemoryStore = {
     workspaceId: string,
     query: { subjectType: string; subjectId: string; asOf: Date | string },
   ): Promise<FactView[]>;
+  correctFact(workspaceId: string, factId: string, object: string, actor: Actor): Promise<{ outcome: AssertOutcome; fact: FactView }>;
+  retireFact(workspaceId: string, factId: string, actor: Actor): Promise<FactView>;
 };
 
 export type MemoryErrorCode =
+  | "fact_not_found"
+  | "fact_not_active"
   | "subject_not_found"
   | "invalid_fact"
   | "evidence_required"
@@ -223,6 +227,8 @@ export const memoryTx = (client: pg.PoolClient): MemoryTxStore => ({
   assertFact: (workspaceId, input, actor) => wrap(() => assertInTx(client, workspaceId, input, actor)),
   listFactsAsOf: (workspaceId, query) => wrap(() => listInTx(client, workspaceId, query)),
   moveContactFacts: (fromId, toId) => wrap(() => moveContactFactsInTx(client, fromId, toId)),
+  correctFact: () => Promise.reject(new Error("not implemented")),
+  retireFact: () => Promise.reject(new Error("not implemented")),
 });
 
 export const pgMemoryStore = (pool: pg.Pool): MemoryStore => ({
@@ -230,4 +236,6 @@ export const pgMemoryStore = (pool: pg.Pool): MemoryStore => ({
     wrap(() => withWorkspace(pool, workspaceId, (client) => assertInTx(client, workspaceId, input, actor), actor)),
   listFactsAsOf: (workspaceId, query) =>
     wrap(() => withWorkspace(pool, workspaceId, (client) => listInTx(client, workspaceId, query))),
+  correctFact: () => Promise.reject(new Error("not implemented")),
+  retireFact: () => Promise.reject(new Error("not implemented")),
 });
