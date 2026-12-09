@@ -18,7 +18,7 @@ The database SHALL have `workspaces`, `users` and `workspace_members` tables, ea
 - **THEN** `rolsuper` and `rolbypassrls` are false and all twelve privilege checks are false
 
 ### Requirement: WSP-03 Reads limited to the current workspace
-Under `withWorkspace`, the app role SHALL see only the workspace whose id is the context and only that workspace's memberships. Every query of the API MUST run inside `withWorkspace` or `withAppRole`, as `mycrm_app`. Outside `context.ts`, no non-test file under `apps/api/src` or `apps/worker/src` MAY call a pool directly, switch the database role or set `app.` settings, and only `main.ts` files MAY value-import `createPool` or `pg`; exceptions MUST be on the scan's allowlist.
+Under `withWorkspace`, the app role SHALL see only the workspace whose id is the context and only that workspace's memberships. Every query of the API MUST run inside `withWorkspace` or `withAppRole`, as `mycrm_app`. Outside `context.ts`, no non-test file under `apps/api/src` or `apps/worker/src` MAY call a pool directly, switch the database role or set `app.workspace_id`, and only `main.ts` files MAY value-import `createPool` or `pg`; exceptions MUST be on the scan's allowlist.
 
 #### Scenario: WSP-03 denies reads from another workspace
 - **GIVEN** workspaces A and B, each with one member
