@@ -2,6 +2,7 @@ import { ACTION_CLASSES, AUTONOMY_LEVELS } from "@mycrm/shared";
 import type {
   ActionClass,
   ActorKind,
+  AskAnswerView,
   AskCitationView,
   AutonomyLevel,
   AutonomySettingView,
@@ -730,10 +731,35 @@ export type AskResult =
 export type AskApi = { ask: (question: string) => Promise<AskResult> };
 
 export function createAskApi(fetchFn: typeof fetch = (...args) => fetch(...args)): AskApi {
-  void fetchFn;
   return {
-    ask: async (): Promise<AskResult> => {
-      throw new Error("not implemented");
+    ask: async (question: string): Promise<AskResult> => {
+      try {
+        const res = await fetchFn("/api/ask", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        if (res.status === 400) return { kind: "invalid" };
+        if (res.status === 401) return { kind: "signed_out" };
+        if (res.status === 403) return { kind: "forbidden" };
+        if (res.status !== 200) return { kind: "unavailable" };
+        const body = (await res.json()) as Partial<AskAnswerView> | null;
+        if (
+          !body ||
+          (body.status !== "answered" && body.status !== "refused") ||
+          !Array.isArray(body.citations) ||
+          (body.answer !== null && typeof body.answer !== "string")
+        ) {
+          return { kind: "unavailable" };
+        }
+        if (body.status === "answered") {
+          if (body.answer === null) return { kind: "unavailable" };
+          return { kind: "answered", answer: body.answer, citations: body.citations };
+        }
+        return { kind: "refused", answer: body.answer, citations: body.citations };
+      } catch {
+        return { kind: "unavailable" };
+      }
     },
   };
 }

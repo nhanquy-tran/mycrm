@@ -45,6 +45,7 @@ export function WorkspaceHeader({
           {me.user.displayName ?? me.user.email} · {ROLE_LABELS[me.role]}
         </span>
         <a href="/">Brief</a>
+        <a href="/ask">Ask</a>
         <a href="/contacts">Contacts</a>
         <a href="/companies">Companies</a>
         <a href="/deals">Deals</a>
