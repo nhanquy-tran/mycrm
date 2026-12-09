@@ -190,3 +190,13 @@ export type VerifiedRecipients = string[] & { readonly [verifiedRecipients]: tru
 export type RecipientGuardInput = { to: string[]; cc: string[]; bcc: string[]; actor: Actor };
 export type RecipientGuardError = "invalid_request" | "recipient_not_contact" | "unavailable";
 export type RecipientGuardResult = { ok: true; recipients: VerifiedRecipients } | { ok: false; error: RecipientGuardError };
+export type ExplainTotalDealView = { id: string; name: string; amount: string | null };
+export type ExplainTotalView = {
+  status: "explained" | "refused" | "empty";
+  total: string;
+  count: number;
+  truncated: boolean;
+  deals: ExplainTotalDealView[];
+  explanation: string | null;
+  citations: { id: string; name: string }[];
+};
