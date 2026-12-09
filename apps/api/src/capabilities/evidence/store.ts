@@ -1,5 +1,6 @@
 import type pg from "pg";
 import type { Actor } from "@mycrm/shared";
+import { withWorkspace } from "../workspaces";
 
 export const RECORD_TABLES = ["contacts", "companies"] as const;
 
@@ -26,12 +27,109 @@ export type EvidenceStore = {
   ): Promise<EvidenceView[]>;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const pgEvidenceStore = (_pool: pg.Pool): EvidenceStore => ({
-  insertValue: async () => {
-    throw new Error("not implemented");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SOURCE_TYPES: readonly string[] = ["message", "event", "transcript", "note"];
+const SYSTEM: Actor = { kind: "system", id: null };
+
+type Row = {
+  id: string;
+  record_table: string;
+  record_id: string;
+  field: string;
+  value: string | null;
+  source_type: string;
+  source_id: string;
+  quote: string;
+  model: string;
+  task: string;
+  confidence: string;
+  created_at: Date;
+};
+
+const COLUMNS =
+  "id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence, created_at";
+
+const toView = (r: Row): EvidenceView => ({
+  id: r.id,
+  recordTable: r.record_table,
+  recordId: r.record_id,
+  field: r.field,
+  value: r.value,
+  sourceType: r.source_type,
+  sourceId: r.source_id,
+  quote: r.quote,
+  model: r.model,
+  task: r.task,
+  confidence: Number(r.confidence),
+  createdAt: r.created_at.toISOString(),
+});
+
+const filled = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+
+function assertTarget(recordTable: unknown, recordId: unknown, field: unknown): void {
+  if (typeof recordTable !== "string" || !(RECORD_TABLES as readonly string[]).includes(recordTable)) {
+    throw new Error("record table is not supported");
+  }
+  if (typeof recordId !== "string" || !UUID.test(recordId)) throw new Error("record id must be a uuid");
+  if (!filled(field)) throw new Error("field is required");
+}
+
+function assertEvidence(input: EvidenceInput): void {
+  assertTarget(input.recordTable, input.recordId, input.field);
+  if (!filled(input.quote)) throw new Error("evidence quote is required");
+  if (!filled(input.model)) throw new Error("evidence model is required");
+  if (!filled(input.task)) throw new Error("evidence task is required");
+  if (!filled(input.sourceId)) throw new Error("evidence source id is required");
+  if (typeof input.sourceType !== "string" || !SOURCE_TYPES.includes(input.sourceType)) {
+    throw new Error("evidence source type is not supported");
+  }
+  const c = input.confidence;
+  if (typeof c !== "number" || !Number.isFinite(c) || c < 0 || c > 1) {
+    throw new Error("evidence confidence must be between 0 and 1");
+  }
+}
+
+export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
+  insertValue: async (workspaceId, input, actor = SYSTEM) => {
+    assertEvidence(input);
+    return withWorkspace(
+      pool,
+      workspaceId,
+      async (client) => {
+        const r = await client.query<Row>(
+          `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
+           values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           returning ${COLUMNS}`,
+          [
+            input.recordTable,
+            input.recordId,
+            input.field,
+            input.value,
+            input.sourceType,
+            input.sourceId,
+            input.quote,
+            input.model,
+            input.task,
+            input.confidence,
+          ],
+        );
+        const row = r.rows[0];
+        if (!row) throw new Error("evidence value was not stored");
+        return toView(row);
+      },
+      actor,
+    );
   },
-  listValues: async () => {
-    throw new Error("not implemented");
+  listValues: async (workspaceId, query) => {
+    assertTarget(query.recordTable, query.recordId, query.field);
+    return withWorkspace(pool, workspaceId, async (client) => {
+      const r = await client.query<Row>(
+        `select ${COLUMNS} from field_values
+         where record_table = $1 and record_id = $2 and field = $3
+         order by created_at desc, id desc`,
+        [query.recordTable, query.recordId, query.field],
+      );
+      return r.rows.map(toView);
+    });
   },
 });
