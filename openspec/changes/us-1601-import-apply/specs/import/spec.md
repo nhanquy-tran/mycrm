@@ -6,7 +6,7 @@ The database SHALL allow batch status `applying`, `committed` and `partial` besi
 #### Scenario: IMP-25 migration adds the columns, the statuses and the narrow update grants
 - **GIVEN** all migrations have run
 - **WHEN** the test reads the columns, the status check, `has_column_privilege('mycrm_app', ...)` and `pg_policies`
-- **THEN** the new columns and statuses exist, `mycrm_app` may update only the named columns, `workspace_id` and `created_by` are not updatable, both tables have an update policy, and RLS is enabled and forced
+- **THEN** the new columns and statuses exist, `mycrm_app` may update only the named columns, `workspace_id` and `created_by` are not updatable, the apply body cannot name `expires_at`, both tables have an update policy, and RLS is enabled and forced
 - Test: `apps/api/src/capabilities/import/apply-migration.test.ts`
 
 ### Requirement: IMP-26 Applying a previewed batch creates and updates the previewed rows
@@ -19,12 +19,12 @@ The database SHALL allow batch status `applying`, `committed` and `partial` besi
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-27 An imported value never overwrites a person's edit
-An update from an import SHALL skip every field a person has edited on that record, skip a value equal to the current one, write each other field, and MUST NOT write `field_values` or `person_edits` rows; the winner of a field a person edited MUST stay that person's value.
+An update from an import SHALL lock the matched record and read the person-edited fields after the lock in the same transaction, then skip every field a person has edited on that record, skip a value equal to the current one, write each other field, and MUST NOT write `field_values` or `person_edits` rows; the winner of a field a person edited MUST stay that person's value.
 
 #### Scenario: IMP-27 an edited title is kept and an unedited phone is imported
 - **GIVEN** a contact whose title and `firstName` a person edited and whose phone nobody edited, and an `update` row with a different title, first name and phone
 - **WHEN** the batch is applied
-- **THEN** the title and first name are unchanged, the phone is the imported one, `written_fields` lists only the phone, the batch counts the row as applied, and no `field_values` or `person_edits` row was added
+- **THEN** a person edit made between the preview and the apply is also kept, the title and first name are unchanged, the phone is the imported one, `written_fields` lists only the phone, the batch counts the row as applied, and no `field_values` or `person_edits` row was added
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-28 Each applied row keeps what undo needs
