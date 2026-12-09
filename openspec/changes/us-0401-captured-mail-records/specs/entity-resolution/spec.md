@@ -50,7 +50,7 @@ Running `resolveReleasedItem` again for an item, including concurrently, MUST le
 - Test file: `apps/api/src/capabilities/entity-resolution/captured.test.ts`
 
 ### Requirement: ENT-45 A person's edit wins and gets no new evidence
-`resolveReleasedItem` MUST NOT overwrite a non-null value a member set, MUST write a null column of a reused record only through `applyAiValue`, so a field whose winning value is a person edit (including a cleared, null value) keeps that value, and MUST NOT add evidence for a non-null column it did not write.
+`resolveReleasedItem` MUST NOT overwrite a non-null value a member set, MUST skip a field whose winning value is a person edit (including a cleared, null value), adding no evidence for it on any run, and MUST NOT add evidence for a non-null column it did not write.
 
 #### Scenario: ENT-45 a hand-made contact keeps its title and gets no title evidence
 - **GIVEN** a contact `cara@acme.com` created by a member with title `CEO`, and a released item from that address whose signature gives the title `Intern`
@@ -60,8 +60,8 @@ Running `resolveReleasedItem` again for an item, including concurrently, MUST le
 
 #### Scenario: ENT-45 a title a member cleared stays empty
 - **GIVEN** a contact `erin@acme.com` whose title a member cleared, so `person_edits` has a `null` edit for its `title`, and a released item from that address whose signature gives the title `Director`
-- **WHEN** `resolveReleasedItem` runs
-- **THEN** the contact's title is still null and `getWinningValue` for `title` returns the person's null; the AI value `Director` is only an entry in the ledger
+- **WHEN** `resolveReleasedItem` runs twice for that item
+- **THEN** the contact's title is still null, `getWinningValue` for `title` returns the person's null, and `field_values` has no row for that contact's `title` after either run
 - Test file: `apps/api/src/capabilities/entity-resolution/captured.test.ts`
 
 ### Requirement: ENT-46 Empty snippets and bad senders are handled
