@@ -38,7 +38,7 @@ A row in `review_items` MUST have non-blank `quote`, `model`, `task`, `source_id
 
 #### Scenario: EVD-43 invalid input is rejected with the pool untouched
 - **GIVEN** a workspace A and a store whose pool `connect` is a spy
-- **WHEN** `recordValue` is called with a blank `quote`, a missing `source_id`, `confidence` `NaN`, `confidence` 1.2, `threshold` 2, `threshold` 0.5, `record_id` `nope` and `record_table` `deals`
+- **WHEN** `recordValue` is called with a blank `quote`, a missing `source_id`, `confidence` `NaN`, `confidence` 1.2, `threshold` 2, `threshold` 0.5, `record_id` `nope` and `record_table` `tasks` (deals join RECORD_TABLES with #118)
 - **THEN** every call rejects, `connect` was never called, and no `review_items` or `field_values` row exists
 
 ### Requirement: EVD-44 Queueing is idempotent per source and task

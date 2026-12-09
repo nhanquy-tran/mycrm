@@ -6,7 +6,9 @@
 - [ ] 2.2 With a hook, fills of null columns on reused records are listed, not written; without a hook, #73 behaviour is unchanged
 
 ## 3. Captured items
-- [ ] 3.1 `resolveReleasedItem`, `ItemNotFoundError`, `ItemNotReleasedError` in `entity-resolution/captured.ts`; the hook skips an entry whose winner from `evidenceTx(client).getWinningValue` is a person edit and sends every other entry through `applyAiValue(..., { client })`; export from `index.ts`
+- [ ] 3.1 `resolveReleasedItem`, `ItemNotFoundError`, `ItemNotReleasedError` in `entity-resolution/captured.ts`; the hook skips an entry whose winner from `evidenceTx(client).getWinningValue` is a person edit and sends every other entry through `applyAiValue(..., { client, admitted: true })` (#118: the only AI write path; no own evidence export or winner check); export from `index.ts`
 
 ## 4. Tests (name the ENT id, written before the code)
 - [ ] 4.1 `captured.test.ts`, `captured-atomic.test.ts`, `captured-isolation.test.ts` in `apps/api/src/capabilities/entity-resolution/`; run ENT-44's concurrent case against the real database
+- [ ] 4.2 In `captured.test.ts`, a hook call to `applyAiValue` without `admitted: true` rejects and writes no `field_values` row (fail closed)
+- [ ] 4.3 When US-0701 lands, replace `admitted: true` with the admission call before the hook's first `applyAiValue` (tracked in US-0701)
