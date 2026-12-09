@@ -9,11 +9,11 @@
 ## 2. API
 
 - [ ] 2.1 `HistoryEntry` (union on `kind`: `ai` and `person`), `HistoryPage` in `packages/shared/src/index.ts`.
-- [ ] 2.2 `evidence/routes.ts` (`evidenceRoutes`), export from `evidence/index.ts`, mount in `apps/api/src/app.ts`. One keyset query over `field_values` union all `person_edits`.
+- [ ] 2.2 Add the history route to the existing `evidenceRoutes` in `evidence/routes.ts` (created and mounted by #68; no new file, no `app.ts` edit). One keyset query over `field_values` union all `person_edits`.
 
 ## 3. Web
 
-- [ ] 3.1 `createEvidenceApi` in `api.ts`; `ValueHistoryPanel.tsx`; "History" buttons on the contact and company detail fields, with one camelCase-to-column map.
+- [ ] 3.1 Add `history` to #68's `createEvidenceApi` in `api.ts`; `ValueHistoryPanel.tsx`; a "History" button next to each "Why?" button (contact `firstName`, `lastName`, `email`, `phone`, `title`; company `name`, `domain`), with one camelCase-to-column map.
 
 ## 4. Finish
 

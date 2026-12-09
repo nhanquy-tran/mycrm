@@ -14,7 +14,7 @@ The evidence ledger stores every AI-written field value with the evidence that b
 
 #### Scenario: EVD-30 history pages across both tables without repeats and a bad cursor answers 400
 - **GIVEN** three AI values and two person edits for `email`, interleaved in time, and `limit=2`
-- **WHEN** the member follows `next` until it is null, then sends a cursor whose time is not an ISO timestamp and one whose id is not a uuid
+- **WHEN** the member follows `next` until it is null, then sends a cursor whose time is `2026-12-09 10:00:00+00` (not the UTC microsecond form) and one whose id is not a uuid
 - **THEN** the pages hold 2, 2 and 1 distinct entries in `(created_at, id)` descending order, and both bad cursors answer 400 `invalid_cursor` without a query
 
 ### Requirement: EVD-31 Invalid input and store failures have a clear answer
@@ -68,7 +68,7 @@ The route SHALL return only rows of the session's workspace, from both `field_va
 - **THEN** an alert with Retry is shown first, then "No values for this field yet."
 
 ### Requirement: EVD-36 Detail pages open the panel per field
-The contact and company detail pages SHALL show a "History" button on each field that opens the panel for that field, requested by its column name, and closes any other open panel.
+The contact and company detail pages SHALL show a "History" button next to the "Why?" button on contact `firstName`, `lastName`, `email`, `phone`, `title` and company `name`, `domain` that opens the panel for that field, requested by its column name, and closes any other open panel.
 
 #### Scenario: EVD-36 the History button on a contact field opens that field's panel
 - **GIVEN** the contact detail page with a fake client
