@@ -68,6 +68,10 @@ export type EvidenceTx = {
     query: { recordTable: string; recordId: string; field: string },
   ): Promise<WinningValue | null>;
   insertValue(workspaceId: string, input: EvidenceInput): Promise<EvidenceView>;
+  findValue(
+    workspaceId: string,
+    query: { recordTable: string; recordId: string; field: string; sourceId: string; value: string },
+  ): Promise<EvidenceView | null>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,8 +127,27 @@ function assertTarget(recordTable: unknown, recordId: unknown, field: unknown, a
   }
 }
 
-function assertEvidence(input: EvidenceInput): void {
-  assertTarget(input.recordTable, input.recordId, input.field);
+const FACT_PREFIX = "fact:";
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/;
+
+export const isFactField = (field: unknown): field is string => {
+  if (typeof field !== "string" || !field.startsWith(FACT_PREFIX)) return false;
+  const predicate = field.slice(FACT_PREFIX.length);
+  return predicate.length >= 1 && predicate.length <= 60 && predicate === predicate.trim() && predicate === predicate.toLowerCase() && !CONTROL.test(predicate);
+};
+
+function assertFactTarget(recordTable: unknown, recordId: unknown, field: unknown): void {
+  if (!isFactField(field)) return assertTarget(recordTable, recordId, field);
+  if (typeof recordTable !== "string" || !(RECORD_TABLES as readonly string[]).includes(recordTable)) {
+    throw new Error("record table is not supported");
+  }
+  if (typeof recordId !== "string" || !UUID.test(recordId)) throw new Error("record id must be a uuid");
+}
+
+function assertEvidence(input: EvidenceInput, allowFact = false): void {
+  if (allowFact) assertFactTarget(input.recordTable, input.recordId, input.field);
+  else assertTarget(input.recordTable, input.recordId, input.field);
   if (!filled(input.quote)) throw new Error("evidence quote is required");
   if (!filled(input.model)) throw new Error("evidence model is required");
   if (!filled(input.task)) throw new Error("evidence task is required");
@@ -235,9 +258,22 @@ export const evidenceTx = (client: Queryable): EvidenceTx => ({
     return readWinner(client, query);
   },
   insertValue: async (workspaceId, input) => {
-    assertEvidence(input);
+    assertEvidence(input, true);
     if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
     return insertEvidence(client, input);
+  },
+  findValue: async (workspaceId, query) => {
+    assertFactTarget(query.recordTable, query.recordId, query.field);
+    if (!isFactField(query.field)) throw new Error(`field ${String(query.field)} is not allowed on ${query.recordTable}`);
+    if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
+    const r = await client.query<Row>(
+      `select ${COLUMNS} from field_values
+       where workspace_id = $1 and record_table = $2 and record_id = $3 and field = $4 and source_id = $5 and value = $6
+       order by created_at, id limit 1`,
+      [workspaceId, query.recordTable, query.recordId, query.field, query.sourceId, query.value],
+    );
+    const row = r.rows[0];
+    return row ? toView(row) : null;
   },
 });
 
@@ -320,7 +356,7 @@ export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
     return withWorkspace(pool, workspaceId, (client) => readWinner(client, query));
   },
   insertValue: async (workspaceId, input, actor = SYSTEM) => {
-    assertEvidence(input);
+    assertEvidence(input, true);
     return withWorkspace(pool, workspaceId, (client) => insertEvidence(client, input), actor);
   },
   listValues: async (workspaceId, query) => {
