@@ -92,3 +92,27 @@ export type Admission = {
   reason: string;
 };
 export type AutonomySettingView = { actionClass: ActionClass; level: AutonomyLevel; source: "default" | "set" };
+
+export const ACTION_CLASSES: readonly ActionClass[] = [
+  "read",
+  "internal_write",
+  "record_create",
+  "merge",
+  "stage_move",
+  "external_send",
+  "delete",
+  "settings",
+];
+export const AUTONOMY_LEVELS: readonly AutonomyLevel[] = ["suggest", "do_and_tell", "do_silently", "off"];
+export const DEFAULT_AUTONOMY: Record<ActionClass, AutonomyLevel> = {
+  read: "do_silently",
+  internal_write: "do_and_tell",
+  record_create: "do_and_tell",
+  merge: "suggest",
+  stage_move: "suggest",
+  external_send: "suggest",
+  delete: "off",
+  settings: "off",
+};
+// Free plan: no billing exists yet, so external sends never go above suggest.
+export const PLAN_MAX_EXTERNAL_SEND: AutonomyLevel = "suggest";
