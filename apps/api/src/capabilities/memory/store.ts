@@ -1,6 +1,7 @@
 import type { Actor } from "@mycrm/shared";
 import type pg from "pg";
 import { withWorkspace } from "../workspaces";
+import { moveContactFactsInTx } from "./move";
 
 export type FactInput = {
   subjectType: string;
@@ -220,7 +221,7 @@ export type MemoryTxStore = MemoryStore & {
 export const memoryTx = (client: pg.PoolClient): MemoryTxStore => ({
   assertFact: (workspaceId, input, actor) => wrap(() => assertInTx(client, workspaceId, input, actor)),
   listFactsAsOf: (workspaceId, query) => wrap(() => listInTx(client, workspaceId, query)),
-  moveContactFacts: () => wrap(() => Promise.reject(new Error("not implemented"))),
+  moveContactFacts: (fromId, toId) => wrap(() => moveContactFactsInTx(client, fromId, toId)),
 });
 
 export const pgMemoryStore = (pool: pg.Pool): MemoryStore => ({

@@ -3,7 +3,8 @@ import type { Context } from "hono";
 import type pg from "pg";
 import type { ContactView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
-import { recordsReader, recordsWriter } from "../records";
+import { memoryTx } from "../memory";
+import { recordsReader,recordsWriter } from "../records";
 import { withWorkspace } from "../workspaces";
 import { suggestMerges } from "./merge-scan";
 
@@ -85,6 +86,7 @@ async function accept(client: pg.PoolClient, id: string): Promise<string> {
       [email, keep.id],
     );
   }
+  await memoryTx(client).moveContactFacts(drop.id, keep.id);
   await recordsWriter(client).mergeContacts(keep.id, drop.id);
   return keep.id;
 }
