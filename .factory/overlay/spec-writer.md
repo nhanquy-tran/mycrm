@@ -12,3 +12,4 @@ The architect sent back most day-1 and day-2 specs for the same gaps. Cover each
 - **Size:** at most 12 scenarios; titles start with the requirement ID; IDs never clash with `openspec/specs` or other open changes (grep `openspec/`).
 - **Privacy:** prompts carry the minimum mail text, wrapped as data; no mail text in logs, errors or the egress log (see the privacy and egress ADRs in `docs/decisions/README.md`).
 - **Requirement ID range:** if the issue body has a `Requirement IDs:` line, use only that range. Parallel spec runs clash otherwise.
+- Never put an edit under `docs/` (platform notes, architecture, ADRs) in `tasks.md`: builders cannot edit `docs/`. Put the exact line to add in the design and in a "Docs to update" list in NOTES.md; the lead adds it on the build branch.
