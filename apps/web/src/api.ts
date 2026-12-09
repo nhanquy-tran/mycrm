@@ -2,6 +2,7 @@ import type {
   ActorKind,
   AuditEventView,
   BackfillProgress,
+  FirstValueView,
   CompanyView,
   ContactView,
   DealView,
@@ -380,6 +381,13 @@ export type BackfillResult =
   | { kind: "not_connected" }
   | { kind: "no_backfill" }
   | { kind: "unavailable" };
+export type FirstValueResult =
+  | { kind: "ok"; value: FirstValueView }
+  | { kind: "unauthenticated" }
+  | { kind: "not_connected" }
+  | { kind: "unavailable" };
+export type FirstValueApi = { get: () => Promise<FirstValueResult> };
+
 export type BackfillApi = {
   start: () => Promise<BackfillResult>;
   get: () => Promise<BackfillResult>;

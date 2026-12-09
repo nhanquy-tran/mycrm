@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MailboxConnectionView } from "@mycrm/shared";
-import type { BackfillApi, ConnectionImpact, ConnectionsApi, ConnectionsResult, DisconnectResult } from "./api";
+import type { BackfillApi, FirstValueApi, ConnectionImpact, ConnectionsApi, ConnectionsResult, DisconnectResult } from "./api";
 
 import { BackfillPanel } from "./BackfillPanel";
 
@@ -33,6 +33,7 @@ export function ConnectionsPage({
   connections: ConnectionsApi;
   navigate: (path: string) => void;
   backfill?: BackfillApi;
+  firstValue?: FirstValueApi;
 }) {
   const [list, setList] = useState<ListState>({ kind: "loading" });
   const [dialog, setDialog] = useState<DialogState | null>(null);
