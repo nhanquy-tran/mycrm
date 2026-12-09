@@ -91,7 +91,8 @@ describe("ContactsPage value history", () => {
     const value = vi.fn(async () => ({ kind: "ok" as const, value: null }));
     const evidence: EvidenceApi = { value, history };
     at(`/contacts/${ID1}`);
-    render(<Root api={api()} records={records()} evidence={evidence} navigate={vi.fn()} />);
+    const withPhone = records({ getContact: vi.fn(async () => ({ kind: "ok" as const, value: contact({ phone: "555-0100" }) })) });
+    render(<Root api={api()} records={withPhone} evidence={evidence} navigate={vi.fn()} />);
 
     // firstName, lastName, email, phone, title
     const buttons = await screen.findAllByRole("button", { name: /^history$/i });

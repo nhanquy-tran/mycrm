@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, ContactView, WorkspaceRole } from "@mycrm/shared";
 import type { ContactInput, EvidenceApi, RecordsApi } from "./api";
 import { SourcePopover } from "./SourcePopover";
+import { HistoryButton, ValueHistoryPanel } from "./ValueHistoryPanel";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -139,6 +140,7 @@ function ContactDetail({
     { kind: "loading" } | { kind: "ok"; contact: ContactView } | { kind: "not_found" } | { kind: "error" }
   >({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [historyField, setHistoryField] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -205,6 +207,10 @@ function ContactDetail({
             <dd>
               {value ?? "—"}
               <SourcePopover api={evidence} recordTable="contacts" recordId={c.id} field={field} displayed={value} />
+              <HistoryButton open={historyField === field} onToggle={() => setHistoryField((f) => (f === field ? null : field))} />
+              {historyField === field && (
+                <ValueHistoryPanel api={evidence} table="contacts" id={c.id} field={field} label={label} />
+              )}
             </dd>
           </Fragment>
         ))}

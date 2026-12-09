@@ -253,8 +253,17 @@ export type EvidenceApi = {
 
 export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...args)): EvidenceApi {
   return {
-    async history() {
-      return { kind: "error", message: "not implemented" };
+    async history(table, id, field, cursor) {
+      const q = cursor === undefined ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+      try {
+        const res = await fetchFn(`/api/records/${table}/${id}/fields/${field}/history${q}`, {
+          credentials: "same-origin",
+        });
+        if (res.status !== 200) return { kind: "error", message: `status ${res.status}` };
+        return { kind: "ok", value: (await res.json()) as HistoryPage };
+      } catch {
+        return { kind: "error", message: "network" };
+      }
     },
     async value(recordTable, recordId, field) {
       const p = new URLSearchParams({ recordTable, recordId, field });
