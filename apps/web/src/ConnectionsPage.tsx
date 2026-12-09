@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MailboxConnectionView } from "@mycrm/shared";
-import type { BackfillApi, ConnectionImpact, ConnectionsApi, ConnectionsResult, DisconnectResult } from "./api";
+import type { BackfillApi, FirstValueApi, ConnectionImpact, ConnectionsApi, ConnectionsResult, DisconnectResult } from "./api";
 
 import { BackfillPanel } from "./BackfillPanel";
+import { FirstValuePanel } from "./FirstValuePanel";
 
 const ERROR_TEXTS: Record<string, string> = {
   cancelled: "The connection was cancelled at Google and nothing was connected.",
@@ -29,10 +30,12 @@ export function ConnectionsPage({
   connections,
   navigate,
   backfill,
+  firstValue,
 }: {
   connections: ConnectionsApi;
   navigate: (path: string) => void;
   backfill?: BackfillApi;
+  firstValue?: FirstValueApi;
 }) {
   const [list, setList] = useState<ListState>({ kind: "loading" });
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -162,6 +165,7 @@ export function ConnectionsPage({
             </tbody>
           </table>
           {backfill && <BackfillPanel client={backfill} />}
+          {firstValue && <FirstValuePanel client={firstValue} />}
         </>
       )}
       {dialog && (

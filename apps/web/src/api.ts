@@ -2,6 +2,7 @@ import type {
   ActorKind,
   AuditEventView,
   BackfillProgress,
+  FirstValueView,
   CompanyView,
   ContactView,
   DealView,
@@ -380,10 +381,33 @@ export type BackfillResult =
   | { kind: "not_connected" }
   | { kind: "no_backfill" }
   | { kind: "unavailable" };
+export type FirstValueResult =
+  | { kind: "ok"; value: FirstValueView }
+  | { kind: "unauthenticated" }
+  | { kind: "not_connected" }
+  | { kind: "unavailable" };
+export type FirstValueApi = { get: () => Promise<FirstValueResult> };
+
 export type BackfillApi = {
   start: () => Promise<BackfillResult>;
   get: () => Promise<BackfillResult>;
 };
+
+export function createFirstValueApi(fetchFn: typeof fetch = (...args) => fetch(...args)): FirstValueApi {
+  return {
+    get: async (): Promise<FirstValueResult> => {
+      try {
+        const res = await fetchFn("/api/onboarding/first-value", { credentials: "same-origin" });
+        if (res.status === 401) return { kind: "unauthenticated" };
+        if (res.status === 404) return { kind: "not_connected" };
+        if (!res.ok) return { kind: "unavailable" };
+        return { kind: "ok", value: (await res.json()) as FirstValueView };
+      } catch {
+        return { kind: "unavailable" };
+      }
+    },
+  };
+}
 
 export function createBackfillApi(fetchFn: typeof fetch = (...args) => fetch(...args)): BackfillApi {
   const call = async (method: "GET" | "POST"): Promise<BackfillResult> => {
