@@ -14,9 +14,9 @@ US-0301: `processHeldItem` (capture store) runs the sender check, thread check a
 
 - Migration `NNNN_capture_held_workspaces.sql`: `list_held_workspaces()`, owner capture, `security definer`, returning only the ids of workspaces that have a retryable held item, plus a partial index on retryable held items.
 - `listHeldWorkspaces` (calls that function) and `listHeldSourceIds` (a workspace's oldest retryable held source ids, limited; items held by the sender or thread verdict or by invalid input are skipped) in the capture store.
-- `runReleaseTick` in the capture capability: for each workspace with held items, process each listed item with `processHeldItem`, isolating each item's and each workspace's failure so the tick never throws.
+- `runReleaseTick` in the capture capability, given the capture store the worker built: for each workspace with held items, process each listed item with `processHeldItem`, isolating each item's and each workspace's failure so the tick never throws.
 - `createCaptureRouter`: builds the platform router (`createPlatformRouter` from `packages/ai`, so workspace AI settings, the cost gate and the egress log apply) over the worker's pool and encryption key.
-- Worker `main.ts` runs sync (#72) then release in the same tick, with the existing no-overlap flag.
+- Worker `main.ts` runs sync (#72) then release in the same tick, with the no-overlap flag #72 adds (main's worker has none yet).
 
 ## Out of scope
 

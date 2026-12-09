@@ -22,10 +22,10 @@
 - **THEN** it returns exactly the `provider_error`, `cap_reached` and never-processed source ids, in that order
 
 ### Requirement: CAP-62 The release tick processes every held item through the classifier
-`runReleaseTick` SHALL, for each held workspace, call `processHeldItem` for each listed item with the router, so business mail is released and personal or internal mail stays held with its kind.
+`runReleaseTick` SHALL, for each held workspace, call `processHeldItem` on the capture store it is given for each listed item, and MUST NOT build a store of its own, so business mail is released and personal or internal mail stays held with its kind.
 
 #### Scenario: CAP-62 business is released and personal stays held across workspaces
-- **GIVEN** held items: A has a business mail and a personal mail, B has a business mail, and a router whose checks allow and whose `classify-mail` answers by item
+- **GIVEN** held items: A has a business mail and a personal mail, B has a business mail, and a capture store built over a router whose checks allow and whose `classify-mail` answers by item
 - **WHEN** `runReleaseTick` runs
 - **THEN** both business items are `released` with `released_at` set, A's personal item is `held` with `kind` `personal` and no `released_at`, and each item was processed in its own workspace
 
@@ -41,8 +41,8 @@
 When the router fails (`provider_error`, `invalid_output`, `cap_reached`), `runReleaseTick` SHALL leave the items `held` and MUST NOT throw; a later tick with a working router SHALL release them.
 
 #### Scenario: CAP-64 an outage leaves items held and recovery releases them
-- **GIVEN** two held items and a router that answers `provider_error`
-- **WHEN** `runReleaseTick` runs, then runs again with a router that allows both checks and classifies `business`
+- **GIVEN** two held items and a capture store over a router that answers `provider_error`
+- **WHEN** `runReleaseTick` runs, then runs again with a store over a router that allows both checks and classifies `business`
 - **THEN** after the first run both are `held` with `held_reason` `provider_error` and no `released_at`, and after the second both are `released` with no `held_reason`
 
 ### Requirement: CAP-65 A failing workspace list does nothing
@@ -57,7 +57,7 @@ If `list_held_workspaces()` fails, `runReleaseTick` SHALL resolve without callin
 `runReleaseTick` SHALL process at most 50 retryable items per workspace per run, oldest first; the rest MUST stay held and unclassified for the next run, and items held by a final verdict MUST NOT take a place in the batch.
 
 #### Scenario: CAP-66 sixty held items take two ticks
-- **GIVEN** 60 held unclassified items in workspace A, 50 older items held with `held_reason` `sender`, and a router that allows both checks and classifies `business`
+- **GIVEN** 60 held unclassified items in workspace A, 50 older items held with `held_reason` `sender`, and a capture store over a router that allows both checks and classifies `business`
 - **WHEN** `runReleaseTick` runs twice
 - **THEN** after the first run the 50 oldest are `released` and 10 are `held`, and after the second all 60 are `released`, and no model call was made for a `sender`-held item
 
@@ -74,7 +74,7 @@ The worker tick SHALL run the sync, then the release step, in that order; a fail
 
 #### Scenario: CAP-68 no key and no setting leaves items held and makes no request
 - **GIVEN** a held item, an environment without `ANTHROPIC_API_KEY`, no workspace setting and a recording `fetch`
-- **WHEN** `runReleaseTick` runs with `createCaptureRouter`
+- **WHEN** `runReleaseTick` runs with a capture store built over `createCaptureRouter`
 - **THEN** the item is `held` with `held_reason` set and no `released_at`, and `fetch` was never called
 
 ### Requirement: CAP-69 Reported errors carry no mail text
