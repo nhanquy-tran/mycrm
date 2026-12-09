@@ -40,13 +40,13 @@ Deals and contacts SHALL come only from the context workspace under row-level se
 - **WHEN** `listFirstValue` runs as A, and again with no workspace set
 - **THEN** only A's rows are returned, and the unset context returns empty lists
 
-### Requirement: ONB-35 Missing contact names and deal fields never break the view
-A contact without names SHALL show its email as `fullName`, or `(no name)` when it has neither; a deal whose company or stage was deleted MUST give a null name.
+### Requirement: ONB-35 Contact names and cleared deal links never break the view
+A contact's `fullName` SHALL be its first name, followed by a space and its last name when the last name is non-blank; a deal whose company or stage was deleted MUST give a null `companyName` or `stageName`, never an error.
 
-#### Scenario: ONB-35 contacts without names and deals with cleared links
-- **GIVEN** a contact with only an email, a contact with neither name nor email, and a deal whose company was deleted
+#### Scenario: ONB-35 first-name-only contacts and deals with cleared links
+- **GIVEN** a contact "Ana" with no last name and no email, a contact "Bao" "Tran", and a deal whose company and stage were deleted
 - **WHEN** `listFirstValue` runs
-- **THEN** the full names are the email and `(no name)`, and the deal's `companyName` is null
+- **THEN** the full names are "Ana" and "Bao Tran", Ana's email is null, and the deal is returned with null `companyName` and `stageName`
 
 ### Requirement: ONB-36 The panel shows the lists and the time to value
 `FirstValuePanel` SHALL show the deals and contacts when ready, "Ready N minutes after you connected" when `withinTarget`, and "Nothing yet; we are still reading your mail" when not ready, and MUST render nothing on `not_connected`.

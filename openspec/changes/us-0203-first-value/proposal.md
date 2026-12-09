@@ -1,4 +1,4 @@
-Depends on: #77, #58
+Depends on: #77, #58, #116
 Touches: onboarding, records, packages/shared/src/index.ts, apps/api/src/app.ts, apps/api/src/main.ts, apps/web
 
 Story: US-0203
