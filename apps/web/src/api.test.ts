@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, createConnectionsApi, createEvidenceApi, createMergeSuggestionsApi, createRecordsApi } from "./api";
+import {
+  createApiClient,
+  createConnectionsApi,
+  createEvidenceApi,
+  createFactsApi,
+  createMergeSuggestionsApi,
+  createRecordsApi,
+} from "./api";
 
 const me: MeResponse = {
   user: { id: "u1", email: "ana@acme.test", displayName: "Ana" },
@@ -403,5 +410,28 @@ describe("merge suggestions client", () => {
     expect(call(9).method).toBe("POST");
     expect(call(17).url.pathname).toBe("/api/merge-suggestions/s2/reject");
     expect(call(17).method).toBe("POST");
+  });
+});
+
+describe("createFactsApi", () => {
+  it("MEM-23 client sends asOf and cursor and maps failures", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const page = { items: [], next: null };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createFactsApi(fetchFn);
+
+    expect(await api.list("contacts", id, { asOf: "2026-02-01T23:59:59.999Z", cursor: "c 1" })).toEqual({ kind: "ok", value: page });
+    expect((await api.list("companies", id)).kind).toBe("error");
+    expect((await api.list("companies", id)).kind).toBe("error");
+
+    const first = new URL(String(fetchFn.mock.calls[0]?.[0]), "http://localhost");
+    expect(first.pathname).toBe(`/api/records/contacts/${id}/facts`);
+    expect(first.searchParams.get("asOf")).toBe("2026-02-01T23:59:59.999Z");
+    expect(first.searchParams.get("cursor")).toBe("c 1");
+    expect(fetchFn.mock.calls[0]?.[1]?.credentials).toBe("same-origin");
   });
 });

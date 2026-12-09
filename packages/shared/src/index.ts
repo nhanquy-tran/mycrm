@@ -72,6 +72,22 @@ export type HistoryEntry =
 
 export type HistoryPage = { items: HistoryEntry[]; next: string | null };
 
+export type FactEntry = {
+  id: string;
+  predicate: string;
+  object: string;
+  validFrom: string;
+  validTo: string | null;
+  retiredAt: string | null;
+  source: "person" | "ai";
+  confidence?: number | null;
+  model?: string | null;
+  sourceType?: string | null;
+  quote?: string | null;
+};
+
+export type FactsPage = { items: FactEntry[]; next: string | null };
+
 export type ExclusionKind = "domain" | "address" | "label";
 export type ExclusionRuleView = { id: string; kind: ExclusionKind; value: string; createdAt: string };
 

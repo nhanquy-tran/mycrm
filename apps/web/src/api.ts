@@ -8,6 +8,7 @@ import type {
   DealView,
   ExclusionKind,
   ExclusionRuleView,
+  FactsPage,
   FieldEvidenceView,
   HistoryPage,
   InvitationView,
@@ -543,5 +544,22 @@ export function createMergeSuggestionsApi(fetchFn: typeof fetch = (...args) => f
         return { keepId };
       }),
     reject: (id) => call(decide(id, "reject"), "POST", 204, () => null),
+  };
+}
+
+export type FactsListResult = { kind: "ok"; value: FactsPage } | { kind: "error"; message: string };
+export type FactsApi = {
+  list: (
+    table: "contacts" | "companies",
+    id: string,
+    options?: { asOf?: string; cursor?: string },
+  ) => Promise<FactsListResult>;
+};
+
+export function createFactsApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): FactsApi {
+  return {
+    async list() {
+      throw new Error("not implemented");
+    },
   };
 }
