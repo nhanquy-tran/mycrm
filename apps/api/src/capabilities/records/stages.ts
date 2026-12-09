@@ -6,7 +6,7 @@ import { asObject, encodeCursor, decodeCursor, invalid, iso, mountResource, read
 
 const FIELDS: Field[] = [
   { column: "name", keys: ["name"], required: true, kind: "text" },
-  { column: "position", keys: ["position"], kind: "int" },
+  { column: "position", keys: ["position"], notNull: true, kind: "int" },
 ];
 
 // Cursor `<position>|<name>|<id>`: a name may contain `|`, so split on the first and the last.

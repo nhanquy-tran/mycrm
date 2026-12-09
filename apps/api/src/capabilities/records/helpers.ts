@@ -29,7 +29,7 @@ export const orNull = (v: unknown): string | null => (typeof v === "string" ? v 
 export const isoOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : iso(v));
 
 type Kind = "text" | "uuid" | "int" | "amount" | "timestamp";
-export type Field = { column: string; keys: string[]; required?: boolean; kind: Kind };
+export type Field = { column: string; keys: string[]; required?: boolean; notNull?: boolean; kind: Kind };
 
 function parseValue(kind: Kind, v: unknown, required: boolean): string | number {
   if (kind === "int") {
@@ -69,7 +69,7 @@ export function readFields(input: Record<string, unknown>, fields: Field[], part
     }
     const v = input[key];
     if (v === null) {
-      if (f.required) throw invalid();
+      if (f.required || f.notNull) throw invalid();
       out[f.column] = null;
       continue;
     }

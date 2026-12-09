@@ -478,6 +478,18 @@ describe.skipIf(!enabled)("records routes (database)", () => {
     expect((await auditOf(ws, "deals")).length).toBe(eventsBefore);
   });
 
+  it("REC-28 a null stage position answers 400 without a query", async () => {
+    const { ws, member } = await newWorkspace();
+    const stage = await seedStage(ws, "New");
+
+    const bad = await call(member.cookie, "PATCH", `/records/pipeline-stages/${stage}`, { position: null });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "invalid_request" });
+    const created = await call(member.cookie, "POST", "/records/pipeline-stages", { name: "Won", position: null });
+    expect(created.status).toBe(400);
+    expect(await countOf("pipeline_stages", ws)).toBe(1);
+  });
+
   it("REC-29 a deal list pages at the limit without repeats", async () => {
     const { ws, member } = await newWorkspace();
     // D1 is the newest (1 second old), D120 the oldest
