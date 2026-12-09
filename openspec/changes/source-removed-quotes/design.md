@@ -10,7 +10,7 @@
   - `field_values.quote`: `apps/api/src/capabilities/evidence/field-evidence.ts` (`listFieldEvidence`, adds `quoteRemoved`), the value history query in `evidence/routes.ts` (its `?? ""` becomes null), `memory/facts-read.ts` (fact quote, already nullable), and `memory/review.ts`, which copies the evidence quote into a playbook proposal: it skips a change whose evidence quote is null and proposes nothing from it.
   - `review_items.quote`: `evidence/store.ts` (`listReviewItems` view).
   - `proposals.evidence_quote`: `decisions/proposal-list.ts` (`listProposals`).
-  - Web: `SourcePopover.tsx`, `ValueHistoryPanel.tsx` and `InboxPage.tsx` show "Quote removed" and no blockquote.
+  - Web: the proposal-row parser in `apps/web/src/api.ts` accepts `evidenceQuote` as a non-blank string or null (a removed-quote row is kept; a blank string still makes the list an error, as today); `SourcePopover.tsx`, `ValueHistoryPanel.tsx` and `InboxPage.tsx` show "Quote removed" and no blockquote.
   No prompt builder reads these columns (the extract, fill and propose tasks read `capture_items`, not stored quotes). Only quotes are removed; a pending `memory.facts` proposal is rejected but its payload stays until #314.
 - **Known gap.** Evidence written for a mail after its removal (an extraction in flight) is not blocked here; an exclusion already stops new capture.
 

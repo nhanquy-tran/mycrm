@@ -1,5 +1,5 @@
 Depends on: none
-Touches: capture, evidence, decisions, apps/api/src/main.ts, apps/api/src/capabilities/capture/purge.ts, apps/api/src/capabilities/capture/search.ts, apps/api/src/capabilities/capture/exclusion-store.ts, apps/api/src/capabilities/evidence/field-evidence.ts, apps/api/src/capabilities/decisions/proposal-list.ts, apps/api/src/capabilities/evidence/routes.ts, apps/api/src/capabilities/evidence/store.ts, apps/api/src/capabilities/memory/review.ts, apps/api/src/capabilities/memory/facts-read.ts, packages/shared/src/index.ts, apps/web/src/SourcePopover.tsx, apps/web/src/InboxPage.tsx, apps/web/src/ValueHistoryPanel.tsx
+Touches: capture, evidence, decisions, apps/api/src/main.ts, apps/api/src/capabilities/capture/purge.ts, apps/api/src/capabilities/capture/search.ts, apps/api/src/capabilities/capture/exclusion-store.ts, apps/api/src/capabilities/evidence/field-evidence.ts, apps/api/src/capabilities/decisions/proposal-list.ts, apps/api/src/capabilities/evidence/routes.ts, apps/api/src/capabilities/evidence/store.ts, apps/api/src/capabilities/memory/review.ts, apps/api/src/capabilities/memory/facts-read.ts, packages/shared/src/index.ts, apps/web/src/api.ts, apps/web/src/SourcePopover.tsx, apps/web/src/InboxPage.tsx, apps/web/src/ValueHistoryPanel.tsx
 
 # A mailbox purge or sender exclusion deletes the quotes taken from that mail
 
