@@ -27,7 +27,7 @@ export type FactView = {
   evidenceId: string | null;
 };
 
-export type AssertOutcome = "created" | "retired_previous" | "unchanged" | "kept_person";
+export type AssertOutcome = "created" | "retired_previous" | "unchanged" | "kept_person" | "skipped_retired";
 
 export type MemoryStore = {
   assertFact(workspaceId: string, input: FactInput, actor: Actor): Promise<{ outcome: AssertOutcome; fact: FactView }>;
@@ -116,6 +116,25 @@ const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
   }
 };
 
+/** True when a person retired this exact fact at or after `since` (a person's action wins a tie). */
+export async function personRetiredSince(
+  client: pg.PoolClient,
+  workspaceId: string,
+  subjectType: string,
+  subjectId: string,
+  predicate: string,
+  object: string,
+  since: Date,
+): Promise<boolean> {
+  const res = await client.query(
+    `select 1 from facts
+     where workspace_id = $1 and subject_type = $2 and subject_id = $3 and predicate = $4 and object = $5
+       and retired_by = 'person' and retired_at >= $6 limit 1`,
+    [workspaceId, subjectType, subjectId, predicate, object, since],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
 async function assertInTx(
   client: pg.PoolClient,
   workspaceId: string,
@@ -170,14 +189,37 @@ async function assertInTx(
     retire = true;
   }
 
+  if (input.source === "ai") {
+    let evidenceTime = requested;
+    if (!evidenceTime) {
+      const ev = await client.query<{ created_at: Date }>("select created_at from field_values where id = $1 and workspace_id = $2", [
+        evidenceId,
+        workspaceId,
+      ]);
+      evidenceTime = ev.rows[0]?.created_at ?? new Date();
+    }
+    if (await personRetiredSince(client, workspaceId, input.subjectType, input.subjectId, predicate, object, evidenceTime)) {
+      const blocked = (
+        await client.query<FactRow>(
+          `select ${COLUMNS} from facts
+           where workspace_id = $1 and subject_type = $2 and subject_id = $3 and predicate = $4 and object = $5
+             and retired_by = 'person' order by retired_at desc limit 1`,
+          [workspaceId, input.subjectType, input.subjectId, predicate, object],
+        )
+      ).rows[0];
+      if (!blocked) throw new MemoryError("memory_unavailable");
+      return { outcome: "skipped_retired", fact: toView(blocked) };
+    }
+  }
+
   const validFrom =
     requested ?? (await client.query<{ t: Date }>("select clock_timestamp() as t")).rows[0]?.t ?? new Date();
   if (active && validFrom.getTime() < active.valid_from.getTime()) throw new MemoryError("valid_from_before_current");
 
   if (active) {
     await client.query(
-      "update facts set valid_to = $2, retired_at = now() where id = $1 and retired_at is null",
-      [active.id, validFrom],
+      "update facts set valid_to = $2, retired_at = now(), retired_by = $3 where id = $1 and retired_at is null",
+      [active.id, validFrom, input.source],
     );
   }
   const inserted = await client.query<FactRow>(
@@ -239,7 +281,7 @@ async function correctInTx(
   const active = await lockActiveFact(client, workspaceId, factId);
   if (active.object === object) return { outcome: "unchanged", fact: toView(active) };
   const retired = await client.query<{ valid_to: Date }>(
-    `update facts set valid_to = greatest(clock_timestamp(), valid_from), retired_at = now()
+    `update facts set valid_to = greatest(clock_timestamp(), valid_from), retired_at = now(), retired_by = 'person'
      where id = $1 and retired_at is null returning valid_to`,
     [active.id],
   );
@@ -259,7 +301,7 @@ async function retireInTx(client: pg.PoolClient, workspaceId: string, factId: st
   if (!actor) throw new MemoryError("memory_unavailable");
   const active = await lockActiveFact(client, workspaceId, factId);
   const res = await client.query<FactRow>(
-    `update facts set valid_to = greatest(clock_timestamp(), valid_from), retired_at = now()
+    `update facts set valid_to = greatest(clock_timestamp(), valid_from), retired_at = now(), retired_by = 'person'
      where id = $1 and retired_at is null returning ${COLUMNS}`,
     [active.id],
   );

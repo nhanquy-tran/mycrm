@@ -1,7 +1,7 @@
 import type { Actor } from "@mycrm/shared";
 import type pg from "pg";
 import { evidenceTx } from "../evidence";
-import { memoryTx, MemoryError, type AssertOutcome } from "./store";
+import { memoryTx, MemoryError, personRetiredSince, type AssertOutcome } from "./store";
 import type { ExtractedFact } from "./tasks";
 
 export const TASK_NAME = "memory.extract";
@@ -45,6 +45,11 @@ export async function writeFacts(client: pg.PoolClient, input: WriteFactsInput):
   for (const f of ordered) {
     // the lock assertFact takes: after it, rows committed by a concurrent run are visible to findValue
     await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`${workspaceId}:contacts:${contactId}:${f.predicate}`]);
+    // skip before evidence: a fact a person retired leaves no field_values row
+    if (await personRetiredSince(client, workspaceId, "contacts", contactId, f.predicate, f.object, input.validFrom)) {
+      out.push({ predicate: f.predicate, outcome: "skipped_retired" });
+      continue;
+    }
     const field = `fact:${f.predicate}`;
     const found = await evidence.findValue(workspaceId, {
       recordTable: "contacts",
