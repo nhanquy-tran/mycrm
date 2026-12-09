@@ -91,7 +91,7 @@ export function useMemoryDb(): Kit {
     contact: async (ws, email = `c-${randomUUID()}@acme.test`) =>
       String((await pool.query("insert into contacts (workspace_id, first_name, email) values ($1, 'Ana', $2) returning id", [ws, email])).rows[0].id),
     count: async (table, ws, where = "true") =>
-      Number((await pool.query(`select count(*)::int as n from ${table} where workspace_id = $1 and ${where}`, [ws])).rows[0].n),
+      Number((await pool.query(`select count(*)::int as n from ${table} where workspace_id = $1 and (${where})`, [ws])).rows[0].n),
     activeFacts: (ws, contactId) =>
       rows(
         "select * from facts where workspace_id = $1 and subject_id = $2 and retired_at is null order by predicate",

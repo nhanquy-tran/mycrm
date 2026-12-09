@@ -37,7 +37,7 @@ describe.skipIf(!enabled)("memory extract (database)", () => {
       ["job title", "Buyer", "ai"],
     ]);
     for (const f of active) {
-      expect(new Date(String(f.valid_from)).getTime()).toBe(received.getTime()); // valid_from = received_at, three days ago
+      expect((f.valid_from as Date).getTime()).toBe(received.getTime()); // valid_from = received_at, three days ago
       const ev = (await kit.rows("select *, confidence::float8 as conf from field_values where id = $1", [f.evidence_id]))[0];
       expect(ev).toMatchObject({
         record_table: "contacts",
@@ -58,7 +58,7 @@ describe.skipIf(!enabled)("memory extract (database)", () => {
     // a mail dated in the future is clamped to now
     const c2 = await kit.contact(ws);
     await extractMailFacts(kit.pool(), ai, input(ws, c2, { receivedAt: new Date(Date.now() + 3_600_000) }));
-    for (const f of await kit.activeFacts(ws, c2)) expect(new Date(String(f.valid_from)).getTime()).toBeLessThanOrEqual(Date.now());
+    for (const f of await kit.activeFacts(ws, c2)) expect((f.valid_from as Date).getTime()).toBeLessThanOrEqual(Date.now());
     expect((await kit.activeFacts(ws, c2)).length).toBe(2);
   });
 

@@ -67,7 +67,7 @@ describe.skipIf(!enabled)("evidence fact fields (database)", () => {
 
       expect(await tx.findValue(ws, { ...query, field: "fact:job title", value: "Buyer" })).toMatchObject({ id: stored.id });
       expect(await tx.findValue(ws, { ...query, field: "fact:job title", value: "CEO" })).toBeNull();
-    });
+    }, { kind: "system", id: null });
 
     const store = pgEvidenceStore(pool);
     const connect = vi.spyOn(pool, "connect");

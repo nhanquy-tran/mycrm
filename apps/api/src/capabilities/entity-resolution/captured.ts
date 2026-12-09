@@ -2,6 +2,7 @@ import type { AiRouter } from "@mycrm/ai";
 import type pg from "pg";
 import { captureReader } from "../capture";
 import { evidenceTx } from "../evidence";
+import { extractMailFacts } from "../memory";
 import { applyAiValue } from "../records";
 import { withWorkspace } from "../workspaces";
 import { pgEntityResolver, type Resolved, type WrittenValue } from "./index";
@@ -25,7 +26,6 @@ export async function resolveReleasedItem(
   input: { workspaceId: string; itemId: string },
   options: ResolveReleasedOptions = {},
 ): Promise<Resolved> {
-  void options;
   const { workspaceId, itemId } = input;
   const item = await withWorkspace(pool, workspaceId, (client) => captureReader(client).getItem(itemId), { kind: "system", id: null });
   if (!item) throw new ItemNotFoundError("capture item not found");
@@ -55,7 +55,7 @@ export async function resolveReleasedItem(
       );
     }
   };
-  return pgEntityResolver(pool).resolveParticipant({
+  const resolved = await pgEntityResolver(pool).resolveParticipant({
     workspaceId,
     address,
     displayName,
@@ -63,4 +63,21 @@ export async function resolveReleasedItem(
     sender: item.sender,
     onWritten,
   });
+  if (options.ai) {
+    await extractMailFacts(
+      pool,
+      options.ai,
+      {
+        workspaceId,
+        itemId,
+        contactId: resolved.contactId,
+        sourceId: item.sourceId,
+        subject: item.subject,
+        snippet: item.snippet,
+        receivedAt: item.receivedAt,
+      },
+      options.report ? { report: options.report } : {},
+    );
+  }
+  return resolved;
 }

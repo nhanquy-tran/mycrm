@@ -24,11 +24,13 @@ if (google) {
   console.warn("capture sync disabled: GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not set");
 }
 
+const ai = createCaptureRouter({ pool, env: process.env, encryptionKey: config.encryptionKey, fetch });
 const releaseStore = pgCaptureStore(
   pool,
-  createCaptureRouter({ pool, env: process.env, encryptionKey: config.encryptionKey, fetch }),
+  ai,
   {
-    resolver: async (workspaceId, itemId) => void (await resolveReleasedItem(pool, { workspaceId, itemId })),
+    resolver: async (workspaceId, itemId) =>
+      void (await resolveReleasedItem(pool, { workspaceId, itemId }, { ai, report: (line) => console.warn(line) })),
     isPermanent: (err) =>
       err instanceof InvalidAddressError || err instanceof ItemNotFoundError || err instanceof ItemNotReleasedError,
     isHeld: (err) => err instanceof NotAdmittedError,
