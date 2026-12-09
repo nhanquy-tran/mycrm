@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MeResponse, WorkspaceRole } from "@mycrm/shared";
+import type { ProposalsApi } from "./api";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
 const meAs = (role: WorkspaceRole): MeResponse => ({
@@ -33,6 +34,49 @@ describe("WorkspaceHeader", () => {
       expect(screen.getByRole("link", { name: "Autonomy" }).getAttribute("href")).toBe("/settings/autonomy");
       cleanup();
     }
+  });
+
+  it("DEC-47 count, 99+, failure and viewer", async () => {
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `p${i}`,
+        actionClass: "merge" as const,
+        summary: "s",
+        sourceType: "message" as const,
+        sourceId: "m",
+        evidenceQuote: "q",
+        status: "pending" as const,
+        createdAt: "2026-12-09T08:00:00.000Z",
+        decidedBy: null,
+        decidedAt: null,
+        rejectReason: null,
+      }));
+    const list = vi
+      .fn<ProposalsApi["list"]>()
+      .mockResolvedValueOnce({ kind: "ok", rows: rows(3), next: null })
+      .mockResolvedValueOnce({ kind: "ok", rows: rows(100), next: "more" })
+      .mockResolvedValueOnce({ kind: "error" });
+    const proposals: ProposalsApi = { list, decide: vi.fn() };
+    const header = (role: WorkspaceRole) => (
+      <WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} proposals={proposals} />
+    );
+
+    render(header("member"));
+    const link = await screen.findByRole("link", { name: "Inbox (3)" });
+    expect(link.getAttribute("href")).toBe("/inbox");
+    cleanup();
+    render(header("admin"));
+    await screen.findByRole("link", { name: "Inbox (99+)" });
+    cleanup();
+    render(header("member"));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+    expect((await screen.findByRole("link", { name: "Inbox" })).getAttribute("href")).toBe("/inbox");
+    for (const call of list.mock.calls) expect(call[0]).toEqual(expect.objectContaining({ limit: 100 }));
+    cleanup();
+
+    render(header("viewer"));
+    expect(screen.queryByRole("link", { name: /^Inbox/ })).toBeNull();
+    expect(list).toHaveBeenCalledTimes(3);
   });
 
   it("ONB-55 route and header link", () => {

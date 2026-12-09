@@ -20,6 +20,7 @@ import type {
   MailboxConnectionView,
   MeResponse,
   PipelineStageView,
+  ProposalView,
   SavedViewView,
   TaskView,
   WorkspaceRole,
@@ -653,6 +654,25 @@ export function createFactsApi(fetchFn: typeof fetch = (...args) => fetch(...arg
       } catch {
         return { kind: "error", message: "network" };
       }
+    },
+  };
+}
+
+export type ProposalsListResult = { kind: "ok"; rows: ProposalView[]; next: string | null } | { kind: "error" };
+export type ProposalsDecideResult = { kind: "ok"; results: { id: string; outcome: string }[] } | { kind: "error" };
+export type ProposalsApi = {
+  list: (opts?: { cursor?: string | null; limit?: number }) => Promise<ProposalsListResult>;
+  decide: (decision: "approve" | "reject", ids: string[]) => Promise<ProposalsDecideResult>;
+};
+
+export function createProposalsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ProposalsApi {
+  void fetchFn;
+  return {
+    list: async () => {
+      throw new Error("not implemented");
+    },
+    decide: async () => {
+      throw new Error("not implemented");
     },
   };
 }

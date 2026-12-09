@@ -1,9 +1,18 @@
 import { useState } from "react";
 import type { MeResponse, WorkspaceRole } from "@mycrm/shared";
+import type { ProposalsApi } from "./api";
 
 const ROLE_LABELS: Record<WorkspaceRole, string> = { admin: "Admin", member: "Member", viewer: "Viewer" };
 
-export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: () => Promise<void> }) {
+export function WorkspaceHeader({
+  me,
+  onSignOut,
+}: {
+  me: MeResponse;
+  onSignOut: () => Promise<void>;
+  proposals?: ProposalsApi;
+  inboxVersion?: number;
+}) {
   const [failed, setFailed] = useState(false);
   const signOut = async () => {
     setFailed(false);

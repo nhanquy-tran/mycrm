@@ -25,6 +25,7 @@ import {
   type FirstValueApi,
   type InvitationsApi,
   type MergeSuggestionsApi,
+  type ProposalsApi,
   type RecordsApi,
   type ViewsApi,
 } from "./api";
@@ -65,6 +66,7 @@ export type RootProps = {
   mergeSuggestions?: MergeSuggestionsApi;
   autonomy?: AutonomyApi;
   customisation?: CustomisationApi;
+  proposals?: ProposalsApi;
   navigate?: (path: string) => void;
 };
 
