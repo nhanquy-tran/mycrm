@@ -1,0 +1,94 @@
+## Purpose
+The decisions capability holds each workspace's autonomy level per action class and the one admission function that decides whether an action runs, is proposed or is refused (ADR-0005), and the inbox of proposals that people approve or reject.
+
+## ADDED Requirements
+
+### Requirement: DEC-30 Proposals are stored per workspace with evidence, and creation is idempotent
+The database SHALL have a `proposals` table with forced RLS, a `workspace_id` tenant column, the audit trigger, and NOT NULL, non-blank `source_type`, `source_id` and `summary`. `createProposal` MUST store a `pending` row and MUST return the existing row when the same `dedupe_key` is used again in a workspace.
+
+#### Scenario: DEC-30 a proposal needs evidence and a retried create makes one row
+- **GIVEN** a workspace A and an input with a `dedupe_key`
+- **WHEN** `createProposal` runs twice with it, and once more with a blank `source_id`
+- **THEN** one `pending` row exists, the blank one fails with a check or not-null violation, and the insert is audited (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+
+### Requirement: DEC-31 The inbox lists proposals by keyset
+`GET /proposals` SHALL return the caller's workspace proposals newest first with `ProposalView` fields and no payload, filtered by an optional `status`, at most 100 per page (default 50), with a keyset cursor on `(created_at, id)` that survives deletes; a malformed cursor or unknown status MUST answer 400.
+
+#### Scenario: DEC-31 pages follow the cursor and filter by status
+- **GIVEN** 5 proposals, 3 `pending` and 2 `rejected`
+- **WHEN** a member lists with `limit=2`, follows the cursor to the end, then lists `status=pending`
+- **THEN** every row is seen once in newest-first order, no `payload` is returned, and the filtered list has 3 rows (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
+
+#### Scenario: DEC-31 a bad cursor or status is 400
+- **GIVEN** a member session
+- **WHEN** the member lists with `cursor=abc` and with `status=bogus`
+- **THEN** the answers are 400 `invalid_cursor` and 400 `invalid_request` (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
+
+### Requirement: DEC-32 Approve runs the class handler in the same transaction
+`POST /proposals/:id/approve` SHALL, on a `pending` proposal, set `approved` with `decided_by` and `decided_at`, check `admit` for the deciding person and the proposal's class, run the handler registered for that class on the same transaction, set `done` and answer 200; the status change MUST use `where status = 'pending'`.
+
+#### Scenario: DEC-32 approve runs the handler once and ends done
+- **GIVEN** a `pending` proposal with a registered handler that writes a marker row
+- **WHEN** a member approves it, and two members approve another proposal at the same time
+- **THEN** the first ends `done` with `decided_by` set and the marker written; of the two concurrent calls one answers 200 and the other 409 `not_pending`, and the handler ran once (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+
+### Requirement: DEC-33 A failed approval leaves the proposal pending
+If the handler throws, no handler is registered for the class, or `admit` refuses the person, the system MUST roll the unit back: the proposal stays `pending`, nothing the handler wrote persists, and the answer is 503 `handler_failed`, 409 `no_handler` or 403 `admission_refused`.
+
+#### Scenario: DEC-33 handler failure, missing handler and refused admission change nothing
+- **GIVEN** `pending` proposals whose handler throws after writing, with no handler, and for `delete` approved by a member
+- **WHEN** each is approved
+- **THEN** the answers are 503, 409 and 403, each proposal is still `pending` with no `decided_by`, and the handler's marker row does not exist (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+
+### Requirement: DEC-34 Reject records the decision without running a handler
+`POST /proposals/:id/reject` SHALL set a `pending` proposal to `rejected` with `decided_by` and `decided_at` and MUST NOT run a handler; an id that is not a uuid, is absent or belongs to another workspace MUST answer 404, and a proposal not `pending` MUST answer 409 `not_pending`.
+
+#### Scenario: DEC-34 reject, repeat reject and unknown ids
+- **GIVEN** a `pending` proposal, one in workspace B, and a handler that would write a marker
+- **WHEN** a member rejects the first twice, then the workspace B id, then `not-a-uuid`
+- **THEN** the answers are 200, 409, 404 and 404, the proposal is `rejected`, and no marker exists (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
+
+### Requirement: DEC-35 Batch approve and reject take at most 50 ids and answer per id
+`POST /proposals/approve` and `POST /proposals/reject` SHALL take `{ ids }` of 1 to 50 distinct uuids (duplicates removed first), decide each id in its own savepoint, and answer 200 with a result per id in request order; an empty list, more than 50 ids, a non-array or any non-uuid MUST answer 400 and decide nothing.
+
+#### Scenario: DEC-35 a batch isolates failures
+- **GIVEN** three `pending` proposals where the second one's handler throws, and a duplicate id in the list
+- **WHEN** a member batch-approves the ids, then batch-rejects 2 other pending ids
+- **THEN** the results are `done`, `failed`, `done` and `rejected`, `rejected`, the second stays `pending`, and the duplicate is decided once (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+
+#### Scenario: DEC-35 over 50, empty or malformed ids is 400
+- **GIVEN** a member session and `pending` proposals
+- **WHEN** the member posts 51 ids, an empty list, and a list with a non-uuid
+- **THEN** each answer is 400 `invalid_request` and no proposal changed (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
+
+### Requirement: DEC-36 Only members and admins decide
+The inbox routes SHALL answer 401 without a session and 403 to a viewer for every route, list included.
+
+#### Scenario: DEC-36 no session and viewer are refused
+- **GIVEN** a `pending` proposal
+- **WHEN** a request without a session and a viewer each call list, approve, reject and both batch routes
+- **THEN** the answers are 401 and 403, and the proposal is unchanged (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
+
+### Requirement: DEC-37 The decider is set by the server
+`decided_by` and `decided_at` MUST come from the session user and the database clock; a request body MUST NOT set them, `workspace_id` or `status`.
+
+#### Scenario: DEC-37 body fields are ignored
+- **GIVEN** a `pending` proposal
+- **WHEN** a member rejects it with a body naming another user as `decided_by`, a past `decided_at` and another `workspace_id`
+- **THEN** `decided_by` is the member, `decided_at` is now and the workspace is unchanged (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+
+### Requirement: DEC-38 Proposals are isolated per workspace
+Proposals SHALL be visible and changeable only inside their workspace, and with no tenant set the app role MUST see and change no rows.
+
+#### Scenario: DEC-38 another workspace and no tenant see nothing
+- **GIVEN** proposals in workspaces A and B
+- **WHEN** the app role reads and updates as workspace A, then with no tenant set
+- **THEN** A sees only its rows, B's update changes 0 rows, and no tenant sees 0 rows (test: `apps/api/src/capabilities/decisions/proposals.db.test.ts`)
+
+### Requirement: DEC-39 A database failure answers 503 and decides nothing
+If the database fails on any inbox route, the system MUST answer 503 `unavailable` and leave every proposal unchanged.
+
+#### Scenario: DEC-39 a failing database gives 503
+- **GIVEN** a pool whose queries fail
+- **WHEN** a member lists, approves, rejects and batch-approves
+- **THEN** each answer is 503 `unavailable` and no error text contains a payload (test: `apps/api/src/capabilities/decisions/proposals.routes.test.ts`)
