@@ -19,7 +19,7 @@ export type StoredProposal = {
   status: ProposalStatus;
 };
 
-export type ProposalHandler = (client: pg.PoolClient, proposal: StoredProposal) => Promise<void>;
+export type ProposalHandler = (client: pg.PoolClient, proposal: StoredProposal) => Promise<void> | Promise<{ inverse: Record<string, unknown> }>;
 
 const REASON_CODE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -50,8 +50,7 @@ export const toStored = (r: Row): StoredProposal => ({
 
 const COLUMNS = "id, workspace_id, action_class, payload, status";
 
-/** Stores a pending proposal on the caller's workspace transaction. The caller got `propose` from `admit` first. */
-export async function createProposal(client: Pick<pg.PoolClient, "query">, input: ProposalInput): Promise<StoredProposal> {
+function checkInput(input: ProposalInput): { summary: string; quote: string } {
   const summary = input.summary.trim();
   const quote = input.evidenceQuote.trim();
   if (!summary) throw new Error("a proposal needs a summary");
@@ -61,13 +60,33 @@ export async function createProposal(client: Pick<pg.PoolClient, "query">, input
     if (!UUID.test(input.sourceId)) throw new Error("an instruction source id must be a uuid");
     if (quote.length > INSTRUCTION_MAX) throw new Error("an instruction quote is at most 500 characters");
   }
+  return { summary, quote };
+}
+
+/** Stores a proposal on the caller's workspace transaction, once per dedupe key. `pending` unless an inverse makes it a done record. */
+export async function storeProposal(
+  client: Pick<pg.PoolClient, "query">,
+  input: ProposalInput,
+  done: { inverse: Record<string, unknown> } | null,
+): Promise<StoredProposal> {
+  const { summary, quote } = checkInput(input);
   const dedupeKey = input.dedupeKey ?? null;
   const inserted = await client.query<Row>(
-    `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote, dedupe_key)
-     values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7)
+    `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote, dedupe_key, status, inverse)
+     values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9)
      on conflict (workspace_id, dedupe_key) do nothing
      returning ${COLUMNS}`,
-    [input.actionClass, JSON.stringify(input.payload), summary, input.sourceType, input.sourceId, quote, dedupeKey],
+    [
+      input.actionClass,
+      JSON.stringify(input.payload),
+      summary,
+      input.sourceType,
+      input.sourceId,
+      quote,
+      dedupeKey,
+      done ? "done" : "pending",
+      done ? JSON.stringify(done.inverse) : null,
+    ],
   );
   const created = inserted.rows[0];
   if (created) return toStored(created);
@@ -76,6 +95,10 @@ export async function createProposal(client: Pick<pg.PoolClient, "query">, input
   if (!found) throw new Error("proposal was not stored");
   return toStored(found);
 }
+
+/** Stores a pending proposal on the caller's workspace transaction. The caller got `propose` from `admit` first. */
+export const createProposal = (client: Pick<pg.PoolClient, "query">, input: ProposalInput): Promise<StoredProposal> =>
+  storeProposal(client, input, null);
 
 const handlers = new Map<ActionClass, ProposalHandler>();
 
