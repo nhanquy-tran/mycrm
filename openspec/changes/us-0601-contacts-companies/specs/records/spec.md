@@ -30,8 +30,8 @@ A workspace SHALL have at most one company per name, compared case-insensitively
 
 #### Scenario: REC-03 get, update and delete of a missing contact answer 404
 - **GIVEN** a member M of workspace A and a contact owned by workspace B
-- **WHEN** M gets, patches and deletes a made-up id, and deletes B's contact id
-- **THEN** all four requests answer 404 and B's contact is unchanged
+- **WHEN** M gets, patches and deletes a random uuid, gets and patches the non-uuid id `nope`, and deletes B's contact id
+- **THEN** all six requests answer 404 and B's contact is unchanged
 
 #### Scenario: REC-03 a contact linked to another workspace's company answers 400
 - **GIVEN** a member M of workspace A, a contact C of A, and a company owned by workspace B
@@ -79,12 +79,12 @@ An invalid request body SHALL answer 400 without a query; a database failure SHA
 - **THEN** the first answers 400 with no row, the second answers 503 with no row, and the audit log has no new contact event
 
 ### Requirement: REC-09 Lists are bounded and newest first
-`GET /records/contacts` and `GET /records/companies` SHALL return at most 100 rows per page, newest first, with a keyset cursor for the next page.
+`GET /records/contacts` and `GET /records/companies` SHALL return at most 100 rows per page, newest first, with a keyset cursor for the next page; `GET /records/contacts` SHALL accept an optional `companyId` filter, and a malformed cursor or `companyId` MUST answer 400.
 
 #### Scenario: REC-09 lists page at the limit without repeats
 - **GIVEN** 120 contacts in workspace A
-- **WHEN** a member lists `limit=100` and then the next page with the returned cursor
-- **THEN** the first page has 100 contacts newest first, the second has the remaining 20 with `next` null, and no contact repeats
+- **WHEN** a member lists `limit=100`, then the next page with the returned cursor, then lists with `companyId` set to a company linked to 3 of the contacts, then with `companyId=nope`
+- **THEN** the first page has 100 contacts newest first, the second has the remaining 20 with `next` null, no contact repeats, the filtered list has exactly those 3 contacts, and `companyId=nope` answers 400
 
 #### Scenario: REC-09 a deleted cursor row does not end the list and a bad cursor answers 400
 - **GIVEN** 120 contacts in workspace A and the cursor from a first page of `limit=100`
