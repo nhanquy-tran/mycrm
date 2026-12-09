@@ -10,3 +10,5 @@
 
 ## 4. Tests (name the ENT id, written before the code)
 - [ ] 4.1 `captured.test.ts`, `captured-atomic.test.ts`, `captured-isolation.test.ts` in `apps/api/src/capabilities/entity-resolution/`; run ENT-44's concurrent case against the real database
+- [ ] 4.2 In `captured.test.ts`, a hook call to `applyAiValue` without `admitted: true` rejects and writes no `field_values` row (fail closed)
+- [ ] 4.3 When US-0701 lands, replace `admitted: true` with the admission call before the hook's first `applyAiValue` (tracked in US-0701)
