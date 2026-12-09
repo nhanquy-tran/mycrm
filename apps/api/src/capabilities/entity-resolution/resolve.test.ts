@@ -51,7 +51,7 @@ describe.skipIf(!enabled)("entity resolution (database)", () => {
     const contactId = String((await pool.query("insert into contacts (workspace_id, first_name, email) values ($1, 'Ana', 'Ana@Acme.com') returning id", [ws])).rows[0].id);
     const companyId = String((await pool.query("insert into companies (workspace_id, name, domain) values ($1, 'Acme Widgets', 'acme.com') returning id", [ws])).rows[0].id);
     const r = await resolver().resolveParticipant(input(ws, "ana@acme.com", "Ana Lopez"));
-    expect(r).toEqual({ contactId, companyId });
+    expect(r).toMatchObject({ contactId, companyId });
     const c = (await rows("select first_name, company_id from contacts where id = $1", [contactId]))[0];
     expect(c).toMatchObject({ first_name: "Ana", company_id: companyId });
     expect(await kit.count("entity_identities", ws, "kind = 'email' and value = 'ana@acme.com'")).toBe(1);

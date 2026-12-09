@@ -6,7 +6,17 @@ export { colleagueGuard } from "./colleague-guard";
 export type { GuardResult } from "./colleague-guard";
 
 export type ResolveInput = { workspaceId: string; address: string; displayName: string | null; signature: string | null };
-export type Resolved = { contactId: string; companyId: string | null };
+export type WrittenValue = {
+  recordTable: "contacts" | "companies";
+  recordId: string;
+  field: string;
+  value: string;
+  quote: string;
+  kind: "created" | "fill";
+};
+export type Resolved = { contactId: string; companyId: string | null; written: WrittenValue[] };
+
+export { resolveReleasedItem, ItemNotFoundError, ItemNotReleasedError } from "./captured";
 
 export class InvalidAddressError extends Error {}
 
@@ -143,7 +153,7 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
           let contactId = (known.rows[0] as { contact_id: string } | undefined)?.contact_id ?? null;
           if (contactId) {
             await writer.fillContact(contactId, { email: address, companyId, title: signature.title });
-            return { contactId, companyId };
+            return { contactId, companyId, written: [] };
           }
           const match = await reader.findContactByEmail(address);
           if (match) {
@@ -165,7 +175,7 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
             address,
             contactId,
           ]);
-          return { contactId, companyId };
+          return { contactId, companyId, written: [] };
         },
         { kind: "system", id: null },
       );
