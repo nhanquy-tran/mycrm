@@ -16,7 +16,7 @@ US-1402: an admin wants data never to reach strangers, whoever asks for the send
 - `guardRecipients` takes `{ to, cc, bcc }` as typed by the caller plus the required actor, reads the address inside `<...>` (or the bare address), lower-cases it, and requires every address to match a contact in the workspace. One stranger refuses the whole send with `recipient_not_contact`. It has no option, flag or role that skips the check.
 - `parseMailbox` is the single address reader (display names are stripped; smuggled second addresses are refused). #172's own address validation in the send-mail proposal is dropped in its favour.
 - A success returns `VerifiedRecipients` (a branded type from `packages/shared`); the sender of part (b) accepts only that type, so mail cannot leave without the guard.
-- A refusal writes one audit row through `recordRefusedSend` (exported by `audit`) in its own committed transaction, so the row stays when the caller rolls back; it holds no address text.
+- A refusal writes one audit row through `recordRefusedSend` (exported by `audit`) in its own committed transaction on a small dedicated pool, so the row stays when the caller rolls back and a caller holding a transaction cannot deadlock the main pool; it holds no address text.
 - `proposeSendMail` and `sendMailHandler` (#172) call `guardRecipients` instead of calling the contact lookup directly. The proposal stores only the verified addresses in the outbox `to_emails`, and approval re-checks those stored addresses through the guard.
 
 ## Out of scope
