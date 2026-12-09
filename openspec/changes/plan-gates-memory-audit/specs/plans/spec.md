@@ -1,3 +1,6 @@
+## Purpose
+Plans decide what a workspace may use; this change adds the in-session plan read used by the review and the audit export.
+
 ## ADDED Requirements
 
 ### Requirement: PLN-33 The plan can be read inside the caller's workspace session

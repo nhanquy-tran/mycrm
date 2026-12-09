@@ -32,7 +32,7 @@ The weekly review MUST run only for a workspace whose `entitlements` have `weekl
 #### Scenario: PLN-25 the job skips Free workspaces without starving paid ones
 - **GIVEN** 10 Free workspaces and 1 Pro workspace with facts, all with no review row this week, and a recorded provider
 - **WHEN** `runPlaybookReviewTick` runs twice
-- **THEN** the first tick leaves each Free row `skipped` with code `plan_limit`, `proposed` 0 and no model call for it, the second tick reviews the Pro workspace (one provider call, row `done`), and no Free workspace is called again
+- **THEN** the first tick leaves each Free row `skipped` with code `plan_limit`, `proposed` 0 and no model call for it, the second tick reviews the Pro workspace (one provider call, row `done`), and no Free workspace is called again; after one Free workspace is upgraded to Pro, the next tick reclaims its `skipped` row and reviews it
 (test: `apps/api/src/capabilities/memory/review-plan.db.test.ts`)
 
 ### Requirement: PLN-26 An unreadable plan refuses the review

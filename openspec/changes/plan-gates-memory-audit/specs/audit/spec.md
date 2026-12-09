@@ -45,20 +45,11 @@ The export SHALL read events in batches of at most 1000 ordered by `(occurred_at
 - **THEN** three batch reads of at most 1000 ran, every event in range at the start appears exactly once in order, and no row repeats
 (test: `apps/api/src/capabilities/audit/export.db.test.ts`)
 
-### Requirement: PLN-31 Export failures never look like a complete file
-If the first batch cannot be read the route SHALL answer 503 `unavailable` with no CSV; if a later batch fails it MUST abort the response so the client sees an error, and no body, log or error text may hold SQL or event data.
+### Requirement: PLN-31 Export failures never look like a complete file, and every export is recorded
+Before streaming, the route MUST insert one `audit_events` row for the admin with table `audit_export`; if that insert or the first batch read fails it SHALL answer 503 `unavailable` with no CSV. If a later batch fails it MUST abort the response so the client sees an error. No body, log or error text may hold SQL or event data.
 
-#### Scenario: PLN-31 failures fail closed
-- **GIVEN** a Team admin, once with a store that fails on the first batch and once with a store that fails on the second
+#### Scenario: PLN-31 failures fail closed and a working export is recorded
+- **GIVEN** a Team admin with a working database, one with an audit insert that fails, one with a store that fails on the first batch, and one with a store that fails on the second
 - **WHEN** each calls the export
-- **THEN** the first answers 503 `{"error":"unavailable"}` with no header row, and the second's body stream errors after the first rows, with no error text in it
-(test: `apps/api/src/capabilities/audit/export.test.ts`)
-
-### Requirement: PLN-32 Every export is recorded
-Before streaming, the route MUST insert one `audit_events` row for the admin with table `audit_export`, and if that insert fails it SHALL answer 503 `unavailable` and stream nothing.
-
-#### Scenario: PLN-32 the export leaves an audit row and fails closed without it
-- **GIVEN** a Team admin, once with a working database and once with an audit insert that fails
-- **WHEN** each calls the export
-- **THEN** the first leaves one event with actor kind `person`, the admin's id, operation `insert` and table `audit_export`, and the second answers 503 with no CSV and no event
-(test: `apps/api/src/capabilities/audit/export.db.test.ts`)
+- **THEN** the working export leaves one event with actor kind `person`, the admin's id, operation `insert` and table `audit_export`; the failed insert and the failed first batch answer 503 `{"error":"unavailable"}` with no header row and no event for the failed insert; the second-batch failure's body stream errors after the first rows, with no error text in it
+(test: `apps/api/src/capabilities/audit/export.test.ts`, `apps/api/src/capabilities/audit/export.db.test.ts`)
