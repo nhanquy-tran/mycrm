@@ -7,8 +7,15 @@
 - **Model output is validated.** 3..8 names, each trimmed 1..60 characters, unique case-insensitively; anything else is `invalid_output`.
 - **Apply is first-setup only and race safe.** `applyPipelineStages(client, names)` in `records` runs in the request's workspace transaction: takes `pg_advisory_xact_lock(hashtext('pipeline-stages:' || workspace_id))`, answers `stages_exist` if the workspace has any stage, otherwise inserts names with `position` 0..n-1. Two concurrent applies: one 201, one 409. The unique index `(workspace_id, lower(name))` from #58 backstops duplicate names (23505 maps to 409 `conflict`). Do not replace or delete existing stages: deleting a stage nulls its deals' `stage_id` (REC-21).
 - **Apply input is validated before any query:** 2..10 names, each trimmed 1..60, unique case-insensitively; else 400 `invalid_stages`.
-- **HTTP answers.** Malformed JSON or body 400; no session 401; viewer on any POST 403 (WSP-50); a member on `apply` 403 (`requireRole('admin')`); stages already exist 409 `stages_exist`; duplicate-name race 409 `conflict`; `cap_reached` 503 `{"error":"cap_reached"}`; provider, invalid output, budget or recorder failure or any database failure 503 `{"error":"unavailable"}`. A validation problem is never 503.
-- **Wiring.** `onboardingRoutes({ pool, ai })` is mounted by `createApp` only when `deps.onboarding` is given, and `main.ts` passes the platform router; a test builds the app through `createApp`.
+- **HTTP answers.** Malformed JSON or body 400; no session 401; viewer on any POST 403 (WSP-50); a member on `apply` 403 (`requireRole('admin')`); stages already exist 409 `stages_exist`; duplicate-name race 409 `conflict`; `cap_reached` 503 `{"error":"cap_reached"}`; every other `ok: false` router result (`unknown_task`, `input_invalid`, `provider_error`, `invalid_output`, `budget_unavailable`, `record_failed`, and any error added later: map with a default branch, never a 500) and any database failure 503 `{"error":"unavailable"}`. A validation problem is never 503.
+- **API wiring.** `onboardingRoutes({ pool, ai })` is mounted by `createApp` only when `deps.onboarding` is given. `main.ts` builds no router today: it creates one with `createPlatformRouter({ inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey })` from `@mycrm/ai` (the `inWorkspace` and `encryptionKey` it already has; no new dependency) and passes `{ pool, ai }`. The ONB-40 test builds the app through `createApp`.
+- **The page is admin only in the web.** Members may call propose in the API, but saving needs an admin, so the page shows the form to admins only and the header link is admin only. The stage list starts empty and is editable before and after a proposal; a failed propose never blocks typing stages by hand. The page sends names as typed; the API trims and validates (ONB-42), and the page shows the 400 rules text.
+- **Few shared-file edits.** The client lives in `apps/web/src/onboardingApi.ts`, not `api.ts`, so this change does not edit the file #114 and #60 change. `Root.tsx` gains one route branch and one optional `onboarding` prop; `WorkspaceHeader.tsx` one admin link. Those additive lines may need a trivial rebase after #114; no behaviour depends on the order.
+
+## Wiring
+
+- Forms: the answers form's "Suggest stages" calls `propose`; success fills the editable stage list, failure shows an alert (cap or unavailable) and keeps the list editable. "Save stages" calls `apply`; success shows the saved stages, 409 says the pipeline already has stages, 400 shows the list rules, 503 or a network failure says nothing was saved; the typed answers and names stay in every failure. A questions load failure shows an alert and no form.
+- Navigation: `Root` mounts `PipelineInterviewPage` at `/setup/pipeline` inside the signed-in shell; a "Pipeline setup" header link, shown to admins only, reaches it. Styling uses the existing `.page`, `.button`, `.alert` and `.muted` classes.
 
 ## Data model
 
@@ -26,11 +33,13 @@ None. No table or column is added: stages are rows of `pipeline_stages` (#58: te
 
 - HTTP (browser paths; proxy strips `/api`): `GET /onboarding/pipeline-interview` → `{ questions: [{ id, text }] }`; `POST .../propose` `{ answers: [{ questionId, text }] }` → `{ stages: string[] }`; `POST .../apply` `{ stages: string[] }` → 201 `{ stages: PipelineStageView[] }` (type from #58).
 - `applyPipelineStages` result: `{ ok: true, stages } | { ok: false, reason: 'stages_exist' }`.
+- Web client `createOnboardingApi(fetch)`: `questions()`, `propose(answers)`, `apply(stages)`, each returning `{ kind: 'ok', value } | { kind: 'error', status, error }` (status 0 for a network failure); it calls the browser paths under `/api`.
 - No device or extension contract.
 
 ## Failure modes
 
-- Router errors (`cap_reached`, `provider_error`, `invalid_output`, `budget_unavailable`, `record_failed`): 503, nothing written; the person can still type stages and call `apply`.
+- Router errors (any `ok: false`): 503, nothing written; the page shows an alert and the person can still type stages and call `apply`.
+- Web: a failed fetch is shown, never swallowed; the page never claims a save it did not get a 201 for.
 - Database failure on `apply`: 503, the transaction rolls back, no stage and no audit event.
 - Lock or insert failure never leaves a partial list: all names insert in one transaction.
 
