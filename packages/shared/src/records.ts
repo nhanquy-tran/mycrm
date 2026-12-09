@@ -58,3 +58,16 @@ export type NoteView = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type TimelineEntryView =
+  | { kind: "mail"; id: string; at: string; sender: string; subject: string | null; snippet: string | null }
+  | { kind: "note"; id: string; at: string; body: string }
+  | {
+      kind: "change";
+      id: string;
+      at: string;
+      operation: "insert" | "update" | "delete";
+      changedColumns: string[];
+      actorKind: "person" | "agent" | "system";
+      actorId: string | null;
+    };
