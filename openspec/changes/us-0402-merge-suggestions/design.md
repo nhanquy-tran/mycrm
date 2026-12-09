@@ -1,0 +1,70 @@
+# Design: merge suggestions
+
+## Decisions a builder could get wrong
+
+- **Pair key is unordered.** Columns `contact_a`, `contact_b` with `check (contact_a < contact_b)` and `unique (workspace_id, contact_a, contact_b)`. Inserts use `on conflict do nothing`; two concurrent scans leave one row per pair. The kept contact is chosen at accept time: the older `created_at`, then the smaller id. The list view shows both contacts, marking which is kept.
+- **Rules, highest wins per pair** (`scoreContactPair`, pure): same `lower(btrim(email))` 95 `same_email`; same normalised full name (first and last, lower-cased, whitespace collapsed) and same non-null `company_id` 90 `same_name_same_company`; same normalised name and the same non-free email domain on both (`isFreeMailDomain` from US-0401) 80 `same_name_same_domain`; same phone after stripping non-digits, at least 7 digits, 60 `same_phone`. Nothing else scores. Two colleagues at one domain with different names never match (US-0403). A null or empty field never matches another null or empty one.
+- **Scan reads contacts only through `recordsReader(client)`** (a bounded query that returns candidate pairs by grouping on the normalised keys in SQL; at most 500 pairs per scan, oldest first; a later scan continues because stored pairs are skipped). Scan runs as actor `person`, inside the caller's workspace transaction.
+- **Accept, one transaction, guarded.** `update merge_suggestions set status = 'accepted' ... where id = $1 and status = 'pending' returning` (no row: 404 if the id does not exist, else 409 `already_decided`). Then, in order: re-point the dropped contact's `entity_identities` rows to the kept contact (`on conflict do nothing` on the unique key, then delete leftovers), then `recordsWriter(client).mergeContacts(keepId, dropId)`: move every row that links to the dropped contact (deals, tasks and notes if those tables exist when this is built; the builder lists them with a query on `information_schema` foreign keys to `contacts` and fails the build test if one is missed), then delete the dropped contact. Never rely on a cascade: deleting a contact would delete its tasks and notes and its email identities, which would erase value and let the address create a new duplicate. Pending suggestions that name the dropped contact disappear with it (cascade); suggestions on the kept contact stay.
+- **The kept contact's values win** (ADR-0004: a person's edit wins; no AI-written value without evidence): nothing is copied from the dropped contact. Its full row stays in the audit log (delete event).
+- **Reject** is `update ... set status = 'rejected' where id = $1 and status = 'pending'`; same 404/409 rule. A rejected pair is never re-suggested because its row stays.
+- **Admission (ADR-0005).** Merge defaults to `suggest`: this change only writes suggestions, and the accept route is a person action (session, role `member` by the non-GET default; `viewer` gets 403). No AI, agent or token path calls accept; auto-merge is out of scope, so the autonomy level is never read here. Settings for `do_and_tell` merges follow with the admission function.
+- **HTTP answers.** Malformed `status`, `limit` (1..100, default 50) or cursor 400 (`invalid_request`, `invalid_cursor`); non-uuid `:id` 404 before any query; unknown id or another workspace's row 404; decided already 409; viewer 403; no session 401; database failure 503 and the transaction rolled back.
+- **List:** keyset on `(created_at, id)` descending, filter `status` (default `pending`).
+
+## Data model
+
+```sql
+-- owner: entity-resolution
+create table merge_suggestions (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  contact_a uuid not null references contacts(id) on delete cascade,
+  contact_b uuid not null references contacts(id) on delete cascade,
+  score integer not null check (score between 1 and 100),
+  reason text not null check (reason in ('same_email', 'same_name_same_company', 'same_name_same_domain', 'same_phone')),
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'rejected')),
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (contact_a < contact_b),
+  unique (workspace_id, contact_a, contact_b)
+);
+```
+
+- Tenant column `workspace_id`; app role `mycrm_app`; enable and force RLS; one policy each for select, insert, update, delete on `workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid`; grants select, insert, update, delete; `audit_row_change('id', 'workspace_id')` trigger (#10); fixture in the isolation harness; index `(workspace_id, status, created_at desc, id desc)`.
+- Contact FKs are single-column (contacts has no `(id, workspace_id)` key); ids come only from rows read in the same RLS-limited transaction, and ENT-38 covers isolation.
+- Existing rows: starts empty; the first scan fills it. Retention: lives with the two contacts (cascade) and the workspace. Accepted and rejected rows are kept (a rejected row is what blocks a repeat). Holds ids, a score and a reason code only: no mail text, never logged.
+
+## Access
+
+- Read: workspace members (viewer and up) through `GET /merge-suggestions`; RLS select policy.
+- Write: members (scan, accept, reject); RLS insert/update/delete policies.
+- Filter: the `workspace_id` policy on every query, plus `status`.
+- Volume: list is paged (at most 100); scan inserts at most 500 per call and groups in SQL; no unbounded read.
+- Access columns: `workspace_id` (set from the session by `withWorkspace`; never from the body); no request field sets `contact_a`, `contact_b`, `score`, `reason` or `status` directly (the server sets them; the user only chooses accept or reject).
+
+## Wiring
+
+None. API only; the buttons on the contacts pages are a follow-up.
+
+## Contracts
+
+`MergeSuggestionView` (local to entity-resolution, not in `packages/shared`): `{ id, score, reason, status, keep: ContactView, drop: ContactView, createdAt }`, with `ContactView` from `@mycrm/shared`. List returns `{ suggestions, next }`; scan returns `{ created }`; accept returns `{ keepId }`; reject returns 204. `mergeContacts` is additive to records' index through `recordsWriter` (from #73). No device API or extension change.
+
+## Failure modes
+
+- Any database error in scan, list, accept or reject: 503, transaction rolled back. Accept never leaves the contact deleted with the suggestion pending, or the identities moved without the merge (ENT-39).
+- A contact deleted between list and accept: its suggestions are gone, so accept answers 404.
+- Race of two accepts or an accept and a reject: the `status = 'pending'` guard lets one win; the other gets 409.
+- Unique violation on moved identities: handled by `on conflict do nothing`, not surfaced.
+- No model, router or external call.
+
+## Alternatives
+
+- Match on every write instead of a scan: spreads cost over every capture and races with resolve locks; a scan is simpler and idempotent.
+- Merge by cascade from a delete: rejected, it erases tasks, notes and identities.
+- Copy missing values onto the kept contact: more useful, but needs evidence rows for each value (F-05); deferred.
+
+## ADR impact
+
+Follows ADR-0003, ADR-0004 (kept values win), ADR-0005 (merge is `suggest`; accept is a person's decision) and ADR-0010 (audit trigger). No new or changed ADR; the new data is ids and codes under the workspace's retention. #59 (records pages) is not a dependency because no code of it is called; order versus it does not matter.

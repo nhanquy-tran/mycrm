@@ -1,0 +1,32 @@
+Depends on: #73
+Touches: entity-resolution, records, packages/db/migrations, apps/api/src/app.ts
+
+# Merge suggestions with reason and match score
+
+Story: US-0402
+Feature: F-04
+Implements #75
+
+## Why
+
+US-0402: when two contacts look like one person, a member sees a suggestion with the reason and a score and merges or rejects it in one click. Merges are class `merge` in ADR-0005, default `suggest`: nothing is merged until a person accepts.
+
+## What changes
+
+- Migration `NNNN_merge_suggestions.sql` (`NNNN` = next free number on main): table `merge_suggestions` (owner: entity-resolution), one row per unordered contact pair with `score`, `reason`, `status` (`pending`, `accepted`, `rejected`).
+- `suggestMerges(pool, workspaceId)` scans contacts and inserts pending suggestions for pairs that `scoreContactPair` rates with a deterministic rule (no model): same email 95, same name and company 90, same name and business email domain 80, same phone 60. A pair already present in any status is never inserted again, so a rejected pair stays rejected.
+- `mergeSuggestionRoutes(pool)`: `GET /merge-suggestions`, `POST /merge-suggestions/scan`, `POST /merge-suggestions/:id/accept`, `POST /merge-suggestions/:id/reject`.
+- Accept keeps the older contact, moves the other contact's email identities and every record link to it, and deletes the other; `mergeContacts` in `recordsWriter` (records owns the tables) does the contact side.
+- `apps/api/src/app.ts` mounts the routes.
+
+## Out of scope
+
+- Any UI (a follow-up issue adds the buttons on the contacts pages, so #59 is not a dependency).
+- Company merges; auto-merge at `do_and_tell` or `do_silently`; model-based matching.
+- Copying values from the removed contact (the kept contact's values win; the removed row stays in the audit log); re-pointing evidence rows of the removed contact (F-05).
+- Undoing a merge.
+
+## Impact
+
+- New: `packages/db/migrations/NNNN_merge_suggestions.sql`, `apps/api/src/capabilities/entity-resolution/` files for scoring, scan and routes.
+- Changed: `records/index.ts` (`mergeContacts`), `apps/api/src/app.ts` (one mount line). No shared-index edit.
