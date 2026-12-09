@@ -3,11 +3,29 @@ import type pg from "pg";
 export type PurgeCounts = { calendarEvents: number; heldMail: number; syncCursors: number };
 
 export async function purgeMailboxData(client: pg.PoolClient, workspaceId: string, accountEmail: string): Promise<PurgeCounts> {
-  void [client, workspaceId, accountEmail];
-  throw new Error("not implemented");
+  const events = await client.query("delete from capture_calendar_events where workspace_id = $1 and account_email = $2", [
+    workspaceId,
+    accountEmail,
+  ]);
+  const mail = await client.query(
+    "delete from capture_items where workspace_id = $1 and status = 'held' and starts_with(source_id, $2::text || ':')",
+    [workspaceId, accountEmail],
+  );
+  const cursors = await client.query("delete from capture_sync_state where workspace_id = $1 and account_email = $2", [
+    workspaceId,
+    accountEmail,
+  ]);
+  return { calendarEvents: events.rowCount ?? 0, heldMail: mail.rowCount ?? 0, syncCursors: cursors.rowCount ?? 0 };
 }
 
 export async function mailboxDataImpact(client: pg.PoolClient, workspaceId: string, accountEmail: string): Promise<PurgeCounts> {
-  void [client, workspaceId, accountEmail];
-  throw new Error("not implemented");
+  const r = await client.query<{ events: number; mail: number; cursors: number }>(
+    `select
+       (select count(*)::int from capture_calendar_events where workspace_id = $1 and account_email = $2) as events,
+       (select count(*)::int from capture_items where workspace_id = $1 and status = 'held' and starts_with(source_id, $2::text || ':')) as mail,
+       (select count(*)::int from capture_sync_state where workspace_id = $1 and account_email = $2) as cursors`,
+    [workspaceId, accountEmail],
+  );
+  const row = r.rows[0];
+  return { calendarEvents: row?.events ?? 0, heldMail: row?.mail ?? 0, syncCursors: row?.cursors ?? 0 };
 }

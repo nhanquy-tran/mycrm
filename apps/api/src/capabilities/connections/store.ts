@@ -2,7 +2,7 @@ import type pg from "pg";
 import type { Actor } from "@mycrm/shared";
 import { decryptSecret } from "@mycrm/shared/secrets";
 import { withAppRole, withWorkspace } from "../workspaces";
-import type { ConnectionStore, StoredConnection, Who } from "./types";
+import type { ConnectionStore, MailboxDataFn, PurgeCounts, StoredConnection, Who } from "./types";
 
 type Row = {
   provider: "google";
@@ -56,17 +56,25 @@ export function createConnectionStore(pool: pg.Pool): ConnectionStore {
       );
       return r.rows[0] ? toStored(r.rows[0]) : null;
     },
-    async upsert(who, row) {
-      await inUser(pool, who, person(who), (c) =>
-        c.query(
+    async upsert(who, row, purge) {
+      await inUser(pool, who, person(who), async (c) => {
+        const old = await c.query<{ account_email: string }>(
+          "select account_email from mailbox_connections where workspace_id = $1 and user_id = $2 and provider = 'google' for update",
+          [who.workspaceId, who.userId],
+        );
+        await c.query(
           `insert into mailbox_connections (workspace_id, user_id, provider, account_email, scopes, refresh_token_ciphertext)
            values ($1, $2, 'google', $3, $4, $5)
            on conflict (workspace_id, user_id, provider) do update
              set account_email = excluded.account_email, scopes = excluded.scopes,
                  refresh_token_ciphertext = excluded.refresh_token_ciphertext, status = 'active', updated_at = now()`,
           [who.workspaceId, who.userId, row.accountEmail, row.scopes, row.refreshTokenCiphertext],
-        ),
-      );
+        );
+        const oldEmail = old.rows[0]?.account_email;
+        if (purge && oldEmail !== undefined && oldEmail !== row.accountEmail) {
+          await purgeUnlessShared(c, who.workspaceId, oldEmail, purge);
+        }
+      });
     },
     async list(who) {
       const r = await inUser(pool, who, person(who), (c) =>
@@ -77,10 +85,57 @@ export function createConnectionStore(pool: pg.Pool): ConnectionStore {
       );
       return r.rows.map(toStored);
     },
-    async remove() {
-      throw new Error("not implemented");
+    async remove(who, purge) {
+      return inUser(pool, who, person(who), async (c) => {
+        const r = await c.query<{ account_email: string }>(
+          "delete from mailbox_connections where workspace_id = $1 and user_id = $2 and provider = 'google' returning account_email",
+          [who.workspaceId, who.userId],
+        );
+        const email = r.rows[0]?.account_email;
+        if (email === undefined) return null;
+        if (purge) await purgeUnlessShared(c, who.workspaceId, email, purge);
+        return email;
+      });
     },
   };
+}
+
+async function mailboxEmailInUse(c: pg.PoolClient, workspaceId: string, email: string): Promise<boolean> {
+  const r = await c.query<{ in_use: boolean }>("select public.mailbox_email_in_use($1, $2) as in_use", [workspaceId, email]);
+  return r.rows[0]?.in_use === true;
+}
+
+async function purgeUnlessShared(c: pg.PoolClient, workspaceId: string, email: string, purge: MailboxDataFn): Promise<void> {
+  await c.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [`${workspaceId}:${email}`]);
+  if (await mailboxEmailInUse(c, workspaceId, email)) return;
+  await purge(c, workspaceId, email);
+}
+
+export type MailboxImpact = { accountEmail: string; shared: boolean; counts: PurgeCounts };
+
+export async function readMailboxImpact(
+  pool: pg.Pool,
+  who: Who,
+  impact: MailboxDataFn,
+): Promise<MailboxImpact | null> {
+  return inUser(pool, who, person(who), async (c) => {
+    const r = await c.query<{ account_email: string }>(
+      "select account_email from mailbox_connections where workspace_id = $1 and user_id = $2 and provider = 'google'",
+      [who.workspaceId, who.userId],
+    );
+    const email = r.rows[0]?.account_email;
+    if (email === undefined) return null;
+    // the check sees every member's connection, so take the asker's out inside a savepoint and put it back
+    await c.query("savepoint impact_check");
+    await c.query("delete from mailbox_connections where workspace_id = $1 and user_id = $2 and provider = 'google'", [
+      who.workspaceId,
+      who.userId,
+    ]);
+    const shared = await mailboxEmailInUse(c, who.workspaceId, email);
+    await c.query("rollback to savepoint impact_check");
+    if (shared) return { accountEmail: email, shared, counts: { calendarEvents: 0, heldMail: 0, syncCursors: 0 } };
+    return { accountEmail: email, shared, counts: await impact(c, who.workspaceId, email) };
+  });
 }
 
 export type SyncTargetRow = { workspaceId: string; userId: string; accountEmail: string };

@@ -124,19 +124,24 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
     await held(ws, `${email}:m4`, null, null);
   };
 
-  const n = async (sql: string, params: unknown[]) => Number((await pool.query<{ c: string }>(sql, params)).rows[0]?.c);
-  const countsOf = async (ws: string, email: string): Promise<Counts> => ({
-    events: await n("select count(*)::int as c from capture_calendar_events where workspace_id = $1 and account_email = $2", [ws, email]),
-    held: await n(
-      "select count(*)::int as c from capture_items where workspace_id = $1 and status = 'held' and starts_with(source_id, $2 || ':')",
-      [ws, email],
-    ),
-    released: await n(
-      "select count(*)::int as c from capture_items where workspace_id = $1 and status = 'released' and starts_with(source_id, $2 || ':')",
-      [ws, email],
-    ),
-    cursors: await n("select count(*)::int as c from capture_sync_state where workspace_id = $1 and account_email = $2", [ws, email]),
-  });
+  const n = async (sql: string, params: unknown[], db: pg.Pool | pg.PoolClient = pool) =>
+    Number((await db.query<{ c: string }>(sql, params)).rows[0]?.c);
+  const countsOf = async (ws: string, email: string, db: pg.Pool | pg.PoolClient = pool): Promise<Counts> => {
+    return {
+      events: await n("select count(*)::int as c from capture_calendar_events where workspace_id = $1 and account_email = $2", [ws, email], db),
+      held: await n(
+        "select count(*)::int as c from capture_items where workspace_id = $1 and status = 'held' and starts_with(source_id, $2 || ':')",
+        [ws, email],
+        db,
+      ),
+      released: await n(
+        "select count(*)::int as c from capture_items where workspace_id = $1 and status = 'released' and starts_with(source_id, $2 || ':')",
+        [ws, email],
+        db,
+      ),
+      cursors: await n("select count(*)::int as c from capture_sync_state where workspace_id = $1 and account_email = $2", [ws, email], db),
+    };
+  };
   const gone: Counts = { events: 0, held: 0, released: 0, cursors: 0 };
   const connectionOf = async (ws: string, user: string) =>
     (await pool.query<{ account_email: string }>("select account_email from mailbox_connections where workspace_id = $1 and user_id = $2", [ws, user]))
@@ -195,8 +200,8 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
       // a: 2 cursors, 1 event, 1 held (the released item stays)
       expect(deleted).toEqual([2, 1, 1]);
       await c.query("reset role");
-      expect(await countsOf(a, "x@x.com")).toEqual({ events: 0, held: 0, released: 1, cursors: 0 });
-      expect(await countsOf(b, "x@x.com")).toEqual({ events: 1, held: 1, released: 1, cursors: 2 });
+      expect(await countsOf(a, "x@x.com", c)).toEqual({ events: 0, held: 0, released: 1, cursors: 0 });
+      expect(await countsOf(b, "x@x.com", c)).toEqual({ events: 1, held: 1, released: 1, cursors: 2 });
     });
 
     await asApp(null, async (c) => {
