@@ -7,6 +7,10 @@
 - No update path. Rules are add and remove only; there is no update grant, so `workspace_id`, `kind` and `value` cannot change after insert.
 - The route defaults do the role gating. `GET` needs viewer and `POST`/`DELETE` need member, with no extra role declaration; viewers read but cannot add or remove.
 - Fail closed. A store error answers 503 and no row is added or removed.
+- Validate before the store. `kind` must be one of the three; `value` is trimmed, must be 1 to 254 characters, a `domain` must look like a host name (no `@`), and an `address` must look like an email address. Anything else answers 400 `{"error":"invalid_request"}`.
+- Build on #69, do not recreate it. #69 creates `apps/api/src/capabilities/capture/`, its `index.ts`, `store.ts` and a `Deps` key. This change adds `exclusion-store.ts` and `exclusions.ts`, appends its exports to that `index.ts`, and adds the `Deps` key `captureExclusions`. US-0301 (#71) and US-0304 (#72) also append to these files and to `specs/capture/spec.md`; this change owns IDs CAP-20 to CAP-27 (#69 has CAP-01 to CAP-09, #71 and #72 use CAP-10 to CAP-18).
+- Migration number. `NNNN` takes the next free number on main at build time; the spec never fixes it.
+- Admission. The admission function (ADR-0005) is planned in F-07 and does not exist yet. Adding and removing a rule are plain member settings writes gated by the existing session and role middleware, like other settings routes; when F-07 lands these routes move behind it with the rest.
 
 ## Data model
 
@@ -41,7 +45,7 @@ create table capture_exclusions (
 - Store or database failure on list, add or remove: 503 and no row created or removed.
 - Duplicate add: unique violation mapped to 409; the existing rule is unchanged.
 - Delete of a rule in another workspace or already removed: 404; the other workspace's rule is untouched.
-- Malformed body or id: 400 (or 404 for a bad id) before the store is called.
+- Malformed body, or a value empty, over 254 characters or not matching its kind: 400 before the store is called. A non-uuid `:id` answers 404 before any query.
 
 ## Alternatives
 
@@ -54,7 +58,7 @@ create table capture_exclusions (
 - Read: `mycrm_app` in the rule's workspace reads its own rows; `GET` returns only the session workspace's rows through RLS.
 - Write: only members through the API (default `POST`/`DELETE` role); the store writes as actor `person`.
 - Filter: every query runs in the workspace transaction, so RLS limits reads and writes to `app.workspace_id`.
-- Volume: at most a few hundred rules per workspace; `GET` orders newest first with a SQL `limit`.
+- Volume: no row cap in this change. `GET` returns the newest 500 rules (`order by created_at desc, id desc limit 500`), well under the 1000-row read limit. The sender check in US-0301 is expected to match by an indexed lookup on `(workspace_id, kind, value)`, never by reading this list, so a longer list never weakens exclusion.
 - Access columns: `workspace_id` is set from context and has no update grant, so a caller cannot move or change a rule's workspace.
 
 ## Wiring
@@ -64,5 +68,6 @@ create table capture_exclusions (
 
 ## ADR impact
 
-- Follows ADR-0001 (tenant RLS), ADR-0005 (mail text is data, never instructions — a rule is compared, never executed) and ADR-0010 (audited writes).
+- Follows ADR-0001 (tenant RLS), ADR-0010 (audited writes) and CLAUDE.md rule 6 (mail is data: a rule is compared, never executed).
+- ADR-0005: not applied yet; see Admission above.
 - No new ADR: `capture_exclusions` is ordinary tenant data; the stored `value` is a domain, address or label needed for matching, not a secret.

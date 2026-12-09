@@ -13,7 +13,7 @@ US-0302: a member decides what mail the capture engine may read by setting exclu
 ## What changes
 
 - New `capture_exclusions` table (owner: capture): one rule per workspace, kind `domain`, `address` or `label`, a lowercased value, forced RLS and the ADR-0010 audit trigger.
-- `pgExclusionStore` exposing `listExclusions`, `addExclusion` and `removeExclusion`, exported through the capture `index.ts`.
+- `pgExclusionStore` in `exclusion-store.ts`, exposing `listExclusions`, `addExclusion` and `removeExclusion`, added to the existing capture `index.ts` from #69 and wired in `Deps` as `captureExclusions`.
 - `exclusionRoutes` (`GET`, `POST` and `DELETE /capture/exclusions`) wired in `app.ts`; members add and remove, viewers read, writes run as the caller.
 - A settings page `ExclusionsPage` at `/exclusions` that lists rules and lets members add and remove them, with a header link.
 - Shared `ExclusionKind` and `ExclusionRuleView` types.
@@ -27,5 +27,5 @@ US-0302: a member decides what mail the capture engine may read by setting exclu
 
 ## Impact
 
-- New: `packages/db/migrations/NNNN_capture_exclusions.sql`, `apps/api/src/capabilities/capture/exclusions.ts` and `store.ts`, `apps/web/src/ExclusionsPage.tsx`.
-- Changed: `packages/shared/src/index.ts`, `apps/api/src/app.ts`, `apps/web/src/api.ts`, `Root.tsx`, `WorkspaceHeader.tsx`, and their tests.
+- New: `packages/db/migrations/NNNN_capture_exclusions.sql`, `apps/api/src/capabilities/capture/exclusions.ts` and `exclusion-store.ts` (added to the capture capability that #69 creates), `apps/web/src/ExclusionsPage.tsx`.
+- Changed: `apps/api/src/capabilities/capture/index.ts` (adds exports next to #69's), `packages/shared/src/index.ts`, `apps/api/src/app.ts`, `apps/web/src/api.ts`, `Root.tsx`, `WorkspaceHeader.tsx`, and their tests.
