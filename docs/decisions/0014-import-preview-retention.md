@@ -1,4 +1,4 @@
-# ADR-0013: Import preview rows are stored for 24 hours, then purged
+# ADR-0014: Import preview rows are stored for 24 hours, then purged
 
 Status: proposed (spec writer, #294)
 

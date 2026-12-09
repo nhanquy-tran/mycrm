@@ -18,7 +18,7 @@ US-1601 lets an owner bring a spreadsheet safely. After the reader and mapping (
 - A batch expires 24 hours after it is created; `purgeExpiredBatches` deletes expired batches and rows, run by a worker job.
 - `matchExisting` in `entity-resolution`: read-only lookup of the existing contact (by email), company (by domain) or deal (by name and company) for a mapped row. It never writes.
 - `importRoutes` registers the two routes in `apps/api/src/app.ts`.
-- Proposed ADR-0013 for the stored preview data and its retention.
+- Proposed ADR-0014 for the stored preview data and its retention.
 
 ## Out of scope
 

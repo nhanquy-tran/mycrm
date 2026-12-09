@@ -5,7 +5,7 @@ Import brings a person's existing spreadsheet or export into mycrm. This capabil
 ## ADDED Requirements
 
 ### Requirement: IMP-13 Batch and row tables are tenant data with forced RLS
-The database SHALL have tables `import_batches` and `import_rows`, each with a `workspace_id` tenant column, row-level security enabled and forced, select, insert and delete policies and grants for `mycrm_app` (no update), an `-- owner: import` comment, the ADR-0010 audit trigger, and the keys `unique (batch_id, row_number)` and a composite foreign key `(batch_id, workspace_id)` that deletes rows with their batch; `workspace_id` references `workspaces(id)` on delete cascade on both tables and `created_by` references `users(id)` on delete cascade on batches.
+The database SHALL have tables `import_batches` and `import_rows`, each with a `workspace_id` tenant column, row-level security enabled and forced, select, insert and delete policies and grants for `mycrm_app` (no update), an `-- owner: import` comment, the ADR-0010 audit trigger, `unique (batch_id, row_number)`, and a composite foreign key `(batch_id, workspace_id)` on delete cascade. Both tables cascade from `workspaces(id)`; batches also cascade from `created_by` (`users(id)`).
 
 #### Scenario: IMP-13 migration creates both tables with forced RLS, grants, audit trigger and keys
 - **GIVEN** all migrations have run
