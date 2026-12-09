@@ -1,8 +1,11 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type pg from "pg";
-import type { CustomValue, FieldDefinition } from "@mycrm/shared";
+import type { AiRouter } from "@mycrm/ai";
+import type { CustomValue } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
+import { COLUMNS, createDefinition, view, type DefRow } from "./definitions";
+import { describeField } from "./describe";
 import { RECORD_TABLES, evidenceTx } from "../evidence";
 import { requireRole, withWorkspace } from "../workspaces";
 import { KEY_PATTERN, OBJECTS, UUID, parseDefinition, validateCustomValue } from "./validate";
@@ -16,29 +19,9 @@ class HttpError extends Error {
   }
 }
 
-type DefRow = {
-  id: string;
-  object: FieldDefinition["object"];
-  key: string;
-  label: string;
-  type: FieldDefinition["type"];
-  choices: string[] | null;
-  created_at: Date;
-};
+export type CustomisationDeps = { ai: AiRouter };
 
-const COLUMNS = "id, object, key, label, type, choices, created_at";
-
-const view = (r: DefRow): FieldDefinition => ({
-  id: r.id,
-  object: r.object,
-  key: r.key,
-  label: r.label,
-  type: r.type,
-  choices: r.choices,
-  createdAt: r.created_at.toISOString(),
-});
-
-export function customisationRoutes(pool: pg.Pool): Hono<AppEnv> {
+export function customisationRoutes(pool: pg.Pool, deps: Partial<CustomisationDeps> = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   const run = <T>(c: Context<AppEnv>, write: boolean, fn: (tx: pg.PoolClient) => Promise<T>): Promise<T> => {
@@ -68,20 +51,18 @@ export function customisationRoutes(pool: pg.Pool): Hono<AppEnv> {
       const input = parseDefinition(await c.req.json().catch(() => null));
       if (!input) throw new HttpError(400, "invalid_request");
       const s = c.get("session");
-      const created = await run(c, true, async (tx) => {
-        const r = await tx.query<DefRow>(
-          `insert into custom_field_definitions (workspace_id, object, key, label, type, choices)
-           values ($1, $2, $3, $4, $5, $6) returning ${COLUMNS}`,
-          [s.workspaceId, input.object, input.key, input.label, input.type, input.choices],
-        );
-        const row = r.rows[0];
-        if (!row) throw new Error("definition was not stored");
-        return view(row);
-      });
+      const created = await run(c, true, (tx) => createDefinition(tx, s.workspaceId, input));
       return c.json(created, 201);
     } catch (e) {
       return fail(c, e);
     }
+  });
+
+  app.post("/customisation/fields/describe", requireRole("admin"), async (c) => {
+    const s = c.get("session");
+    const body = (await c.req.json().catch(() => null)) as { sentence?: unknown } | null;
+    const out = await describeField(pool, deps.ai, { workspaceId: s.workspaceId, userId: s.userId }, body?.sentence);
+    return c.json(out.body, out.status);
   });
 
   app.get("/customisation/fields", async (c) => {
