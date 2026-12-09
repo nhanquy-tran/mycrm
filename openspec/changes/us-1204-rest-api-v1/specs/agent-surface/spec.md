@@ -12,12 +12,12 @@ The agent-surface capability lets agents, assistants and integrations act in a w
 - **THEN** it answers 200 with `openapi` starting `3.1`, a bearer security scheme, and the two sets are equal (test: `apps/api/src/capabilities/agent-surface/v1-contracts.test.ts`)
 
 ### Requirement: AGT-21 Only a live bearer token opens the API
-Every `/api/v1` route except the contract SHALL require `Authorization: Bearer <secret>` resolved by `authenticateAgentToken`, MUST answer 401 for a missing, malformed, unknown, revoked or expired secret and for a session cookie alone, including on unknown paths, and 503 when authentication is `unavailable`, never serving data.
+Every `/api/v1` route except the contract SHALL require `Authorization: Bearer <secret>` resolved by `authenticateAgentToken`, MUST answer 401 for a missing, malformed, unknown, revoked or expired secret and for a session cookie alone, including on unknown paths and on paths that only resemble the prefix, and 503 when authentication is `unavailable`, never serving data.
 
 #### Scenario: AGT-21 bad credentials get 401 and a failing lookup 503
 - **GIVEN** a live token, a revoked one, an expired one, a signed-in session cookie and an authenticator that can throw
-- **WHEN** `GET /api/v1/contacts` is sent with each token, with `Basic abc`, with no header, with only the cookie, `GET /api/v1/nothing` with no header, and once with the failing authenticator
-- **THEN** only the live token gets 200, the bad ones and the unknown path get 401 with `WWW-Authenticate: Bearer`, and the failing authenticator gets 503 with no contact in the body (test: `apps/api/src/capabilities/agent-surface/v1-auth.test.ts`)
+- **WHEN** `GET /api/v1/contacts` is sent with each token, with `Basic abc`, with no header, with only the cookie, `GET /api/v1/nothing`, `GET /api/v1` and `GET //api/v1/contacts` with no header, and once with the failing authenticator
+- **THEN** only the live token gets 200, the bad ones and the unknown path get 401 with `WWW-Authenticate: Bearer`, `/api/v1` and `//api/v1/contacts` get 401 with no v1 handler run, and the failing authenticator gets 503 with no contact in the body (test: `apps/api/src/capabilities/agent-surface/v1-auth.test.ts`)
 
 ### Requirement: AGT-22 Scope, role and autonomy decide each call
 Each route SHALL call `admit` with the token actor before any read or write (`read` for GET, `record_create` for POST) and MUST map the answer: scope missing 403 `insufficient_scope`, owner role or membership refused 403 `forbidden`, level off 403 `action_off`, `propose` 409 `approval_required` with nothing written, `token_invalid` 401, `unavailable` 503.
@@ -44,20 +44,20 @@ Each route SHALL call `admit` with the token actor before any read or write (`re
 - **THEN** the answers are 200, 404, 404 and 404, the last without a query (test: `apps/api/src/capabilities/agent-surface/v1-records.db.test.ts`)
 
 ### Requirement: AGT-25 A write token creates a contact the way the form does
-`POST /api/v1/contacts` SHALL create a contact from the same fields and rules as the records POST, answer 201 with the view, record one person edit per typed field for the token's owner and audit the insert with actor kind `agent` and the token id; it MUST answer 400 `invalid_request` for a non-JSON body or a missing `firstName`, 400 `company_not_found` for an unknown `companyId` and 503 on a store failure, writing nothing.
+`POST /api/v1/contacts` SHALL create a contact from the same fields and rules as the records POST, answer 201 with the view, record no person edit (a token write never outranks evidence-backed AI values) and audit the insert with actor kind `agent` and the token id; it MUST answer 400 `invalid_request` for a non-JSON body or a missing `firstName`, 400 `company_not_found` for an unknown `companyId` and 503 on a store failure, writing nothing.
 
 #### Scenario: AGT-25 create records edits and the token in the audit
 - **GIVEN** a write token owned by member M, and a store that can fail
 - **WHEN** it posts `{ firstName: "Ada", email: "ada@example.com" }`, then `{}`, text that is not JSON, an unknown `companyId`, and once more with a failing store
-- **THEN** the first answers 201 with a person edit for M per field and an audit row with actor kind `agent` and the token id, the next three get 400, the failing store 503, and only one contact exists (test: `apps/api/src/capabilities/agent-surface/v1-records.db.test.ts`)
+- **THEN** the first answers 201 with no `person_edits` row for the contact and an audit row with actor kind `agent` and the token id, the next three get 400, the failing store 503, and only one contact exists (test: `apps/api/src/capabilities/agent-surface/v1-records.db.test.ts`)
 
 ### Requirement: AGT-26 Proposals can be read, never changed, without payload
-`GET /api/v1/proposals` SHALL list the workspace's proposals newest first with the status filter and keyset paging of the decision inbox, return `ProposalView` without `payload`, and MUST require scope `read`; no `/api/v1` route SHALL approve or reject.
+`GET /api/v1/proposals` SHALL list the workspace's proposals newest first with the status filter and keyset paging of the decision inbox, return `ProposalView` without `payload`, and MUST require scope `read` and an owner who is admin or member (403 `forbidden` for a viewer-owned token); no `/api/v1` route SHALL approve or reject.
 
 #### Scenario: AGT-26 the list hides the payload and has no decide route
-- **GIVEN** a read token, a pending proposal whose payload holds a secret marker, and a token with only write
-- **WHEN** the read token lists with `status=pending` and with `status=bogus`, sends `POST /api/v1/proposals/<id>/approve`, and the write-only token lists
-- **THEN** the list holds the proposal without `payload` or the marker, `bogus` gets 400, the approve call gets 404 and the proposal stays pending, and the write-only token gets 403 `insufficient_scope` (test: `apps/api/src/capabilities/agent-surface/v1-records.db.test.ts`)
+- **GIVEN** a read token, a pending proposal whose payload holds a secret marker, a token with only write, and a read token owned by a viewer
+- **WHEN** the read token lists with `status=pending` and with `status=bogus`, sends `POST /api/v1/proposals/<id>/approve`, the write-only token lists, and the viewer-owned token lists proposals and contacts
+- **THEN** the list holds the proposal without `payload` or the marker, `bogus` gets 400, the approve call gets 404 and the proposal stays pending, the write-only token gets 403 `insufficient_scope`, and the viewer-owned token gets 403 `forbidden` on proposals and 200 on contacts (test: `apps/api/src/capabilities/agent-surface/v1-records.db.test.ts`)
 
 ### Requirement: AGT-27 Each token has its own request budget
 The API SHALL allow at most the configured number of authenticated requests per token per 60-second window and MUST answer further ones 429 `rate_limited` with a `Retry-After` header and no database call, without affecting other tokens; the window MUST reset after it ends.

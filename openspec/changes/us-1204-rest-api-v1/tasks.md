@@ -1,10 +1,10 @@
 # Tasks
 
 ## API
-- [ ] `records`: extract `listContacts`, `getContact`, `createContact` from the routes; export from `index.ts`.
-- [ ] `decisions`: extract `listProposals` from `GET /proposals`; export from `index.ts`.
+- [ ] `records`: extract `listContacts`, `getContact`, `createContact` from the routes (person edits only for a person session); export from `index.ts`.
+- [ ] `decisions`: extract `listProposals` from `GET /proposals`, with the member-or-admin check on the caller's user id inside it; export from `index.ts`.
 - [ ] `agent-surface`: `apiV1Routes` (bearer middleware, four routes, error mapping), `createRateLimiter`, `openApiDocument`; export from `index.ts`; mount in `app.ts` and `main.ts`.
-- [ ] `workspaces/roles.ts`: skip the session check under `/api/v1/`.
+- [ ] `workspaces/roles.ts`: skip the session check only for the exact path `/api/v1` or paths starting `/api/v1/`.
 - [ ] `.env.example`: add `API_RATE_LIMIT_PER_MINUTE` (name only).
 
 ## Tests (named by the scenarios)
