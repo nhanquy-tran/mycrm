@@ -12,3 +12,5 @@ export type { ExtractInput, ExtractResult, ExtractOptions } from "./extract";
 export { registerFactHandler } from "./handler";
 export { readPlaybook, savePlaybookSection, seedStagesEntry, playbookRoutes } from "./playbook";
 export type { PlaybookDeps, PlaybookEntries, PlaybookEntry, PlaybookSection } from "./playbook";
+export { runPlaybookReview, runPlaybookReviewTick, playbookReviewRoutes, applyPlaybookProposal } from "./review";
+export type { ReviewInput, ReviewResult, ReviewOptions } from "./review";
