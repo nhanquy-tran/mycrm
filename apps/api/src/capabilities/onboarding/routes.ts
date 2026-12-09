@@ -6,7 +6,7 @@ import { applyPipelineStages } from "../records";
 import { requireRole, withWorkspace } from "../workspaces";
 import { cleanStageNames, MAX_ANSWER, proposePipelineStages, QUESTIONS, type InterviewAnswer } from "./tasks";
 
-export type OnboardingDeps = { pool: pg.Pool; ai: AiRouter };
+export type OnboardingDeps = { pool: pg.Pool; ai: AiRouter; now?: () => Date };
 
 const IDS: readonly string[] = QUESTIONS.map((q) => q.id);
 const BASE = "/onboarding/pipeline-interview";

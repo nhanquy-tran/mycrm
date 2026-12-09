@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
+  createBackfillApi,
   createConnectionsApi,
   createEvidenceApi,
   createExclusionsApi,
@@ -10,6 +11,7 @@ import {
   createRecordsApi,
   createViewsApi,
   type ApiClient,
+  type BackfillApi,
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
@@ -43,6 +45,7 @@ export type RootProps = {
   evidence?: EvidenceApi;
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
+  backfill?: BackfillApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
   navigate?: (path: string) => void;
@@ -57,6 +60,7 @@ const defaultViews = createViewsApi();
 const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
+const defaultBackfill = createBackfillApi();
 const defaultExclusions = createExclusionsApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
@@ -130,6 +134,7 @@ export function Root({
   evidence = defaultEvidence,
   onboarding = defaultOnboarding,
   connections = defaultConnections,
+  backfill = defaultBackfill,
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
   navigate = defaultNavigate,
@@ -216,7 +221,7 @@ export function Root({
   if (/^\/settings\/connections\/?$/.test(location.path)) {
     return (
       <Shell api={api} navigate={navigate}>
-        {() => <ConnectionsPage connections={connections} navigate={navigate} />}
+        {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} />}
       </Shell>
     );
   }

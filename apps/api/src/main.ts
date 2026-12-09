@@ -5,6 +5,7 @@ import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
 import { mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
+import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
 
 const mode = readMode(process.env);
@@ -33,6 +34,7 @@ const connections = {
   google: { config: googleConfig, fetch: globalThis.fetch },
   purgeMailboxData,
   mailboxDataImpact,
+  afterConnect: async (who: { workspaceId: string; userId: string }) => void (await startBackfill(pool, who)),
 };
 const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
 const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey });

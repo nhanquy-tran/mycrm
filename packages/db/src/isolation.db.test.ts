@@ -70,6 +70,22 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  onboarding_backfills: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const conn = await c.query<{ id: string }>(
+      `insert into mailbox_connections (workspace_id, user_id, provider, account_email, scopes, refresh_token_ciphertext)
+       values ($1, $2, 'google', $3, array['gmail.readonly'], 'v1.a.b.c')
+       on conflict (workspace_id, user_id, provider) do update set updated_at = now() returning id`,
+      [workspaceId, userId, `${randomUUID()}@t.test`],
+    );
+    const r = await c.query<{ id: string }>(
+      `insert into onboarding_backfills (workspace_id, user_id, connection_id, account_email, window_start, status)
+       values ($1, $2, $3, $4, now() - interval '90 days', 'running') returning id`,
+      [workspaceId, userId, conn.rows[0]?.id, `${randomUUID()}@t.test`],
+    );
+    return r.rows[0]?.id;
+  },
   ai_provider_settings: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");

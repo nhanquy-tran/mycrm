@@ -25,7 +25,7 @@ npm workspaces, TypeScript strict, one repository:
 |---|---|---|
 | `apps/web` | React + Vite single-page app; routes by path; talks only to `/api` | `@mycrm/shared` |
 | `apps/api` | Hono HTTP API on Node; all business rules; one folder per capability | `@mycrm/db`, `@mycrm/ai`, `@mycrm/shared` |
-| `apps/worker` | Background jobs on Postgres (sync, extraction, briefs); runs each job independently so one failure does not stop the rest | `@mycrm/db`, `@mycrm/ai` |
+| `apps/worker` | Background jobs on Postgres (sync, 90-day onboarding backfill, extraction, briefs); runs each job independently so one failure does not stop the rest | `@mycrm/db`, `@mycrm/ai` |
 | `packages/db` | SQL migrations, migration runner, pool, per-request workspace context | `pg` |
 | `packages/ai` | The AI router (ADR-0007): task registry, providers, cost cap, egress log | none outside the router |
 | `packages/shared` | Types shared by web and API, secret helper (ADR-0009) | none |

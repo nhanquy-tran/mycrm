@@ -1,6 +1,7 @@
 export * from "./ai-usage.js";
 export * from "./ai-egress.js";
 export * from "./connections.js";
+export * from "./onboarding.js";
 export * from "./ai-settings.js";
 export * from "./records.js";
 

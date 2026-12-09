@@ -109,6 +109,11 @@ export function connectionRoutes(deps: ConnectionDeps) {
       return fail("unavailable");
     }
     if (previous !== null && previous !== refreshToken) await revokeToken(deps.google.fetch, previous);
+    try {
+      await deps.afterConnect?.(who);
+    } catch {
+      console.error("backfill start failed");
+    }
     return c.redirect(`${base}/settings/connections?connected=google`, 302);
   });
 
