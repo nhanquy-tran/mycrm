@@ -2,12 +2,12 @@
 
 ## 1. Tests first (each test title starts with its requirement ID)
 
-- [ ] 1.1 `apps/api/src/capabilities/evidence/review.db.test.ts` (real Postgres, as `mycrm_app`): EVD-40, EVD-41, EVD-44 (concurrent insert), EVD-46, EVD-47.
+- [ ] 1.1 `apps/api/src/capabilities/evidence/review.db.test.ts` (real Postgres, as `mycrm_app`): EVD-40, EVD-41, EVD-44 (concurrent insert), EVD-46, EVD-47, EVD-49.
 - [ ] 1.2 `apps/api/src/capabilities/evidence/record-value.test.ts`: EVD-42, EVD-43, EVD-44 (sequential duplicate), EVD-45, EVD-48.
 
 ## 2. Database
 
-- [ ] 2.1 `packages/db/migrations/NNNN_review_items.sql` (next free number on main): table, constraints, unique key, indexes, RLS, grants, audit trigger (design, Data model).
+- [ ] 2.1 `packages/db/migrations/NNNN_review_items.sql` (next free number on main): table, constraints, unique key, indexes, RLS, grants, audit trigger, and `create or replace function evidence_delete_for_record()` adding the `review_items` delete (design, Data model; #96 must be on main first).
 
 ## 3. Evidence capability
 
