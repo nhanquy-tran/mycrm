@@ -17,7 +17,7 @@ US-1002: after an admin adds a field (US-1001), they want to see it filled from 
 - Router task `field-fill` (tier small, not essential, autonomy `settings`): one released mail's subject and snippet plus the definition in, `{ value, quote, confidence }` out.
 - `POST /customisation/fields/:id/preview` (admin): runs `field-fill` on the latest released mail of up to 5 contacts and answers the values with quotes. It writes no value, evidence row or proposal.
 - `POST /customisation/fields/:id/backfill` (admin): runs `field-fill` over up to 50 contacts and stores one pending `settings` proposal (payload kind `custom_field_backfill`) holding every value found with its quote, mail source id and confidence. It writes no value.
-- The `settings` class handler registered by #186 (settingsHandler in `describe.ts`, as merged in #229) gains the kind `custom_field_backfill`: on approval it writes each value with an evidence row (`field_values`, field `custom.<key>`) and a `custom_field_values` row, with no model call.
+- The `settings` class handler registered by #186 (settingsHandler in `describe.ts`, which the #186 build adds; this change builds only after #186 and #174 are built) gains the kind `custom_field_backfill`: on approval it writes each value with an evidence row (`field_values`, field `custom.<key>`) and a `custom_field_values` row, with no model call.
 - `evidence`: the transaction form of `insertValue` also accepts `custom.<key>` (EVD-71 modified, together with #174's `fact:` form).
 
 ## Out of scope
