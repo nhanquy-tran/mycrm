@@ -7,6 +7,7 @@ Builds on #5 (`Root` path routing, header, `.alert` and form classes in `apps/we
 - The admin check on the page uses the role from `me()`; it only hides the UI. The API (#6, `requireRole('admin')`) is the control, so a non-admin who calls it still gets 403.
 - The link from `POST /api/invitations` is shown once, in a read-only field with a Copy button; it is never stored in the browser (no local storage, no URL) and is gone after a reload. The pending list shows `InvitationView` fields only.
 - The accept page builds `href` `/api/auth/google/start?invite=<workspaceId>.<token>` from the path, URL-encoding both parts. It does not call `me()` or any other API, so it works signed out and never sends the token anywhere but to start.
+- **No referrer.** The token is in the accept page's URL, so the page must not leak it in a `Referer` header (to the API's logs, or on to Google through the redirect). While mounted, `AcceptInvitePage` adds `<meta name="referrer" content="no-referrer">` to `document.head` (removed on unmount), and its sign-in link carries `rel="noreferrer"`. This is the page-level form of `Referrer-Policy: no-referrer`; a single-page app has no per-route response header.
 - The invitation API calls never throw: a network error or a non-2xx answer becomes an error result that the page shows in an `.alert`.
 
 ## Data model
@@ -41,4 +42,4 @@ None. The pages store nothing; invitations live in #6's table.
 
 ## Changes to earlier code
 
-- #5 `SignInPage.tsx`: two entries in the message map. `WorkspaceHeader.tsx`: a Members link for `admin`. `Root.tsx`: two routes. `api.ts`: three invitation calls. #5's tests stay unchanged.
+- #5 `SignInPage.tsx`: two entries in the message map. #9 also adds an entry (`signups_closed`); either change can land first, and the one that lands second adds its entries to the map on main. `WorkspaceHeader.tsx`: a Members link for `admin`. `Root.tsx`: two routes. `api.ts`: three invitation calls. #5's tests stay unchanged.

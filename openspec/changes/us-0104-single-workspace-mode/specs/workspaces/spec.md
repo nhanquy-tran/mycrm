@@ -76,3 +76,11 @@ The self-hosted `docker-compose.yml` SHALL pass `MYCRM_MODE` to the api service 
 - **GIVEN** `docker-compose.yml`
 - **WHEN** the test parses it
 - **THEN** the api service environment has `MYCRM_MODE` equal to `${MYCRM_MODE:-single}`
+
+### Requirement: WSP-76 An unset mode refuses sign-in
+`sign_in_with_identity` MUST raise `mode_not_set` when the transaction-local setting `app.mode` is unset, empty or not `single` or `multi`, before it reads or writes any row, so a caller that forgets the mode cannot open sign-ups.
+
+#### Scenario: WSP-76 an unset mode refuses sign-in and creates nothing
+- **GIVEN** one workspace with a member M, and no `app.mode` set in the transaction
+- **WHEN** a new Google identity calls `sign_in_with_identity` as `mycrm_app`, and M's identity calls it the same way
+- **THEN** both calls fail with `mode_not_set` and the counts of users, identities, workspaces, memberships and sessions are unchanged
