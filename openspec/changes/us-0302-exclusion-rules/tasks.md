@@ -4,9 +4,9 @@ Build only after #69 has merged: it creates `apps/api/src/capabilities/capture/`
 
 ## 1. Tests first (each test title starts with its requirement ID; fake store where noted, real Postgres for the database tests)
 
-- [ ] 1.1 `apps/api/src/capabilities/capture/exclusions.db.test.ts`: CAP-20 (isolation as `mycrm_app`: another workspace sees nothing, deleting B's rule changes 0 rows, inserting with B's id fails `42501`, no workspace set sees nothing), CAP-21 (kind `topic` fails the check; `addExclusion` stores the value trimmed and lowercased), CAP-22 (two concurrent inserts for the same kind and value leave one row).
-- [ ] 1.2 `apps/api/src/capabilities/capture/exclusions.test.ts`: CAP-23 (a member lists only their workspace's rules newest first), CAP-24 (a member adds and a viewer gets 403; invalid input, including a value over 254 characters, 400 and a duplicate 409), CAP-25 (removing an own rule 204, another workspace's id and a repeat 404, a viewer 403), CAP-26 (a throwing store answers 503 and adds or removes nothing). Use a fake pool for the session and a fake store.
-- [ ] 1.3 `apps/web/src/ExclusionsPage.test.tsx`: CAP-27 (a member lists rules and adds and removes them; a viewer sees the rules read-only and a failure shows an error).
+- [ ] 1.1 `apps/api/src/capabilities/capture/exclusions.db.test.ts`: CAP-10 (isolation as `mycrm_app`: another workspace sees nothing, deleting B's rule changes 0 rows, inserting with B's id fails `42501`, no workspace set sees nothing), CAP-11 (kind `topic` fails the check; `addExclusion` stores the value trimmed and lowercased), CAP-12 (two concurrent inserts for the same kind and value leave one row).
+- [ ] 1.2 `apps/api/src/capabilities/capture/exclusions.test.ts`: CAP-13 (a member lists only their workspace's rules newest first), CAP-14 (a member adds and a viewer gets 403; invalid input, including a value over 254 characters, 400 and a duplicate 409), CAP-15 (removing an own rule 204, another workspace's id and a repeat 404, a viewer 403), CAP-16 (a throwing store answers 503 and adds or removes nothing). Use a fake pool for the session and a fake store.
+- [ ] 1.3 `apps/web/src/ExclusionsPage.test.tsx`: CAP-17 (a member lists rules and adds and removes them; a viewer sees the rules read-only and a failure shows an error).
 
 ## 2. Database
 
