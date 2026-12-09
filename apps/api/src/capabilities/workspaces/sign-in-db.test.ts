@@ -42,6 +42,7 @@ describe.skipIf(!enabled)("workspaces google sign-in database", () => {
 
   const signIn = (subject: string, email: string, name: string | null) =>
     withAppRole(pool, async (c) => {
+      await c.query("select set_config('app.mode', 'multi', true)");
       const r = await c.query("select user_id, workspace_id from sign_in_with_identity('google', $1, $2, $3)", [
         subject,
         email,

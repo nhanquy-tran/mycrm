@@ -44,7 +44,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
         deps.google?.config?.publicUrl ?? process.env.PUBLIC_URL ?? "",
       ),
     );
-    if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google));
+    if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google, deps.workspaces.mode ?? "multi"));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);

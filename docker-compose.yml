@@ -26,6 +26,7 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8090}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MYCRM_MODE: ${MYCRM_MODE:-single}
     depends_on: { migrate: { condition: service_completed_successfully } }
   worker:
     build: { context: ., target: worker }

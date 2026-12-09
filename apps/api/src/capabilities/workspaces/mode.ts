@@ -1,16 +1,24 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- stubs until the developer implements them */
 import type pg from "pg";
 
 export type Mode = "single" | "multi";
 
-export function readMode(_env: Record<string, string | undefined>): Mode {
-  throw new Error("not implemented");
+export function readMode(env: Record<string, string | undefined>): Mode {
+  const raw = env.MYCRM_MODE;
+  if (raw === undefined || raw === "") return "multi";
+  if (raw === "single" || raw === "multi") return raw;
+  throw new Error("MYCRM_MODE must be single or multi");
 }
 
 export async function signInWithIdentity(
-  _client: pg.PoolClient,
-  _mode: Mode,
-  _identity: { subject: string; email: string; name: string | null },
+  client: pg.PoolClient,
+  mode: Mode,
+  identity: { subject: string; email: string; name: string | null },
 ): Promise<{ user_id: string; workspace_id: string } | undefined> {
-  throw new Error("not implemented");
+  await client.query("select set_config('app.mode', $1, true)", [mode]);
+  const r = await client.query("select user_id, workspace_id from sign_in_with_identity('google', $1, $2, $3)", [
+    identity.subject,
+    identity.email,
+    identity.name,
+  ]);
+  return r.rows[0] as { user_id: string; workspace_id: string } | undefined;
 }

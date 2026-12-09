@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   provider_error: "Google did not respond. Please try again.",
   invalid_token: "We could not verify your Google sign-in.",
   email_unverified: "Your Google email address is not verified.",
+  signups_closed: "Sign-ups are closed on this server. Ask your admin for an invitation link.",
   unavailable: "mycrm is unavailable right now. Please try again shortly.",
 };
 
