@@ -1,20 +1,19 @@
-Depends on: #302, #287
-Touches: meetings, memory, evidence, apps/api/src/capabilities/meetings/index.ts, apps/api/src/capabilities/meetings/routes.ts, apps/api/src/capabilities/memory/index.ts, apps/api/src/capabilities/memory/facts-write.ts, apps/api/src/capabilities/memory/handler.ts, apps/api/src/capabilities/memory/tasks.ts, apps/api/src/capabilities/evidence/store.ts, apps/api/src/capabilities/evidence/routes.ts, apps/api/src/capabilities/evidence/field-evidence.ts, packages/shared/src/records.ts
+Depends on: #302, #287, #314
+Touches: evidence, decisions, packages/db/migrations, apps/api/src/capabilities/evidence/store.ts, apps/api/src/capabilities/evidence/field-evidence.ts, apps/api/src/capabilities/evidence/routes.ts, packages/shared/src/index.ts
 
-# US-1701: Meetings update the CRM: facts and proposals with evidence at the minute
+# US-1701 (part a): evidence carries the minute, and a deleted transcript takes its proposal quotes with it
+
+Story: US-1701 (F-17). Implements #304. Requirement IDs: MTG-37..48 (this part uses MTG-37 and MTG-45; the extraction route and proposals are a separate change).
 
 ## Why
-Stored transcripts (#302) hold what customers said, but nothing reaches the contact's facts. The mail extraction (MEM-10..19) already turns text into evidence-backed facts under admission; the same path should run on a transcript so the why? popover can show the quote and the minute.
+Facts taken from a meeting (#304) must show the quote and the minute in the why? popover, and deleting a transcript must delete every quote taken from it (ADR-0013). Before the extraction can run, evidence needs a place for the minute, and proposals citing a transcript need the same quote deletion that #287 gives mail. This part is the database and evidence groundwork; the extraction route, the router task and the transcript proposals follow in a separate change that depends on this one.
 
 ## What changes
-- Router task `memory.extract_transcript` (declared in `memory`, data class `transcript`): from masked transcript segments and up to 10 candidate contacts it returns at most 5 facts, each with a contact ref, predicate, object, the start second of its segment, a quote and a confidence.
-- `extractTranscriptFacts` (in `memory`) keeps a fact only when the start second is a real segment and its quote occurs in that segment, then runs the same admission, `writeFacts` and proposal path as mail with source type `transcript`. The stored quote is that segment's text (at most 500 chars) plus the start second.
-- Column `field_values.start_seconds` (nullable integer, migration); the evidence value and history routes return it as `startSeconds`.
-- `POST /transcripts/:id/facts` (member) runs the extraction now. Candidate contacts are the contacts matching the linked event's attendees (as MTG-14).
-- Deleting a transcript also deletes or blanks the quotes copied into proposals.
+- Migration (next free number): nullable `field_values.start_seconds` (integer, at least 0). The evidence store accepts and returns it; `GET /evidence/value` and the `ai` history entries return it as `startSeconds` (`null` when none).
+- Migration: a decisions-owned definer trigger function runs `after delete` on `transcripts` and, for proposals of that workspace with source type `transcript` and that transcript's id, sets `evidence_quote` to null with `quote_removed_at` and rejects the pending ones with reason `source-removed`. It uses the statements and the `proposals_guard_transition` exceptions of #287 (source-removed-quotes); no placeholder text, no delete of proposals, and `evidence` never writes `proposals`.
+- Rule for every proposal that cites a transcript: its `payload` holds no transcript text (each fact stores the transcript id and the segment start second; the quote is rebuilt from the transcript when the proposal is approved).
 
 ## Out of scope
-- Automatic extraction on upload or by a worker tick (no claim state or retries); a person runs it from the route.
-- Showing the minute in the web popover or linking to the meeting page (the API returns the start second and `sourceId`).
-- Facts about speakers who are not matched contacts, deal or stage proposals from a transcript.
-- Changing the mail extraction, the summary (#303) or review items.
+- The extraction itself: router task, `POST /transcripts/:id/facts`, admission, proposals and their approval handler (part b, separate issue).
+- Showing the minute in the web popover or linking to the meeting page.
+- Mail text in proposal payloads and memory fact quotes (#314).
