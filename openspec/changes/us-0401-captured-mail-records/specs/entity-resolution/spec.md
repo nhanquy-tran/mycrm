@@ -5,7 +5,7 @@ Entity resolution turns the addresses, domains and signatures found in mail into
 ## ADDED Requirements
 
 ### Requirement: ENT-40 The resolver reports what it wrote
-`resolveParticipant` SHALL return, besides `contactId` and `companyId`, a `written` list with one entry (`recordTable`, `recordId`, `field`, `value`, `quote`) for each value it newly wrote, where `quote` is the sender string or signature line the value came from, and an empty list when it wrote no value. It SHALL call an optional `onWritten(client, written)` hook exactly once, after every record and identity write and before commit, with the final `written` list.
+`resolveParticipant` SHALL return, besides `contactId` and `companyId`, a `written` list with one entry (table, record id, `field`, `value`, `quote`, `kind`) per value it wrote or, with a hook, proposes for a null column of a reused record, with `quote` the sender string or signature line, and an empty list when there is none. It SHALL call an optional `onWritten(client, written)` hook exactly once, after every record and identity write and before commit, with the final `written` list.
 
 #### Scenario: ENT-40 a new sender lists its written values and a repeat lists none
 - **GIVEN** workspace A with no records and the sender `ana@acme.com` with display name `Ana Lopez` and a signature whose line `Head of Sales` follows that name
@@ -50,7 +50,7 @@ Running `resolveReleasedItem` again for an item, including concurrently, MUST le
 - Test file: `apps/api/src/capabilities/entity-resolution/captured.test.ts`
 
 ### Requirement: ENT-45 A person's edit wins and gets no new evidence
-`resolveReleasedItem` MUST NOT overwrite a non-null value a member set, MUST NOT write a field whose winning value from `getWinningValue` is a person edit (including a cleared, null value), and MUST NOT write evidence for a value it did not write.
+`resolveReleasedItem` MUST NOT overwrite a non-null value a member set, MUST write a null column of a reused record only through `applyAiValue`, so a field whose winning value is a person edit (including a cleared, null value) keeps that value, and MUST NOT add evidence for a non-null column it did not write.
 
 #### Scenario: ENT-45 a hand-made contact keeps its title and gets no title evidence
 - **GIVEN** a contact `cara@acme.com` created by a member with title `CEO`, and a released item from that address whose signature gives the title `Intern`
@@ -58,10 +58,10 @@ Running `resolveReleasedItem` again for an item, including concurrently, MUST le
 - **THEN** the contact's title is still `CEO`, and `field_values` has no row for `contacts.title`
 - Test file: `apps/api/src/capabilities/entity-resolution/captured.test.ts`
 
-#### Scenario: ENT-45 a title a member cleared stays empty and gets no evidence
+#### Scenario: ENT-45 a title a member cleared stays empty
 - **GIVEN** a contact `erin@acme.com` whose title a member cleared, so `person_edits` has a `null` edit for its `title`, and a released item from that address whose signature gives the title `Director`
 - **WHEN** `resolveReleasedItem` runs
-- **THEN** the contact's title is still null, `getWinningValue` for `title` returns the person's null, and `field_values` has no row for that contact's `title`
+- **THEN** the contact's title is still null and `getWinningValue` for `title` returns the person's null; the AI value `Director` is only an entry in the ledger
 - Test file: `apps/api/src/capabilities/entity-resolution/captured.test.ts`
 
 ### Requirement: ENT-46 Empty snippets and bad senders are handled
