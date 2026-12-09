@@ -234,7 +234,7 @@ describe.skipIf(!enabled)("send mail approval (database)", () => {
           status: "approved",
         });
         throw new Error("abort after handler");
-      }),
+      }, person(member.user)),
     ).rejects.toThrow("abort after handler");
     expect((await rows(ws)).find((r) => r.proposal_id === again.proposalId)?.status).toBe("awaiting");
   });
