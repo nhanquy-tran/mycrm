@@ -4,42 +4,42 @@ Capture holds every incoming mail item in a per-workspace queue until its sender
 
 ## ADDED Requirements
 
-### Requirement: CAP-10 The mail classifier is a router task
+### Requirement: CAP-30 The mail classifier is a router task
 The capture capability SHALL declare `classify-mail` through the AI router as a `small`, non-essential, `read`-autonomy task over data classes `mail_metadata` and `mail_body`, with input `{ sender, subject, snippet }` (strings, empty allowed) and output `{ kind: "personal" | "internal" | "business" }`.
 
-#### Scenario: CAP-10 the task accepts the three kinds and rejects others
+#### Scenario: CAP-30 the task accepts the three kinds and rejects others
 - **GIVEN** the capture task registered through the router
 - **WHEN** its output validator checks `{ "kind": "personal" }`, `{ "kind": "internal" }`, `{ "kind": "business" }` and `{ "kind": "spam" }`
 - **THEN** the first three pass and the fourth fails, and the registered name, tier and autonomy are `classify-mail`, `small` and `read`
 
-### Requirement: CAP-11 A classified kind is stored and tenant-scoped
+### Requirement: CAP-31 A classified kind is stored and tenant-scoped
 `capture_items` SHALL gain a nullable `kind` column whose value is `personal`, `internal` or `business`, set by the store when the classifier runs and enforced by a check constraint. The column MUST be readable and writable only within the item's workspace under the existing row-level security.
 
-#### Scenario: CAP-11 another workspace cannot see or change kind
+#### Scenario: CAP-31 another workspace cannot see or change kind
 - **GIVEN** an item in workspace A classified `personal`, connected as `mycrm_app`
 - **WHEN** acting as A it selects the row, acting as B it selects A's row and updates its `kind` to `business`, and with no workspace set it selects all rows
 - **THEN** A sees `kind` `personal`; B sees nothing and its update changes 0 rows; and the unset selection returns 0 rows
 
-### Requirement: CAP-12 Personal and internal mail never reaches records
+### Requirement: CAP-32 Personal and internal mail never reaches records
 When the classifier returns `personal` or `internal` after both checks pass, `processHeldItem` SHALL set `kind` to that value and leave the item `held` with no `released_at`, so it is never released into records.
 
-#### Scenario: CAP-12 personal and internal mail never releases
+#### Scenario: CAP-32 personal and internal mail never releases
 - **GIVEN** two held items whose `check-sender` and `check-thread` return `allow`; `classify-mail` returns `personal` for the first and `internal` for the second
 - **WHEN** `processHeldItem` runs for each
 - **THEN** both stay `held` with `kind` `personal` and `internal`, neither has a `released_at`, and no item reaches status `released`
 
-### Requirement: CAP-13 A classifier failure fails closed
+### Requirement: CAP-33 A classifier failure fails closed
 If `classify-mail` fails for any reason other than a verdict, `processHeldItem` SHALL leave the item `held` with `kind` null and the error recorded in `held_reason`, and MUST NOT release it.
 
-#### Scenario: CAP-13 a classifier outage, invalid output and cap denial stay held
+#### Scenario: CAP-33 a classifier outage, invalid output and cap denial stay held
 - **GIVEN** three held items whose checks return `allow`, and a router scripted to return `provider_error`, `invalid_output` and `cap_reached` for `classify-mail`
 - **WHEN** `processHeldItem` runs for each
 - **THEN** all three stay `held` with `kind` null and `held_reason` equal to the error, and none has a `released_at`
 
-### Requirement: CAP-14 A terminal item is not reclassified
+### Requirement: CAP-34 A terminal item is not reclassified
 A held item whose `kind` is `personal` or `internal` SHALL be skipped by `processHeldItem`: the classifier MUST NOT run again and the item MUST stay `held` with its `kind` unchanged.
 
-#### Scenario: CAP-14 a terminal item is not reclassified
+#### Scenario: CAP-34 a terminal item is not reclassified
 - **GIVEN** a held item in workspace A with `kind` `personal`, and a router whose `classify-mail` would return `business`
 - **WHEN** `processHeldItem` runs again for the item
 - **THEN** the item stays `held` with `kind` `personal`, the provider received no `classify-mail` call for it, and it has no `released_at`

@@ -3,8 +3,8 @@
 ## 1. Tests first (each test title starts with its requirement ID; fake router, real Postgres)
 
 - [ ] 1.1 Update in place in #69's `apps/api/src/capabilities/capture/capture.db.test.ts` (never weaken them, only add the classifier step): CAP-04 (both checks allow releases the item), CAP-07 (an item held by an outage is released when the provider recovers), CAP-09 (a held item with null subject and snippet is released when both checks allow). CAP-04 lives in this file only.
-- [ ] 1.2 `apps/api/src/capabilities/capture/classifier.db.test.ts`: CAP-11 (another workspace cannot see or change kind), CAP-12 (personal and internal mail never releases), CAP-13 (a classifier outage, invalid output and cap denial stay held), CAP-14 (a terminal item is not reclassified). Use a real pool as `mycrm_app` and a router built with the fake provider and the allow-all gate.
-- [ ] 1.3 `apps/api/src/capabilities/capture/tasks.test.ts`: CAP-10 (the task accepts the three kinds and rejects others). Also assert the mail text (sender, subject, snippet) reaches the provider only inside the router's `<data>` tags, never in the system prompt: mail text can try to steer the verdict to `business`, accepted because the task is read-only with a fixed output enum.
+- [ ] 1.2 `apps/api/src/capabilities/capture/classifier.db.test.ts`: CAP-31 (another workspace cannot see or change kind), CAP-32 (personal and internal mail never releases), CAP-33 (a classifier outage, invalid output and cap denial stay held), CAP-34 (a terminal item is not reclassified). Use a real pool as `mycrm_app` and a router built with the fake provider and the allow-all gate.
+- [ ] 1.3 `apps/api/src/capabilities/capture/tasks.test.ts`: CAP-30 (the task accepts the three kinds and rejects others). Also assert the mail text (sender, subject, snippet) reaches the provider only inside the router's `<data>` tags, never in the system prompt: mail text can try to steer the verdict to `business`, accepted because the task is read-only with a fixed output enum.
 
 ## 2. Database
 
