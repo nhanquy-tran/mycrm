@@ -68,12 +68,12 @@ The route SHALL return only rows of the session's workspace, from both `field_va
 - **THEN** an alert with Retry is shown first, then "No values for this field yet."
 
 ### Requirement: EVD-36 Detail pages open the panel per field
-The contact and company detail pages SHALL show a "History" button next to the "Why?" button on contact `firstName`, `lastName`, `email`, `phone`, `title` and company `name`, `domain` that opens the panel for that field, requested by its column name, and closes any other open panel.
+The contact and company detail pages SHALL show a "History" button next to the "Why?" button on contact `firstName`, `lastName`, `email`, `phone`, `title` and company `name`, `domain` that opens the panel for that field, requesting the same `field` key as the "Why?" button, and closes any other open panel.
 
 #### Scenario: EVD-36 the History button on a contact field opens that field's panel
 - **GIVEN** the contact detail page with a fake client
 - **WHEN** the member clicks "History" on `firstName`, then on `phone`
-- **THEN** the client was asked for `first_name` then `phone`, and only the `phone` panel is shown
+- **THEN** the history client was asked for `firstName` then `phone`, the same keys the "Why?" buttons on those rows send, and only the `phone` panel is shown
 
 ### Requirement: EVD-37 Quoted mail text is shown as text
 The panel MUST render `quote` and `value` as plain text, never as HTML.
@@ -82,3 +82,11 @@ The panel MUST render `quote` and `value` as plain text, never as HTML.
 - **GIVEN** an entry whose quote is `<img src=x onerror=alert(1)><b>hi</b>`
 - **WHEN** the panel renders it
 - **THEN** the literal text is visible and the document contains no `img` or `b` element from it
+
+### Requirement: EVD-38 A field is keyed by its record view property name
+`field_values.field` and `person_edits.field` SHALL hold the contact or company view property name (`firstName`, `lastName`, `email`, `phone`, `title`, `name`, `domain`), the key the history route and the source popover both request; the history route MUST answer 404 for a column name such as `first_name`.
+
+#### Scenario: EVD-38 a value stored under firstName is found by that key and not by the column name
+- **GIVEN** an AI value and a person edit stored for contact R with field `firstName`
+- **WHEN** a member requests the history of `firstName`, then of `first_name`
+- **THEN** the first answers 200 with both entries, the second answers 404 `not_found`
