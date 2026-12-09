@@ -14,9 +14,9 @@ Touches: evidence, records
 
 - Evidence exports `RECORD_FIELDS`: per record table (`contacts`, `companies`, `deals`), the allowed fields keyed by view property name (`firstName`, not `first_name`). `RECORD_TABLES` gains `deals`.
 - `insertValue` (#64) and `recordPersonEdit` (#65) reject any field outside the table's list with a clear error, before any query.
-- Evidence also exports transaction forms of the insert, person-edit and winner calls, so the records capability can run them in the same transaction as a column write.
-- `PATCH /records/contacts/:id`, `/records/companies/:id` and `/records/deals/:id` record one person edit per field in the body, in the same transaction as the column update.
-- Records exports `applyAiValue`, the only way an AI value reaches a record column: it appends the evidence value, then writes the column only if the field has no person edit.
+- Evidence also exports `evidenceTx(client)`, the insert, person-edit and winner calls on a caller's transaction client, so records can run them in the same transaction as a column write.
+- `PATCH /records/contacts/:id`, `/records/companies/:id` and `/records/deals/:id` record one person edit per field in the body, and `POST` on the same three tables one per non-null field, in the same transaction as the row write.
+- Records exports `applyAiValue`, the only way an AI value reaches a record column: it appends the evidence value, then writes the column only if the field has no person edit. It runs in its own transaction or on a caller's transaction client.
 
 ## Out of scope
 
@@ -27,4 +27,6 @@ Touches: evidence, records
 ## Impact
 
 - Changed: `apps/api/src/capabilities/evidence/` (store, index), `apps/api/src/capabilities/records/` (routes, new `ai-value.ts`, index).
-- Order: builds after #65 (store), #57 and #58 (routes). #96 and #67 are unaffected: no trigger or function changes.
+- Order: builds after #65 (store), #57 and #58 (routes, and #58's shared validation helper); #118 builds before #76. #96 is unaffected: no trigger or function changes.
+- #76 (spec PR #117): must call `applyAiValue` with its transaction client instead of its own evidence writer export and winner read (design, Contracts).
+- #67 (`us-0504-review-queue`): its EVD-43 scenario uses `deals` as the rejected `record_table`; with `deals` in `RECORD_TABLES` it must use `tasks` instead (never a record table in this change). If #67 is built first, this change's builder swaps that one test input from `deals` to `tasks`, keeping the assertion.

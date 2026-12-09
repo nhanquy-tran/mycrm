@@ -1,29 +1,38 @@
 ## ADDED Requirements
 
-### Requirement: EVD-72 A person's PATCH records a person edit per field
-`PATCH /records/contacts/:id`, `PATCH /records/companies/:id` and `PATCH /records/deals/:id` SHALL, for each field in the body, store one person edit in the same transaction as the column update, with the field under its view name, the trimmed value (`null` for a cleared field) and the caller as editor.
+### Requirement: EVD-72 A person's POST or PATCH records a person edit per typed field
+`PATCH /records/contacts/:id`, `PATCH /records/companies/:id` and `PATCH /records/deals/:id` SHALL, for each field in the body, and `POST` on the same three tables SHALL, for each non-null field in the body, store one person edit in the same transaction as the row write, with the field under its view name, the validated value as a string (trimmed text and `amount`; `null` for a field cleared by PATCH) and the caller as editor.
 
 #### Scenario: EVD-72 patching fields records one person edit each
 - **GIVEN** a member M of workspace A, a contact, a company and a deal
 - **WHEN** M patches the contact with `first_name` and `phone: null`, the company with `domain`, and the deal with `amount`
-- **THEN** the person edits hold `firstName`, `phone` (value null), `domain` and `amount` with editor M, each in the same transaction as its update, and `getWinningValue` returns each with source `person`
+- **THEN** the person edits hold `firstName`, `phone` (value null), `domain` and `amount` (the trimmed string) with editor M, each in the same transaction as its update, and `getWinningValue` returns each with source `person`
 
-### Requirement: EVD-73 A failed or refused PATCH records no edit
-A PATCH that answers 400, 403, 404 or 503 MUST leave no person edit and no changed column; if storing the edit fails the column update MUST roll back and the answer MUST be 503.
+#### Scenario: EVD-72 a value typed on create is locked against AI writes
+- **GIVEN** a member M of workspace A
+- **WHEN** M posts a contact with `first_name`, `title` `Founder` and `phone: null`, then `applyAiValue` writes `title` and `phone` for it
+- **THEN** the person edits hold `firstName` and `title` with editor M and none for `phone`, `title` stays `Founder` with result `{ applied: false, reason: 'locked' }`, and `phone` holds the AI value with result `{ applied: true }`
+
+### Requirement: EVD-73 A failed or refused POST or PATCH records no edit
+A POST or PATCH that answers 400, 403, 404 or 503 MUST leave no person edit and no new or changed row; if storing the edit fails the row write MUST roll back and the answer MUST be 503.
 
 #### Scenario: EVD-73 refused and failed patches leave no edit
 - **GIVEN** a contact of workspace A, a viewer V, a member M, and a person-edit insert forced to fail
-- **WHEN** V patches it, M patches a missing id, M patches it with an invalid body, and M patches it while the edit insert fails
-- **THEN** the answers are 403, 404, 400 and 503, no person edit exists, and the contact is unchanged
+- **WHEN** V patches it, M patches a missing id, M patches it with an invalid body, M patches it while the edit insert fails, and M posts a new contact while the edit insert fails
+- **THEN** the answers are 403, 404, 400, 503 and 503, no person edit exists, the contact is unchanged and no new contact exists
 
 ### Requirement: EVD-74 applyAiValue writes the column when the field is not locked
-`applyAiValue` SHALL append the evidence value through the evidence insert transaction form and, when the field has no person edit, write the value to the record column.
+`applyAiValue` SHALL append the evidence value through the evidence transaction form and, when the field has no person edit, write the value to the record column. Given a caller's client inside `withWorkspace`, it SHALL run on that client in the caller's transaction and open none of its own.
 
 #### Scenario: EVD-74 an AI value for an unlocked field is stored and applied
 - **GIVEN** a contact whose `title` has no person edit
 - **WHEN** `applyAiValue` is called for `title` with full evidence
 - **THEN** one evidence row exists, the contact's `title` holds the value, and the result is `{ applied: true }`
 
+#### Scenario: EVD-74 on a caller's client the AI write joins the caller's transaction
+- **GIVEN** a contact whose `title` has no person edit and a test transaction opened with `withWorkspace` for its workspace
+- **WHEN** `applyAiValue` is called for `title` with that client, the test reads the contact on the same client, then rolls the transaction back
+- **THEN** the read inside the transaction shows the AI value, and after the rollback no evidence row exists and `title` is unchanged
 ### Requirement: EVD-75 A person's edit wins and stays over later AI writes
 When a field has a person edit, `applyAiValue` MUST append the evidence value but MUST NOT change the record column, and a person's edit after an AI value MUST replace it, including a cleared field.
 
@@ -41,11 +50,11 @@ When a field has a person edit, `applyAiValue` MUST append the evidence value bu
 - **THEN** both finish and the contact's `title` is M's value
 
 ### Requirement: EVD-77 applyAiValue validates before it writes
-`applyAiValue` MUST reject an unknown field, a value invalid for its column (non-uuid `companyId`, non-numeric `amount`, empty `firstName`) or missing evidence, and write no evidence and no column.
+`applyAiValue` MUST reject an unknown field, a value the records POST and PATCH validation helper rejects for that field (non-uuid `companyId`, an `amount` not matching `^\d{1,12}(\.\d{1,2})?$`, empty `firstName`) or missing evidence, before any query, and write no evidence and no column.
 
 #### Scenario: EVD-77 an invalid AI value writes nothing
 - **GIVEN** a contact and a deal
-- **WHEN** `applyAiValue` is called with `first_name`, with `companyId` `nope`, with `amount` `abc`, and with an empty quote
+- **WHEN** `applyAiValue` is called with `first_name`, with `companyId` `nope`, with `amount` `abc` and `1.234`, and with an empty quote
 - **THEN** each call rejects and no evidence row, column change or audit event exists
 
 ### Requirement: EVD-78 applyAiValue fails closed
