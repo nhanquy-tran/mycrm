@@ -28,6 +28,7 @@ export type ConnectionDeps = {
   encryptionKey: Buffer;
   google: { config: { clientId: string; clientSecret: string; publicUrl: string } | null; fetch: typeof fetch };
   store?: ConnectionStore;
+  afterConnect?: (who: Who) => Promise<void>;
   purgeMailboxData?: MailboxDataFn;
   mailboxDataImpact?: MailboxDataFn;
 };

@@ -1,6 +1,7 @@
 import type {
   ActorKind,
   AuditEventView,
+  BackfillProgress,
   CompanyView,
   ContactView,
   DealView,
@@ -373,7 +374,18 @@ export type ConnectionsApi = {
   disconnect: () => Promise<ConnectionsResult<DisconnectResult>>;
 };
 
-const CONNECTIONS_UNAVAILABLE = "mycrm is unavailable right now. Please try again shortly.";
+export type BackfillResult =
+  | { kind: "ok"; value: BackfillProgress }
+  | { kind: "unauthenticated" }
+  | { kind: "not_connected" }
+  | { kind: "no_backfill" }
+  | { kind: "unavailable" };
+export type BackfillApi = {
+  start: () => Promise<BackfillResult>;
+  get: () => Promise<BackfillResult>;
+};
+
+const CONNECTIONS_UNAVAILABLE ="mycrm is unavailable right now. Please try again shortly.";
 const CONNECTIONS_MESSAGES: Record<number, string> = {
   400: "Disconnecting needs your confirmation. Please try again.",
   503: CONNECTIONS_UNAVAILABLE,
