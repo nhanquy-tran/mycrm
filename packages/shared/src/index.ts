@@ -116,3 +116,25 @@ export const DEFAULT_AUTONOMY: Record<ActionClass, AutonomyLevel> = {
 };
 // Free plan: no billing exists yet, so external sends never go above suggest.
 export const PLAN_MAX_EXTERNAL_SEND: AutonomyLevel = "suggest";
+
+export type RiskReason = "no_activity" | "stage_stale" | "overdue_tasks";
+export type BriefTaskView = {
+  id: string;
+  title: string;
+  dueAt: string;
+  dealId: string | null;
+  contactId: string | null;
+  companyId: string | null;
+};
+export type AtRiskDealView = {
+  id: string;
+  name: string;
+  stageName: string | null;
+  companyName: string | null;
+  amount: string | null;
+  reasons: RiskReason[];
+  lastActivity: { kind: "note" | "task" | "mail" | "meeting"; at: string } | null;
+  reason: string;
+  reasonSource: "ai" | "rules";
+};
+export type BriefView = { generatedAt: string; truncated: boolean; tasks: BriefTaskView[]; atRisk: AtRiskDealView[] };
