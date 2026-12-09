@@ -7,6 +7,7 @@ import type {
   FieldEvidenceView,
   HistoryPage,
   InvitationView,
+  MailboxConnectionView,
   MeResponse,
   PipelineStageView,
   TaskView,
@@ -276,5 +277,52 @@ export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...
         return { kind: "error", message: "network" };
       }
     },
+  };
+}
+
+export type ConnectionsResult<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "unauthenticated" }
+  | { kind: "not_connected" }
+  | { kind: "error"; message: string };
+export type ConnectionImpact = {
+  accountEmail: string;
+  calendarEvents: number;
+  heldMail: number;
+  syncCursors: number;
+  shared: boolean;
+};
+export type DisconnectResult = {
+  revoked: boolean;
+  purged: { calendarEvents: number; heldMail: number; syncCursors: number };
+};
+export type ConnectionsApi = {
+  list: () => Promise<ConnectionsResult<MailboxConnectionView[]>>;
+  impact: () => Promise<ConnectionsResult<ConnectionImpact>>;
+  disconnect: () => Promise<ConnectionsResult<DisconnectResult>>;
+};
+
+const CONNECTIONS_UNAVAILABLE = "mycrm is unavailable right now. Please try again shortly.";
+const CONNECTIONS_MESSAGES: Record<number, string> = {
+  400: "Disconnecting needs your confirmation. Please try again.",
+  503: CONNECTIONS_UNAVAILABLE,
+};
+
+export function createConnectionsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ConnectionsApi {
+  const call = async <T>(url: string, method: "GET" | "DELETE"): Promise<ConnectionsResult<T>> => {
+    try {
+      const res = await fetchFn(url, { method, credentials: "same-origin" });
+      if (res.status === 401) return { kind: "unauthenticated" };
+      if (res.status === 404) return { kind: "not_connected" };
+      if (!res.ok) return { kind: "error", message: CONNECTIONS_MESSAGES[res.status] ?? "Something went wrong. Please try again." };
+      return { kind: "ok", value: (await res.json()) as T };
+    } catch {
+      return { kind: "error", message: "We can't reach mycrm right now. Please try again." };
+    }
+  };
+  return {
+    list: () => call<MailboxConnectionView[]>("/api/connections", "GET"),
+    impact: () => call<ConnectionImpact>("/api/connections/google/impact", "GET"),
+    disconnect: () => call<DisconnectResult>("/api/connections/google?confirm=true", "DELETE"),
   };
 }

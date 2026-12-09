@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
+  createConnectionsApi,
   createEvidenceApi,
   createInvitationsApi,
   createRecordsApi,
   type ApiClient,
+  type ConnectionsApi,
   type EvidenceApi,
   type InvitationsApi,
   type RecordsApi,
@@ -13,6 +15,7 @@ import {
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
 import { CompaniesPage } from "./CompaniesPage";
+import { ConnectionsPage } from "./ConnectionsPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
 import { MembersPage } from "./MembersPage";
@@ -29,6 +32,7 @@ export type RootProps = {
   records?: RecordsApi;
   evidence?: EvidenceApi;
   onboarding?: OnboardingApi;
+  connections?: ConnectionsApi;
   navigate?: (path: string) => void;
 };
 
@@ -39,6 +43,7 @@ const defaultInvitations = createInvitationsApi();
 const defaultRecords = createRecordsApi();
 const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
+const defaultConnections = createConnectionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -108,6 +113,7 @@ export function Root({
   records = defaultRecords,
   evidence = defaultEvidence,
   onboarding = defaultOnboarding,
+  connections = defaultConnections,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -179,6 +185,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <TasksPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/connections\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {() => <ConnectionsPage connections={connections} navigate={navigate} />}
       </Shell>
     );
   }
