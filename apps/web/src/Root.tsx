@@ -13,6 +13,7 @@ import {
   createViewsApi,
   type ApiClient,
   type BackfillApi,
+  type BriefApi,
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
@@ -48,6 +49,7 @@ export type RootProps = {
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   backfill?: BackfillApi;
+  brief?: BriefApi;
   firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;

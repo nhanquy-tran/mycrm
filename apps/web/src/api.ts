@@ -2,6 +2,7 @@ import type {
   ActorKind,
   AuditEventView,
   BackfillProgress,
+  BriefView,
   FirstValueView,
   CompanyView,
   ContactView,
@@ -425,6 +426,17 @@ export function createBackfillApi(fetchFn: typeof fetch = (...args) => fetch(...
     }
   };
   return { start: () => call("POST"), get: () => call("GET") };
+}
+
+export type BriefResult = { kind: "ok"; value: BriefView } | { kind: "unauthenticated" } | { kind: "unavailable" };
+export type BriefApi = { get: () => Promise<BriefResult> };
+
+export function createBriefApi(_fetchFn: typeof fetch = (...args) => fetch(...args)): BriefApi {
+  return {
+    get: async (): Promise<BriefResult> => {
+      throw new Error("not implemented");
+    },
+  };
 }
 
 const CONNECTIONS_UNAVAILABLE ="mycrm is unavailable right now. Please try again shortly.";
