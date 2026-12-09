@@ -14,6 +14,7 @@ export type CaptureItemInput = {
 export type CaptureStore = {
   insertHeldItem(workspaceId: string, item: CaptureItemInput): Promise<void>;
   processHeldItem(workspaceId: string, sourceId: string): Promise<void>;
+  listHeldSourceIds(workspaceId: string, limit: number): Promise<string[]>;
 };
 
 const SYSTEM: Actor = { kind: "system", id: null };
@@ -46,6 +47,10 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
           ),
         SYSTEM,
       );
+    },
+
+    async listHeldSourceIds() {
+      throw new Error("not implemented");
     },
 
     async processHeldItem(workspaceId, sourceId) {
