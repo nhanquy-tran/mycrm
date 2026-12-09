@@ -104,7 +104,7 @@ describe.skipIf(!enabled)("workspaces row-level security", () => {
     }
   });
 
-  it("WSP-04 app role cannot insert, update or delete tenancy rows", async () => {
+  it("WSP-04 app role cannot insert or change memberships", async () => {
     const newId = randomUUID();
     const statements: [string, string, unknown[]][] = [
       ["insert workspaces", "insert into workspaces (id, name) values ($1, 'X')", [newId]],
