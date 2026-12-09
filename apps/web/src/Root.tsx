@@ -3,6 +3,7 @@ import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
   createBackfillApi,
+  createAutonomyApi,
   createBriefApi,
   createConnectionsApi,
   createEvidenceApi,
@@ -14,6 +15,7 @@ import {
   createViewsApi,
   type ApiClient,
   type BackfillApi,
+  type AutonomyApi,
   type BriefApi,
   type ConnectionsApi,
   type EvidenceApi,
@@ -26,6 +28,7 @@ import {
 } from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
+import { AutonomyPage } from "./AutonomyPage";
 import { BriefPage } from "./BriefPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
@@ -55,6 +58,7 @@ export type RootProps = {
   firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
+  autonomy?: AutonomyApi;
   navigate?: (path: string) => void;
 };
 
@@ -71,6 +75,7 @@ const defaultBackfill = createBackfillApi();
 const defaultBrief = createBriefApi();
 const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
+const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
@@ -148,6 +153,7 @@ export function Root({
   firstValue = defaultFirstValue,
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
+  autonomy = defaultAutonomy,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -229,6 +235,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} firstValue={firstValue} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/autonomy\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <AutonomyPage role={me.role} autonomy={autonomy} />}
       </Shell>
     );
   }

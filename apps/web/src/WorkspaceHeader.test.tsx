@@ -27,6 +27,14 @@ describe("WorkspaceHeader", () => {
     expect(screen.getByRole("link", { name: "Brief" }).getAttribute("href")).toBe("/");
   });
 
+  it("DEC-17 every role sees the Autonomy link", () => {
+    for (const role of ["admin", "member", "viewer"] as const) {
+      render(<WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} />);
+      expect(screen.getByRole("link", { name: "Autonomy" }).getAttribute("href")).toBe("/settings/autonomy");
+      cleanup();
+    }
+  });
+
   it("ONB-55 route and header link", () => {
     for (const role of ["viewer", "member", "admin"] as const) {
       render(<WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} />);
