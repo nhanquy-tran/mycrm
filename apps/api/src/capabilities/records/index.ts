@@ -3,6 +3,8 @@ export { applyPipelineStages } from "./stages";
 export type { ApplyStagesResult } from "./stages";
 export { listFirstValue } from "./firstValue";
 export { listBriefSignals } from "./brief-signals";
+export { getDealFollowUpContext } from "./followup-context";
+export type { DealFollowUpContext } from "./followup-context";
 export { searchRecords } from "./search";
 export type { BriefDealSignal, BriefSignals } from "./brief-signals";
 export { applyAiValue, NotAdmittedError } from "./ai-value";

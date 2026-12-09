@@ -11,6 +11,8 @@ export { captureReader } from "./reader";
 export type { CaptureItem } from "./reader";
 export { listReleasedMail } from "./timeline-read";
 export { listMeetings } from "./meetings";
+export { listSentStyle } from "./sent-style";
+export type { StyleSample } from "./sent-style";
 export type { MeetingMatch, MeetingBefore } from "./meetings";
 export { pgExclusionStore } from "./exclusion-store";
 export type { ExclusionStore } from "./exclusion-store";
