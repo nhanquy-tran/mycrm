@@ -69,7 +69,10 @@ const records = (c: ContactView = contact()): RecordsApi => ({
 
 const evidenceApi = (...results: EvidenceResult[]): EvidenceApi => {
   const queue = [...results];
-  return { value: vi.fn(async () => queue.shift() ?? queue[0] ?? ({ kind: "ok", value: null } as EvidenceResult)) };
+  return {
+    value: vi.fn(async () => queue.shift() ?? queue[0] ?? ({ kind: "ok", value: null } as EvidenceResult)),
+    history: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })),
+  };
 };
 
 function open(path: string, ev: EvidenceApi, c?: ContactView) {

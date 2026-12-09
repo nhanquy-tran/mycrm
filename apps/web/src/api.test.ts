@@ -227,4 +227,35 @@ describe("evidence client", () => {
     expect(first.searchParams.get("recordId")).toBe(id);
     expect(first.searchParams.get("field")).toBe("email");
   });
+
+  it("EVD-34 the client maps 200, 404, 503 and a network failure", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const page = {
+      items: [{ id: "h1", kind: "person", value: "Ana", editedBy: null, createdAt: "2026-12-01T10:00:00.000Z" }],
+      next: "abc",
+    };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "not_found" }), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createEvidenceApi(fetchFn);
+
+    expect(await api.history("contacts", id, "firstName", "cur sor")).toEqual({ kind: "ok", value: page });
+    // 404, 503, then the network failure
+    for (let i = 0; i < 3; i++) {
+      const res = await api.history("companies", id, "name");
+      expect(res.kind).toBe("error");
+      if (res.kind === "error") expect(res.message.length).toBeGreaterThan(0);
+    }
+    expect(fetchFn.mock.calls).toHaveLength(4);
+    for (const [, init] of fetchFn.mock.calls) expect(init?.credentials).toBe("same-origin");
+    const first = new URL(String(fetchFn.mock.calls[0]?.[0]), "http://localhost");
+    expect(first.pathname).toBe(`/api/records/contacts/${id}/fields/firstName/history`);
+    expect(first.searchParams.get("cursor")).toBe("cur sor");
+    const second = new URL(String(fetchFn.mock.calls[1]?.[0]), "http://localhost");
+    expect(second.pathname).toBe(`/api/records/companies/${id}/fields/name/history`);
+    expect(second.searchParams.has("cursor")).toBe(false);
+  });
 });
