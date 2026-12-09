@@ -13,10 +13,10 @@ US-0202: after connecting, the owner sees progress while the last 90 days of mai
 
 ## What changes
 
-- Migration `NNNN_onboarding_backfill.sql`: `onboarding_backfills`, one job per workspace, user and account, tied to the connection it was started for (deleted with it), with a fixed 90-day window start, the Gmail page token, a processed counter, an estimate and a status.
+- Migration `NNNN_onboarding_backfill.sql`: `onboarding_backfills`, one job per Google connection (deleted with it, reset when the connection switches to another account), with a fixed 90-day window start, the Gmail page token, a processed counter, an estimate and a status.
 - `startBackfill` and `backfillRoutes`: `POST /onboarding/backfill` creates the job (idempotent) for the caller's active Google connection; `GET /onboarding/backfill` returns `BackfillProgress` (status, processed, estimate, percent, seconds remaining, stalled).
-- Trigger: a successful Google connect callback calls `startBackfill` through an injected `afterConnect` hook (connections cannot import onboarding); the progress page also starts it on open, so a failed hook is recovered.
-- `BackfillPage` at `/settings/connections` (where the callback already redirects): starts or reads the job, polls `GET /onboarding/backfill`, shows percent, an approximate time left and a stalled notice, and links to Google connect when there is no connection.
+- Trigger: a successful Google connect callback calls `startBackfill` through an injected `afterConnect` hook (connections cannot import onboarding); the progress panel also starts it on open, so a failed hook is recovered.
+- `BackfillPanel`, rendered on a new `/settings/connections` route (where the callback already redirects; #116 later adds the mailbox list to that page): starts or reads the job, polls `GET /onboarding/backfill`, shows percent, an approximate time left and a stalled notice, and links to Google connect when there is no connection.
 - `runBackfillTick`: for each connected account, pages the Gmail list for `after:<window start>`, enqueues each message held through the capture queue, and checkpoints the page token and counter in one guarded update; resumable after any failure.
 - `backfillProgress`: pure function turning a row into the view, with a derived stalled flag.
 - The worker calls `runBackfillTick` on its tick.
@@ -25,5 +25,5 @@ US-0202: after connecting, the owner sees progress while the last 90 days of mai
 
 - Calendar backfill (events before connecting), Microsoft 365 and IMAP.
 - Early value within 15 minutes (US-0203) and anything that turns mail into records.
-- Re-running a backfill for the same connection, changing the 90-day window, cancelling a backfill.
-- A full connections settings page (list, disconnect button): the page shows the backfill and a connect link only.
+- Re-running a backfill for the same connection and account, changing the 90-day window, cancelling a backfill.
+- The connections settings page itself (list, disconnect): #116, which depends on this change and extends the route.

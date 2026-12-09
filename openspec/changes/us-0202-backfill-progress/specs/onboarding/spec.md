@@ -5,7 +5,7 @@ The `onboarding_backfills` table SHALL carry `workspace_id` and `user_id`, have 
 
 #### Scenario: ONB-20 another workspace, another user and no workspace see no backfill
 - **GIVEN** jobs for user U1 in workspace A, user U2 in workspace A, and user U3 in workspace B, connected as `mycrm_app`
-- **WHEN** acting as U1 in A it selects all rows, updates U2's and U3's `processed`, inserts a row for B, and updates its own `workspace_id`, `user_id`, `connection_id` and `window_start`; then with no workspace set it selects all rows
+- **WHEN** acting as U1 in A it selects all rows, updates U2's and U3's `processed`, inserts a row for B, and updates its own `workspace_id`, `user_id` and `connection_id`; then with no workspace set it selects all rows
 - **THEN** U1 sees only its own job, both updates change 0 rows, the insert fails with SQLSTATE `42501`, the access-column updates fail with `42501`, and the unset selection returns 0 rows
 
 ### Requirement: ONB-21 Starting a backfill needs an active connection and creates one 90-day job
@@ -17,7 +17,7 @@ The `onboarding_backfills` table SHALL carry `workspace_id` and `user_id`, have 
 - **THEN** U1 gets 202 with status `running`, `processed` 0 and `percent` 0 and one row exists with `window_start` exactly 90 days before the clock; U2 gets 404 `not_connected` and has no row; the anonymous call gets 401; the last call gets 503 `unavailable`
 
 ### Requirement: ONB-22 Starting twice yields one job
-A second or concurrent start for the same connection SHALL return the existing job and MUST NOT create a second row or reset its progress or `window_start`.
+A second or concurrent start for the same connection and account SHALL return the existing job and MUST NOT create a second row or reset its progress or `window_start`.
 
 #### Scenario: ONB-22 two concurrent starts create one job and keep progress
 - **GIVEN** a job with `processed` 40 and an active connection, and separately a user with no job
@@ -77,15 +77,15 @@ A message without a `From` header SHALL be counted and not enqueued, a null subj
 - **WHEN** the tick runs
 - **THEN** two items are held (the second with null subject and snippet), `processed` is 4 and the job is `done`
 
-### Requirement: ONB-29 Connecting Google starts the backfill, disconnecting removes it, and the connections page shows progress
-A successful Google connect callback SHALL start the backfill for the new connection, and a failing start MUST NOT fail the connect. Deleting the connection MUST delete its job in the same transaction, so a later reconnect starts a new job from zero. The page at `/settings/connections` SHALL start or read the job, poll it while running, show percent, an approximate time left and a stalled notice, and offer Google connect when there is no connection.
+### Requirement: ONB-29 Connecting Google starts the backfill, disconnecting or switching account restarts it, and the connections page shows progress
+A successful Google connect callback SHALL start the backfill, and a failing start MUST NOT fail the connect. Deleting the connection MUST delete its job in the same transaction; a start after an account switch MUST reset the job to a new 90-day window from zero. The page at `/settings/connections` SHALL start or read the job, poll it while running, show percent, approximate time left and stalled, and offer Google connect when not connected.
 
-#### Scenario: ONB-29 connect starts a job, re-consent keeps it, disconnect and reconnect start a new one
-- **GIVEN** an app built by `createApp` with the connections deps and an `afterConnect` hook calling `startBackfill`, a stub Google token endpoint, real Postgres, and signed-in user U with no connection
-- **WHEN** U completes the callback; the job's `processed` is set to 40 and U completes the callback again; U disconnects and completes the callback again; then with a hook that throws, user V completes the callback
-- **THEN** after the first callback one `running` job exists for U's connection id with `processed` 0; after the second it is the same row with `processed` 40; after the disconnect U has no job row, and after the third callback one job exists with the new connection id and `processed` 0; V's callback still redirects to `/settings/connections?connected=google` and V's connection is stored
+#### Scenario: ONB-29 connect starts a job, re-consent keeps it, a switch or a reconnect restarts it
+- **GIVEN** an app built by `createApp` with the connections deps and an `afterConnect` hook calling `startBackfill`, a stub Google token endpoint returning `a@x.com` or `b@x.com` as asked, a fixed clock, real Postgres, and signed-in user U with no connection
+- **WHEN** U completes the callback as `a@x.com`; the job is set to `done` with `processed` 40 and U completes it again as `a@x.com`; then as `b@x.com`; the job is set to `done` again and U completes it as `a@x.com`; U disconnects and completes it as `a@x.com`; then with a hook that throws, user V completes the callback
+- **THEN** after the first callback one `running` job exists for U's connection with `processed` 0; after the second it is the same row, `done`, `processed` 40; after each switch the single row has the new email, status `running`, `processed` 0, a null page token and `window_start` 90 days before the clock; after the disconnect U has no job row and after the last callback one job exists with the new connection id and `processed` 0; V's callback still redirects to `/settings/connections?connected=google` and V's connection is stored
 
 #### Scenario: ONB-29 the connections page shows progress, connect and failure states
-- **GIVEN** `Root` at `/settings/connections` with a fake onboarding client: for U `start` returns running (`processed` 250, estimate 1000, `percent` 25, `secondsRemaining` 300) and the next `get` returns done (`processed` 1000); for V `start` returns `not_connected`; for W `start` returns `unavailable`
+- **GIVEN** `Root` at `/settings/connections` rendering `BackfillPanel` with a fake onboarding client: for U `start` returns running (`processed` 250, estimate 1000, `percent` 25, `secondsRemaining` 300) and the next `get` returns done (`processed` 1000); for V `start` returns `not_connected`; for W `start` returns `unavailable`
 - **WHEN** each user opens the page and the poll interval elapses
 - **THEN** U's page calls `start` once, shows 25%, "About 5 minutes left (estimate)" and the approximate-count note, then shows "Done: 1000 messages read" and stops polling; V's page shows a "Connect Google" link to `/api/connections/google/start`; W's page shows an alert with a Retry button, and Retry calls `start` again
