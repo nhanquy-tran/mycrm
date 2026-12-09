@@ -35,7 +35,20 @@ export type WinningValue = {
   evidence?: EvidenceView;
 };
 
+export const DEFAULT_CONFIDENCE_THRESHOLD = 0.75;
+
+export type ReviewItemView = EvidenceInput & { id: string; createdAt: string };
+
 export type EvidenceStore = {
+  recordValue(
+    workspaceId: string,
+    input: EvidenceInput,
+    options?: { threshold?: number; actor?: Actor },
+  ): Promise<{ outcome: "written" | "queued"; duplicate: boolean }>;
+  listReviewItems(
+    workspaceId: string,
+    page: { limit?: number; cursor?: string },
+  ): Promise<{ items: ReviewItemView[]; nextCursor: string | null }>;
   recordPersonEdit(workspaceId: string, input: PersonEditInput, actor: Actor): Promise<void>;
   getWinningValue(
     workspaceId: string,
@@ -207,6 +220,12 @@ export const evidenceTx = (client: pg.PoolClient): EvidenceTx => ({
 });
 
 export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
+  recordValue: async () => {
+    throw new Error("not implemented");
+  },
+  listReviewItems: async () => {
+    throw new Error("not implemented");
+  },
   recordPersonEdit: async (workspaceId, input, actor) => {
     const editor = assertEdit(workspaceId, input, actor);
     await withWorkspace(pool, workspaceId, (client) => insertEdit(client, input, editor), actor);

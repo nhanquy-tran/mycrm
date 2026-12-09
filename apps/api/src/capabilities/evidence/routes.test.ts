@@ -64,6 +64,12 @@ const storeOf = (rows: (workspaceId: string, q: Query) => EvidenceView[]) => {
       throw new Error("unused");
     },
     listValues,
+    recordValue: async () => {
+      throw new Error("unused");
+    },
+    listReviewItems: async () => {
+      throw new Error("unused");
+    },
     recordPersonEdit: async () => {
       throw new Error("unused");
     },
@@ -128,6 +134,12 @@ describe("evidence routes (unit)", () => {
       },
       listValues: async () => {
         throw new Error("db down: secret quote");
+      },
+      recordValue: async () => {
+        throw new Error("unused");
+      },
+      listReviewItems: async () => {
+        throw new Error("unused");
       },
       recordPersonEdit: async () => {
         throw new Error("unused");
