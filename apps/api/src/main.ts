@@ -4,6 +4,7 @@ import { createPool, ping } from "@mycrm/db";
 import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
+import { recordRefusedSend } from "./capabilities/audit";
 import { mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
@@ -20,6 +21,8 @@ if (!url) throw new Error("DATABASE_URL is not set");
 const session = loadSessionConfig(process.env);
 const encryptionKey = loadEncryptionKey(process.env);
 const pool = createPool(url);
+// Refusal audit rows use their own small pool so a caller holding a main-pool connection can never wait on it.
+const refusalPool = createPool(url, { max: 2, connectionTimeoutMillis: 2000 });
 const port = Number(process.env.PORT ?? 8080);
 const googleConfig = loadGoogleConfig(process.env);
 if (!googleConfig) console.warn("Google sign-in is off: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_URL");
@@ -58,7 +61,7 @@ const memory = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("record_create", createDealFromProposal);
-registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
+registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails, recordRefusedSend: (ws, actor, reason) => recordRefusedSend(refusalPool, ws, actor, reason) }));
 registerFactHandler();
 serve({
   fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, memory, customisation }).fetch,

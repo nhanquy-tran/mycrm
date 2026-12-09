@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Actor, ProposalSourceType } from "@mycrm/shared";
 import { admit } from "./admit";
+import { guardRecipients } from "./recipient-guard";
 import { createProposal, StaleProposalError, type ProposalHandler } from "./proposals";
 
 export type SendMailInput = {
@@ -19,6 +20,7 @@ export type SendMailResult = { ok: true; proposalId: string } | { ok: false; err
 export type SendMailDeps = {
   hasScope: (client: pg.PoolClient, userId: string, scope: string) => Promise<boolean>;
   contactEmails: (client: pg.PoolClient, emails: string[]) => Promise<string[]>;
+  recordRefusedSend: (workspaceId: string, actor: Actor, reason: string) => Promise<void>;
 };
 
 export type ProposeSendMail = (client: pg.PoolClient, input: SendMailInput, deps: SendMailDeps) => Promise<SendMailResult>;
@@ -30,13 +32,13 @@ const LINE_BREAK = /[\r\n]/;
 
 const fail = (error: SendMailError): SendMailResult => ({ ok: false, error });
 
-type Valid = { to: string[]; subject: string; body: string; sourceId: string; quote: string };
+type Valid = { subject: string; body: string; sourceId: string; quote: string };
+
+const ALLOWED_KEYS = new Set(["fromUserId", "to", "subject", "body", "evidence"]);
 
 function validate(input: SendMailInput): Valid | null {
+  if (Object.keys(input).some((k) => !ALLOWED_KEYS.has(k))) return null;
   if (!Array.isArray(input.to)) return null;
-  if (input.to.some((a) => typeof a !== "string" || LINE_BREAK.test(a))) return null;
-  const to = [...new Set(input.to.map((a) => a.trim().toLowerCase()))];
-  if (to.length < 1 || to.length > 5 || to.some((a) => a === "")) return null;
   if (typeof input.subject !== "string" || typeof input.body !== "string") return null;
   const subject = input.subject.trim();
   if (subject.length < 1 || subject.length > 200 || LINE_BREAK.test(subject)) return null;
@@ -45,11 +47,11 @@ function validate(input: SendMailInput): Valid | null {
   const quote = evidenceQuote.trim();
   if (!sourceId.trim() || !quote) return null;
   if (sourceType === "instruction" && (!UUID.test(sourceId) || quote.length > 500)) return null;
-  return { to, subject, body: input.body, sourceId, quote };
+  return { subject, body: input.body, sourceId, quote };
 }
 
-const summaryOf = (v: Valid): string =>
-  `Send email to ${v.to.join(", ")}\nSubject: ${v.subject}\n${v.body.slice(0, PREVIEW)}${v.body.length > PREVIEW ? "…" : ""}`;
+const summaryOf = (v: Valid, to: string[]): string =>
+  `Send email to ${to.join(", ")}\nSubject: ${v.subject}\n${v.body.slice(0, PREVIEW)}${v.body.length > PREVIEW ? "…" : ""}`;
 
 async function currentActor(client: pg.PoolClient): Promise<Actor> {
   const r = await client.query<{ kind: string | null; id: string | null }>(
@@ -69,8 +71,9 @@ export const proposeSendMail: ProposeSendMail = async (client, input, deps) => {
     if (actor.kind === "person" && actor.id !== input.fromUserId) return fail("invalid_request");
 
     if (!(await deps.hasScope(client, input.fromUserId, SEND_SCOPE))) return fail("scope_missing");
-    const known = new Set((await deps.contactEmails(client, valid.to)).map((e) => e.trim().toLowerCase()));
-    if (valid.to.some((a) => !known.has(a))) return fail("recipient_not_contact");
+    const guarded = await guardRecipients(client, { to: input.to, cc: [], bcc: [], actor }, deps);
+    if (!guarded.ok) return fail(guarded.error);
+    const to: string[] = guarded.recipients;
 
     const workspace = await client.query<{ id: string | null }>("select nullif(current_setting('app.workspace_id', true), '') as id");
     const workspaceId = workspace.rows[0]?.id;
@@ -84,7 +87,7 @@ export const proposeSendMail: ProposeSendMail = async (client, input, deps) => {
       const proposal = await createProposal(client, {
         actionClass: "external_send",
         payload: { kind: "send-mail", outboxId },
-        summary: summaryOf(valid),
+        summary: summaryOf(valid, to),
         sourceType: input.evidence.sourceType,
         sourceId: valid.sourceId,
         evidenceQuote: valid.quote,
@@ -92,7 +95,7 @@ export const proposeSendMail: ProposeSendMail = async (client, input, deps) => {
       await client.query(
         `insert into outbound_mail (id, workspace_id, proposal_id, from_user_id, to_emails, subject, body)
          values ($1, $2, $3, $4, $5, $6, $7)`,
-        [outboxId, workspaceId, proposal.id, input.fromUserId, valid.to, valid.subject, valid.body],
+        [outboxId, workspaceId, proposal.id, input.fromUserId, to, valid.subject, valid.body],
       );
       await client.query("release savepoint send_mail_propose");
       return { ok: true, proposalId: proposal.id };
@@ -125,8 +128,11 @@ export const sendMailHandler =
 
     if (!row.from_user_id || !row.decided_by || row.from_user_id !== row.decided_by) throw new StaleProposalError("sender-not-approver");
     if (!(await deps.hasScope(client, row.from_user_id, SEND_SCOPE))) throw new StaleProposalError("scope-missing");
-    const known = new Set((await deps.contactEmails(client, row.to_emails)).map((e) => e.trim().toLowerCase()));
-    if (row.to_emails.some((a) => !known.has(a.trim().toLowerCase()))) throw new StaleProposalError("recipient-unknown");
+    const guarded = await guardRecipients(client, { to: row.to_emails, cc: [], bcc: [], actor: { kind: "person", id: row.decided_by } }, deps);
+    if (!guarded.ok) {
+      if (guarded.error === "recipient_not_contact") throw new StaleProposalError("recipient-unknown");
+      throw new Error(`recipient check failed: ${guarded.error}`);
+    }
 
     const queued = await client.query(
       "update outbound_mail set status = 'queued', queued_at = now() where id = $1 and proposal_id = $2 and status = 'awaiting'",
