@@ -83,6 +83,7 @@ function open(path: string, ev: EvidenceApi, c?: ContactView) {
     listFields: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
     createField: vi.fn(unused),
     deleteField: vi.fn(unused),
+    describeField: vi.fn(unused),
     getValues: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
     setValue: vi.fn(unused),
   };

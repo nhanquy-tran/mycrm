@@ -35,6 +35,7 @@ function stub(initial: Partial<Store> = {}, over: Partial<CustomisationApi> = {}
       }
       return { kind: "ok" as const, value: null };
     }),
+    describeField: vi.fn(async () => ({ kind: "ok" as const, value: { id: "p1", summary: "Add a date field Renewal to deals" } })),
     getValues: vi.fn(async () => ({ kind: "ok" as const, value: [] })),
     setValue: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
     ...over,
@@ -196,5 +197,103 @@ describe("FieldsSettingsPage", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Size")).toBeTruthy();
     expect(api.deleteField).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("FieldsSettingsPage describe form", () => {
+  type Described = { kind: "ok"; value: { id: string; summary: string } };
+  const box = () => screen.getByLabelText(/describe/i, { selector: "textarea, input" }) as HTMLInputElement;
+  const press = () => screen.getByRole("button", { name: "Describe field" }) as HTMLButtonElement;
+
+  it("CUS-41 the form by role", async () => {
+    const admin = stub();
+    render(<FieldsSettingsPage role="admin" customisation={admin} />);
+    expect(await screen.findByRole("button", { name: "Describe field" })).toBeTruthy();
+    expect(box()).toBeTruthy();
+    cleanup();
+
+    for (const role of ["member", "viewer"] as const) {
+      const api = stub();
+      render(<FieldsSettingsPage role={role} customisation={api} />);
+      expect(screen.getByText("Only admins can manage fields.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Describe field" })).toBeNull();
+      expect(screen.queryByLabelText(/describe/i)).toBeNull();
+      expect(api.describeField).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("CUS-42 blank, trimmed and double click", async () => {
+    let finish: (v: Described) => void = () => {};
+    const pending = new Promise<Described>((resolve) => {
+      finish = resolve;
+    });
+    const api = stub({}, { describeField: vi.fn(() => pending) });
+    render(<FieldsSettingsPage role="admin" customisation={api} />);
+    await screen.findByRole("button", { name: "Describe field" });
+    expect(box().maxLength).toBe(500);
+
+    fireEvent.change(box(), { target: { value: "   " } });
+    fireEvent.click(press());
+    expect(await screen.findByText("Enter a sentence first.")).toBeTruthy();
+    expect(api.describeField).not.toHaveBeenCalled();
+
+    fireEvent.change(box(), { target: { value: "  track renewal date on deals  " } });
+    fireEvent.click(press());
+    fireEvent.click(press());
+    await waitFor(() => expect(api.describeField).toHaveBeenCalledTimes(1));
+    expect(api.describeField).toHaveBeenCalledWith("track renewal date on deals");
+    expect(press().disabled).toBe(true);
+
+    finish({ kind: "ok", value: { id: "p1", summary: "Add a date field" } });
+    await waitFor(() => expect(press().disabled).toBe(false));
+  });
+
+  it("CUS-43 success shows the proposal", async () => {
+    const api = stub(
+      {},
+      { describeField: vi.fn(async () => ({ kind: "ok" as const, value: { id: "p1", summary: "Add <b>Renewal</b> to deals" } })) },
+    );
+    render(<FieldsSettingsPage role="admin" customisation={api} />);
+    await screen.findByRole("button", { name: "Describe field" });
+    const listCalls = vi.mocked(api.listFields).mock.calls.length;
+
+    fireEvent.change(box(), { target: { value: "track renewal date on deals" } });
+    fireEvent.click(press());
+
+    expect(await screen.findByText(/Add <b>Renewal<\/b> to deals/)).toBeTruthy();
+    expect(screen.getByText(/Waiting for approval in the inbox/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /inbox/i }).getAttribute("href")).toBe("/inbox");
+    expect(document.querySelector("b")).toBeNull();
+    expect(box().value).toBe("");
+    expect(api.listFields).toHaveBeenCalledTimes(listCalls);
+  });
+
+  it("CUS-44 422, 403 and 503 keep the text", async () => {
+    const messages = [
+      "We couldn't turn that into a field. Try describing it differently.",
+      "Only admins can describe fields.",
+      "mycrm is unavailable right now. Please try again shortly.",
+    ];
+    const describeField = vi.fn();
+    for (const message of messages) describeField.mockResolvedValueOnce({ kind: "error", message });
+    const api = stub({}, { describeField });
+    render(<FieldsSettingsPage role="admin" customisation={api} />);
+    await screen.findByRole("button", { name: "Describe field" });
+
+    const sentence = "track renewal date on deals";
+    fireEvent.change(box(), { target: { value: sentence } });
+    for (const message of messages) {
+      fireEvent.click(press());
+      const alert = await screen.findByText(message);
+      expect(alert.getAttribute("role") === "alert" || alert.className.includes("alert")).toBe(true);
+      expect(box().value).toBe(sentence);
+      expect(screen.queryByRole("link", { name: /inbox/i })).toBeNull();
+      expect(screen.queryByText(/Waiting for approval/)).toBeNull();
+      await waitFor(() => expect(press().disabled).toBe(false));
+    }
+
+    fireEvent.change(box(), { target: { value: `${sentence}s` } });
+    expect(screen.queryByText(messages[2] ?? "")).toBeNull();
   });
 });

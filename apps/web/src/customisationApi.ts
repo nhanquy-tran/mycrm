@@ -14,6 +14,7 @@ export type CustomisationApi = {
   listFields: (object: CustomFieldObject) => Promise<CustomisationResult<FieldDefinition[]>>;
   createField: (input: NewField) => Promise<CustomisationResult<FieldDefinition>>;
   deleteField: (id: string, confirmKey: string) => Promise<CustomisationResult<null>>;
+  describeField: (sentence: string) => Promise<CustomisationResult<{ id: string; summary: string }>>;
   getValues: (object: CustomFieldObject, recordId: string) => Promise<CustomisationResult<CustomValue[]>>;
   setValue: (
     object: CustomFieldObject,
@@ -67,6 +68,9 @@ export function createCustomisationApi(fetchFn: typeof fetch = (...args) => fetc
     listFields: (object) => call(`${base}/fields?object=${encodeURIComponent(object)}`, {}, 200, fields<FieldDefinition[]>),
     createField: (input) => call(`${base}/fields`, json("POST", input), 201, (b) => b as FieldDefinition),
     deleteField: (id, confirmKey) => call(`${base}/fields/${encodeURIComponent(id)}`, json("DELETE", { confirmKey }), 204, () => null),
+    describeField: () => {
+      throw new Error("not implemented");
+    },
     getValues: (object, recordId) =>
       call(`${base}/values/${encodeURIComponent(object)}/${encodeURIComponent(recordId)}`, {}, 200, fields<CustomValue[]>),
     setValue: (object, recordId, key, value) =>
