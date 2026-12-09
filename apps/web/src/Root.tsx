@@ -55,6 +55,7 @@ import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
 import { PipelinePage } from "./PipelinePage";
 import { SignInPage } from "./SignInPage";
 import { TasksPage } from "./TasksPage";
+import type { PlaybookApi } from "./playbookApi";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -77,6 +78,7 @@ export type RootProps = {
   customisation?: CustomisationApi;
   proposals?: ProposalsApi;
   ask?: AskApi;
+  playbook?: PlaybookApi;
   navigate?: (path: string) => void;
 };
 

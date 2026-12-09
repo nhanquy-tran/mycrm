@@ -26,7 +26,7 @@ import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
 import { decisionsRoutes } from "./capabilities/decisions";
-import { factCorrectionRoutes, factsRoutes } from "./capabilities/memory";
+import { factCorrectionRoutes, factsRoutes, type PlaybookDeps } from "./capabilities/memory";
 import { customisationRoutes, type CustomisationDeps } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 import { askRoutes, type AskDeps } from "./capabilities/ask";
@@ -46,6 +46,7 @@ export type Deps = {
   onboarding?: OnboardingDeps;
   briefs?: BriefDeps;
   ask?: AskDeps;
+  memory?: PlaybookDeps;
   customisation?: CustomisationDeps;
   captureExclusions?: ExclusionStore;
   routes?: (app: Hono<AppEnv>) => void;
