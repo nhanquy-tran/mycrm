@@ -68,9 +68,9 @@ Rows of `agent_tokens` SHALL be visible and writable only inside their workspace
 - **THEN** B and the unset query see no rows, both inserts fail with `42501`, M2 sees no row and updates none, the admin sees the row, and both updates fail with a permission error (test: `apps/api/src/capabilities/agent-surface/tokens.db.test.ts`)
 
 ### Requirement: AGT-09 The settings page creates and revokes tokens
-`AgentTokensPage` SHALL list the person's tokens, create one with chosen scopes showing the secret once, and revoke one, showing an error line when a call fails.
+`AgentTokensPage` SHALL list the person's tokens, create one with chosen scopes showing the secret once, and revoke one, showing an error line when a call fails; the workspace header SHALL link to it for admins and members.
 
 #### Scenario: AGT-09 create shows the secret once and revoke marks the row
 - **GIVEN** the page with a working API, then a failing one
 - **WHEN** a member ticks read and write, creates a token, reloads the list and clicks revoke, and the API then fails
-- **THEN** the secret shows after create and not after reload, the row shows revoked, and a failing call shows an error line (test: `apps/web/src/AgentTokensPage.test.tsx`)
+- **THEN** the secret shows after create and not after reload, the row shows revoked, a failing call shows an error line, and `WorkspaceHeader` shows an "Agent tokens" link to `/settings/agent-tokens` for a member and none for a viewer (test: `apps/web/src/AgentTokensPage.test.tsx`)

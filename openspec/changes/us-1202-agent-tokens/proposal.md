@@ -1,5 +1,5 @@
 Depends on: #166
-Touches: agent-surface, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/capabilities/decisions/admit.ts, packages/shared/src/index.ts, apps/web/src/Root.tsx
+Touches: agent-surface, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/src/capabilities/decisions/admit.ts, packages/shared/src/index.ts, apps/web/src/Root.tsx, apps/web/src/WorkspaceHeader.tsx, apps/web/src/api.ts
 
 Story: US-1202
 Feature: F-12
@@ -17,7 +17,7 @@ US-1202: a member wants a personal token for an agent, limited to the scopes the
 - Table `agent_tokens`: owner person, name, scopes, keyed-HMAC hash, expiry, revoked time. The secret is shown once.
 - Routes `POST`, `GET` and `DELETE /settings/agent-tokens`, and `authenticateAgentToken`, which turns a bearer secret into workspace, person and scopes.
 - `admit` accepts a separate token actor (id required) and checks token validity, the owner's current role and scope before the autonomy level.
-- Settings page `AgentTokensPage` at `/settings/agent-tokens`: list, create (secret shown once), revoke.
+- Settings page `AgentTokensPage` at `/settings/agent-tokens`: list, create (secret shown once), revoke; an "Agent tokens" link in the workspace header.
 - Proposed ADR 0011.
 
 ## Out of scope

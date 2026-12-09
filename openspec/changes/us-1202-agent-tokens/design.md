@@ -8,7 +8,7 @@
 - Rights ceiling in `admit` for an `agent_token` actor: the single statement of #166 also reads the token row and the owner's role from `workspace_members`. Order: tenant check (#166), unknown class, token id not a uuid, token missing or not visible, revoked or expired = refuse `token_invalid`, owner not a member, or a membership newer than the token = refuse `not_a_member`, class scope not in token = refuse `scope`, owner's role check as for a person (viewer only `read`) = refuse `role`, then the workspace level and plan cap of #166.
 - Membership age: a token counts only while its `created_at` is not before the owner's `workspace_members.created_at`. Removing a member and adding them back creates a new membership row, so their old tokens stay dead under the new role; nothing in the workspaces capability changes.
 - Create `POST /settings/agent-tokens` `{ name, scopes, expiresInDays }`: member or admin (viewer gets 403). `name` trimmed, 1..80 chars; `scopes` a non-empty array of known scopes, deduplicated; `expiresInDays` integer 1..365, default 90. Answers 201 with the view plus `secret`.
-- Revoke `DELETE /settings/agent-tokens/:id`: `update ... set revoked_at = now() where id = $1 and revoked_at is null`; the owner or an admin; 204 also on repeat. Non-uuid id is 404 before any query; another workspace's token, or another member's token for a non-admin, is 404.
+- Revoke `DELETE /settings/agent-tokens/:id`: in one transaction, read the row (visible only to the owner or an admin under RLS; none = 404), then `update ... set revoked_at = now() where id = $1 and revoked_at is null`; 204 also on repeat, when the update touches 0 rows. Non-uuid id is 404 before any query; another workspace's token, or another member's token for a non-admin, is 404.
 - List `GET /settings/agent-tokens`: the caller's own tokens, keyset on `(created_at, id)` newest first, limit 50, `next` cursor, malformed cursor 400 `invalid_cursor`. `AgentTokenView`: id, name, scopes, prefix, createdAt, expiresAt, revokedAt; never secret or hash.
 - `authenticateAgentToken` hashes the bearer and calls a `security definer` function `agent_token_lookup(p_hash)` (the tenant is unknown before the lookup, as with `accept_invitation`). It returns token id, workspace, user and scopes only when not revoked, not expired and the owner is still a member. Result `ok`, `invalid` or `unavailable`; the caller answers 401 or 503 and never grants access on `unavailable`.
 - Build edits only `admit.ts` in `decisions` (created by #166; hence the dependency); the table is read there, written only by `agent-surface`.
@@ -17,7 +17,8 @@
 ## Wiring
 
 - Forms: the create form posts to `POST /settings/agent-tokens`; success shows the secret once with a copy button and adds the row, failure shows the field message (400) or "Try again" (503). Each revoke button calls `DELETE /settings/agent-tokens/:id`; success marks the row revoked, failure shows an error line. Styled with the elements and classes of the global stylesheet used by `ConnectionsPage`.
-- Navigation: an "Agent tokens" link next to "Connections" in the settings nav; route `/settings/agent-tokens` in `apps/web/src/Root.tsx`.
+- API client: a client factory for the three routes in `apps/web/src/api.ts`, beside the connections client; `Root.tsx` takes it as an optional prop with a default instance, like `connections`, and passes it to the page.
+- Navigation: an "Agent tokens" link to `/settings/agent-tokens` right after the "Connections" link in `apps/web/src/WorkspaceHeader.tsx`, shown to admins and members (viewers cannot create, like "Exclusions"); the route `/settings/agent-tokens` in `apps/web/src/Root.tsx`.
 
 ## Access
 
@@ -61,7 +62,7 @@
 ## Lead decisions
 
 - Separate `agent_token` actor variant, returned by `authenticateAgentToken` (architect finding 2).
-- Owner-or-admin select and update policies, self-only insert with a membership check (findings 1 and 3). An admin can see other members' token rows in SQL, never the secret; the list route still shows only their own, and admin listing stays out of scope.
+- Owner-or-admin select and update policies, self-only insert with a membership check (findings 1 and 3). An admin can see other members' token rows in SQL, never the secret; `token_hash` is an HMAC useless without `SESSION_SECRET` and stays out of every route view; the list route still shows only their own, and admin listing stays out of scope.
 - A removed and re-added member's old tokens stay dead through the membership-age rule, not a removal trigger.
 
 ## ADR impact

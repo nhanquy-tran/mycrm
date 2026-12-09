@@ -9,7 +9,7 @@
 - [ ] `decisions/admit.ts`: token checks before the level.
 
 ## Web
-- [ ] `AgentTokensPage` and the route and nav link in `Root.tsx`.
+- [ ] Agent tokens client in `api.ts`; `AgentTokensPage`; the route and client prop in `Root.tsx`; the header link in `WorkspaceHeader.tsx`.
 
 ## Tests (named by the scenarios)
 - [ ] `apps/api/src/capabilities/agent-surface/tokens.test.ts`, `tokens.db.test.ts`, `authenticate.db.test.ts`
