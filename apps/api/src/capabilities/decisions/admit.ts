@@ -12,7 +12,26 @@ import {
 export type AgentTokenActor = { kind: "agent_token"; tokenId: string };
 export type AdmitRequest = { workspaceId: string; actor: Actor | AgentTokenActor; actionClass: string };
 
-type Row = { tenant: string | null; role: string | null; level: string | null };
+type Row = {
+  tenant: string | null;
+  role: string | null;
+  level: string | null;
+  token_id: string | null;
+  token_live: boolean | null;
+  token_scopes: string[] | null;
+  member_since_after_token: boolean | null;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const SCOPE_OF: Partial<Record<ActionClass, string>> = {
+  read: "read",
+  internal_write: "draft",
+  record_create: "write",
+  merge: "write",
+  stage_move: "write",
+  external_send: "send",
+};
 
 const refuse = (reason: string, level: AutonomyLevel | null = null): Admission => ({
   decision: "refuse",
@@ -41,11 +60,20 @@ function personMay(role: string, actionClass: ActionClass): boolean {
 
 export async function admit(client: Pick<pg.PoolClient, "query">, request: AdmitRequest): Promise<Admission> {
   try {
+    const actor = request.actor;
+    const tokenId = actor.kind === "agent_token" && UUID.test(actor.tokenId) ? actor.tokenId : null;
     const { rows } = await client.query<Row>(
       `select nullif(current_setting('app.workspace_id', true), '') as tenant,
-              (select role from workspace_members where workspace_id = $1 and user_id = $2) as role,
-              (select level from autonomy_settings where workspace_id = $1 and action_class = $3) as level`,
-      [request.workspaceId, request.actor.kind === "person" ? request.actor.id : null, request.actionClass],
+              m.role as role,
+              (select level from autonomy_settings where workspace_id = $1 and action_class = $3) as level,
+              t.id as token_id,
+              (t.revoked_at is null and t.expires_at > now()) as token_live,
+              t.scopes as token_scopes,
+              (t.created_at < m.created_at) as member_since_after_token
+         from (select 1) one
+         left join agent_tokens t on t.id = $4::uuid and t.workspace_id = $1
+         left join workspace_members m on m.workspace_id = $1 and m.user_id = coalesce(t.user_id, $2::uuid)`,
+      [request.workspaceId, actor.kind === "person" ? actor.id : null, request.actionClass, tokenId],
     );
     const row = rows[0];
     if (!row || row.tenant !== request.workspaceId) return refuse("workspace_mismatch");
@@ -53,7 +81,15 @@ export async function admit(client: Pick<pg.PoolClient, "query">, request: Admit
     if (!actionClass) return refuse("unknown_class");
     const level = capLevel(actionClass, (row.level as AutonomyLevel | null) ?? DEFAULT_AUTONOMY[actionClass]);
 
-    if (request.actor.kind !== "person") return byLevel(level);
+    if (actor.kind === "agent_token") {
+      if (!row.token_id || !row.token_live) return refuse("token_invalid");
+      if (!row.role || row.member_since_after_token) return refuse("not_a_member");
+      const needed = SCOPE_OF[actionClass];
+      if (!needed || !row.token_scopes?.includes(needed)) return refuse("scope");
+      if (!personMay(row.role, actionClass)) return refuse("role");
+      return byLevel(level);
+    }
+    if (actor.kind !== "person") return byLevel(level);
     if (!row.role) return refuse("not_a_member");
     if (!personMay(row.role, actionClass)) return refuse("role");
     if (actionClass === "external_send") return byLevel(level);

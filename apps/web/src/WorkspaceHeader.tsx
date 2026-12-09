@@ -52,6 +52,7 @@ export function WorkspaceHeader({
         <a href="/tasks">Tasks</a>
         <a href="/views">Views</a>
         <a href="/settings/connections">Connections</a>
+        {canReview && <a href="/settings/agent-tokens">Agent tokens</a>}
         <a href="/settings/autonomy">Autonomy</a>
         {canReview && <a href="/inbox">{inboxLabel}</a>}
         {(me.role === "admin" || me.role === "member") && <a href="/exclusions">Exclusions</a>}
