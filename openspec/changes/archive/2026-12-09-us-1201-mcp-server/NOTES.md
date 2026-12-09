@@ -6,7 +6,7 @@
 ## Test concerns
 
 - `apps/api/src/capabilities/agent-surface/mcp-tools.db.test.ts`, "AGT-16 a token cannot approve its own proposal": the `addMessage` fixture inserts a `released` capture item without `kind = 'business'`. Migrations 0016/0017 (`capture_items_release_needs_business`) reject that row, so the test fails in its setup before it reaches any code under test. Fix: the fixture needs `kind = 'business'` when the status is `released`. The code (`capture/source.ts`, `propose_change`) was not changed to work around it.
-- `apps/api/src/capabilities/workspaces/roles.test.ts`, "WSP-54 the allowlist holds exactly the reviewed routes": it pins `PUBLIC_ROUTES` to five routes. This change's design requires `POST /mcp` and `GET /mcp` in that list, so the test must expect them. I followed the spec and left the test alone.
+- `apps/api/src/capabilities/workspaces/roles.test.ts`, "WSP-54 the allowlist holds exactly the reviewed routes": it pins `PUBLIC_ROUTES` to five routes. This change's design requires `POST /mcp` and `GET /mcp` in that list, so the test must expect them. Resolved: the expected list now includes both routes (Debugging 2).
 
 ## Summary
 

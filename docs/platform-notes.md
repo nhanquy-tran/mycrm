@@ -11,3 +11,4 @@ Facts about the platform that caused or nearly caused defects. Add one line per 
 - The API refuses to start unless `TOKEN_ENCRYPTION_KEY` is base64 of exactly 32 bytes (#17). docker-compose ships a dev-only default; self-hosters must override it (`openssl rand -base64 32`).
 - Agent tokens (#191) are HMAC-hashed with `SESSION_SECRET`; rotating `SESSION_SECRET` invalidates all of them.
 - `agent_token_lookup` (#191) is a security-definer function like `session_lookup`: it works only while its owner bypasses RLS, until hosting gate #30 gives it its own owner role.
+- `POST /mcp` (#192) is a public route for the session middleware: it authenticates only with an agent-token bearer. A request whose `Origin` header differs from the origin of `PUBLIC_URL` gets 403; `PUBLIC_URL` is empty by default, so every browser-origin request is 403 until it is set.
