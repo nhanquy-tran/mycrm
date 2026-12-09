@@ -22,4 +22,4 @@
 
 ## 5. Finish
 
-- [ ] 5.1 Run `npm run check` and fix all failures.
+- [x] 5.1 Run `npm run check` and fix all failures.

@@ -133,17 +133,27 @@ describe.skipIf(!enabled)("workspace AI provider settings (database, as mycrm_ap
     await pool.end();
   });
 
-  it("AIR-23 the stored key is ciphertext and a ciphertext copied to another workspace does not decrypt", async () => {
+  it("AIR-23 the stored key is ciphertext and GET hides it", async () => {
     const a = await newWorkspace();
-    const b = await newWorkspace();
     const view = await saveCompat(a, "sk-live-abc");
     expect(view).toMatchObject({ kind: "openai-compatible", keySet: true });
     expect(JSON.stringify(view)).not.toContain("sk-live-abc");
-    expect(JSON.stringify(await readAiProviderSetting(deps, a))).not.toContain("sk-live-abc");
+    const read = await readAiProviderSetting(deps, a);
+    expect(read).toMatchObject({ keySet: true });
+    expect(JSON.stringify(read)).not.toContain("sk-live-abc");
 
     const stored = (await rowOf(a))?.api_key_ciphertext ?? "";
     expect(stored).not.toContain("sk-live-abc");
+    expect(JSON.stringify(read)).not.toContain(stored);
     expect(decryptSecret(key, stored, `ai-provider-key:${a}`)).toBe("sk-live-abc");
+  });
+
+  it("AIR-23 a ciphertext copied to another workspace does not decrypt", async () => {
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    await saveCompat(a, "sk-live-abc");
+    const stored = (await rowOf(a))?.api_key_ciphertext ?? "";
+    expect(stored).not.toBe("");
     expect(() => decryptSecret(key, stored, `ai-provider-key:${b}`)).toThrow();
 
     // table owner copies A's ciphertext into B's row (as the system, so the audit trigger accepts it)
