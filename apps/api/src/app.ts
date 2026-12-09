@@ -16,6 +16,7 @@ import {
 import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
+import type { ConnectionDeps } from "./capabilities/connections";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -26,6 +27,7 @@ export type Deps = {
   audit?: { store?: AuditStore };
   aiUsage?: AiUsageDeps;
   aiEgress?: AiEgressDeps;
+  connections?: ConnectionDeps;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
