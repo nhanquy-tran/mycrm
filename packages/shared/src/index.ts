@@ -29,6 +29,17 @@ export type MeResponse = {
   role: WorkspaceRole;
 };
 
+export type AgentScope = "read" | "draft" | "write" | "send";
+export type AgentTokenView = {
+  id: string;
+  name: string;
+  scopes: AgentScope[];
+  prefix: string;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+};
+
 export type ActorKind = "person" | "agent" | "system";
 
 export type Actor = { kind: ActorKind; id: string | null };

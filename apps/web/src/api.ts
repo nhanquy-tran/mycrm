@@ -1,5 +1,7 @@
 import { ACTION_CLASSES, AUTONOMY_LEVELS } from "@mycrm/shared";
 import type {
+  AgentScope,
+  AgentTokenView,
   ActionClass,
   ActorKind,
   AutonomyLevel,
@@ -436,6 +438,14 @@ export type ConnectionsApi = {
   list: () => Promise<ConnectionsResult<MailboxConnectionView[]>>;
   impact: () => Promise<ConnectionsResult<ConnectionImpact>>;
   disconnect: () => Promise<ConnectionsResult<DisconnectResult>>;
+};
+
+export type AgentTokensResult<T> = { kind: "ok"; value: T } | { kind: "unauthenticated" } | { kind: "error"; message: string };
+export type CreatedAgentToken = AgentTokenView & { secret: string };
+export type AgentTokensApi = {
+  list: () => Promise<AgentTokensResult<AgentTokenView[]>>;
+  create: (input: { name: string; scopes: AgentScope[]; expiresInDays: number }) => Promise<AgentTokensResult<CreatedAgentToken>>;
+  revoke: (id: string) => Promise<AgentTokensResult<null>>;
 };
 
 export type BackfillResult =

@@ -9,7 +9,8 @@ import {
   type AutonomyLevel,
 } from "@mycrm/shared";
 
-export type AdmitRequest = { workspaceId: string; actor: Actor; actionClass: string };
+export type AgentTokenActor = { kind: "agent_token"; tokenId: string };
+export type AdmitRequest = { workspaceId: string; actor: Actor | AgentTokenActor; actionClass: string };
 
 type Row = { tenant: string | null; role: string | null; level: string | null };
 
