@@ -1,5 +1,5 @@
 Depends on: #177, #169, #174, #186
-Touches: memory, customisation, apps/api/src/capabilities/memory/index.ts, apps/api/src/capabilities/customisation/handler.ts, apps/api/src/app.ts, apps/api/package.json, apps/worker/src/main.ts, packages/db/src/isolation.db.test.ts
+Touches: memory, customisation, apps/api/src/capabilities/memory/index.ts, apps/api/src/capabilities/customisation/describe.ts, apps/api/src/app.ts, apps/api/package.json, apps/worker/src/main.ts, packages/db/src/isolation.db.test.ts
 
 Story: US-0805
 Feature: F-08
@@ -21,7 +21,7 @@ US-0805: an owner wants memory to improve itself under their control. ADR-0006 l
 - `runPlaybookReview` (exported by memory): gathers facts and playbook, runs the task, validates the output, and stores one proposal per change with `createProposal`.
 - `runPlaybookReviewTick` (exported by memory): the weekly job, called from the worker.
 - `playbookReviewRoutes`: `POST /playbook/review` (admin, "run now").
-- `applyPlaybookProposal` (exported by memory): the `memory.playbook` branch of the `settings` approval handler; on approval it writes a new playbook version through #177's `savePlaybookSection`. #169 allows one handler per class and #186 owns the `settings` dispatcher in customisation, so this change adds a `memory.playbook` case there instead of registering a second handler.
+- `applyPlaybookProposal` (exported by memory): the `memory.playbook` branch of the `settings` approval handler; on approval it writes a new playbook version through #177's `savePlaybookSection`. #169 allows one handler per class and #186 (spec merged in #229) owns the `settings` handler, settingsHandler in `customisation/describe.ts`, registered in `main.ts`. This change adds a `memory.playbook` case to that handler instead of registering a second one.
 - The proposal summary carries the proposed body, so the approver reads what they approve in the inbox.
 
 ## Out of scope

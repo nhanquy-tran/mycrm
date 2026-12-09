@@ -8,5 +8,6 @@
 ## For other changes
 
 - #177 (us-0804-playbook-memory): this change calls the playbook save as stated in its proposal (passed client, caller's transaction, advisory lock taken there, source `person` with the actor, `version_conflict` on a stale version).
-- #186 (PR #242, `settings` proposals): owns the `settings` handler registration and dispatcher in customisation. This change builds after it and adds the `memory.playbook` case there. #242 needs no edit for this, but its NOTES could name memory as the next kind. Owner: a kind-keyed registry in decisions would remove the cross-capability call (a later change to #169).
+- #186 (spec merged in #229): owns `settingsHandler` in `customisation/describe.ts`, registered in `main.ts`. This change builds after it and adds the `memory.playbook` case there.
+- #187 (spec PR 243): also adds a case (`custom_field_backfill`) to `settingsHandler`; whichever builds second keeps both cases. Owner: a kind-keyed registry in decisions would remove the cross-capability call (a later change to #169).
 - #177: its PUT opens its own transaction; the save function it exports must not, so the approval's transaction holds the lock (MEM-53 rollback case).

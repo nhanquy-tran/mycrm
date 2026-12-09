@@ -56,7 +56,7 @@ The `settings` approval dispatcher SHALL, for payload kind `memory.playbook`, th
 - **THEN** the function returns only uuid ids (A, B and D, not C) and `public` cannot execute it, A, B and D each have one review row for this week and the provider was called once for each, the third tick calls it for neither, and the claim for C returns no row and C's row is unchanged
 
 ### Requirement: MEM-55 An admin can run the review now
-`POST /playbook/review` SHALL run `runPlaybookReview` for the session's workspace for an admin and answer 200 with the review status and the number of proposals; it MUST answer 401 without a session, 403 for a member or viewer, 409 `already_running` while another run holds the claim, and 503 `unavailable` for a database or provider failure, and it MUST take the workspace from the session only.
+`POST /playbook/review` SHALL run `runPlaybookReview` for the session's workspace for an admin and answer 200 with the review status and the number of proposals; it MUST answer 401 without a session, 403 for a member or viewer, 409 `already_running` while another run holds the claim, and 503 `unavailable` for a database or provider failure, and it MUST take the workspace from the session only; an admin's run is admitted whatever the `settings` level.
 
 #### Scenario: MEM-55 the route runs for admins and refuses others
 - **GIVEN** an admin, a member, a viewer and a request without a session in workspace A
