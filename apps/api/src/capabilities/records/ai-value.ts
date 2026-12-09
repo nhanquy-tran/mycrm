@@ -1,10 +1,10 @@
 import type pg from "pg";
+import { admit } from "../decisions";
 import { evidenceTx, type EvidenceInput } from "../evidence";
 import { withWorkspace } from "../workspaces";
 import { readFields, type Field } from "./helpers";
 
-// stub: the developer removes `admitted` and calls `admit` (DEC-20)
-export type ApplyAiValueOptions = { admitted?: boolean; client?: pg.PoolClient };
+export type ApplyAiValueOptions = { client?: pg.PoolClient };
 
 export class NotAdmittedError extends Error {
   constructor(readonly reason: string) {
@@ -44,6 +44,8 @@ const FIELDS: Record<string, Record<string, Field>> = {
 };
 
 async function apply(client: pg.PoolClient, workspaceId: string, input: EvidenceInput, field: Field, value: string | number | null) {
+  const admission = await admit(client, { workspaceId, actor: { kind: "system", id: null }, actionClass: "internal_write" });
+  if (admission.decision !== "run") throw new NotAdmittedError(admission.reason);
   const evidence = evidenceTx(client);
   const locked = await client.query(`select id from ${input.recordTable} where id = $1 for update`, [input.recordId]);
   if (locked.rows.length === 0) throw new Error("record not found");
@@ -59,7 +61,6 @@ async function apply(client: pg.PoolClient, workspaceId: string, input: Evidence
 }
 
 export const applyAiValue: ApplyAiValue = async (pool, workspaceId, input, options) => {
-  if (options.admitted !== true) throw new Error("the write was not admitted");
   const field = Object.hasOwn(FIELDS, input.recordTable) ? FIELDS[input.recordTable]?.[input.field] : undefined;
   if (!field) throw new Error(`field ${String(input.field)} is not allowed on ${String(input.recordTable)}`);
   const parsed = readFields({ [field.column]: input.value }, [{ ...field, keys: [field.column] }], true);

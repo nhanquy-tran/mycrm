@@ -48,7 +48,7 @@ const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, m
 const errorName = (err: unknown): string => (err instanceof Error ? err.constructor.name : "Error").slice(0, 64);
 
 export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, options: CaptureStoreOptions = {}): CaptureStore {
-  const { resolver, isPermanent = () => false } = options;
+  const { resolver, isPermanent = () => false, isHeld = () => false } = options;
   const backoffMs = options.backoffMs ?? DEFAULT_BACKOFF_MS;
 
   const setOutcome = (workspaceId: string, id: string, state: "pending" | "resolved" | "failed", error: string | null) =>
@@ -89,6 +89,7 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, options: CaptureStor
         return await setOutcome(workspaceId, claimed.id, "resolved", null);
       } catch (err) {
         if (isPermanent(err)) return setOutcome(workspaceId, claimed.id, "failed", errorName(err));
+        if (isHeld(err)) return setOutcome(workspaceId, claimed.id, "pending", errorName(err));
         if (attempt < MAX_ATTEMPTS) await sleep(backoffMs[attempt - 1] ?? 0);
       }
     }
