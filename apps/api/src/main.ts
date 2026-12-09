@@ -9,6 +9,7 @@ import type pg from "pg";
 import { followUpRoutes } from "./capabilities/briefs";
 import { listSentStyle, mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { settingsHandler } from "./capabilities/customisation";
+import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
 import { proposeSendMail, registerHandler, sendMailHandler, type SendMailInput } from "./capabilities/decisions";
 import { existingContactEmails } from "./capabilities/records";
@@ -45,7 +46,13 @@ const connections = {
   afterConnect: async (who: { workspaceId: string; userId: string }) => void (await startBackfill(pool, who)),
 };
 const agentTokens = { pool, session };
-const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
+const rateLimit = Number(process.env.API_RATE_LIMIT_PER_MINUTE);
+const apiV1 = {
+  pool,
+  session,
+  limiter: createRateLimiter({ limit: Number.isInteger(rateLimit) && rateLimit > 0 ? rateLimit : DEFAULT_RATE_LIMIT_PER_MINUTE }),
+};
+const aiSettings ={ inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
 const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey });
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
@@ -76,6 +83,7 @@ serve({
     aiEgress,
     connections,
     agentTokens,
+    apiV1,
     aiSettings,
     onboarding,
     briefs,

@@ -43,6 +43,8 @@ export function sessionAndRole(pool: pg.Pool, config: SessionConfig): Middleware
   const session = requireSession(pool, config);
   return async (c, next) => {
     if (PUBLIC_ROUTES.includes(`${c.req.method} ${c.req.path}`)) return next();
+    // the v1 router authenticates bearer agent tokens itself and never reads the session cookie
+    if (c.req.path === "/api/v1" || c.req.path.startsWith("/api/v1/")) return next();
     return session(c, async () => {
       const s = c.get("session") as { role: string };
       if (!roleAllows(s.role, methodDefault(c.req.method))) {

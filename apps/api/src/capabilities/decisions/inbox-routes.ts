@@ -1,62 +1,14 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type pg from "pg";
-import type { ActionClass, ProposalSourceType, ProposalStatus, ProposalView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { requireRole, withWorkspace } from "../workspaces";
 import { decide, decideInSavepoint, type Outcome } from "./decide";
-import { hasUndo, undoProposal } from "./undo";
+import { listProposals, parseProposalQuery } from "./proposal-list";
+import { undoProposal } from "./undo";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TIMESTAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-]\d\d(:\d\d)?$/;
-const STATUSES: readonly ProposalStatus[] = ["pending", "approved", "rejected", "done", "undone"];
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
 const MAX_BATCH = 50;
-
-type ListRow = {
-  id: string;
-  action_class: ActionClass;
-  summary: string;
-  source_type: ProposalSourceType;
-  source_id: string;
-  evidence_quote: string;
-  status: ProposalStatus;
-  created_at: Date;
-  created_text: string;
-  decided_by: string | null;
-  decided_at: Date | null;
-  reject_reason: string | null;
-  has_inverse: boolean;
-  undone_by: string | null;
-  undone_at: Date | null;
-};
-
-const view = (r: ListRow): ProposalView => ({
-  id: r.id,
-  actionClass: r.action_class,
-  summary: r.summary,
-  sourceType: r.source_type,
-  sourceId: r.source_id,
-  evidenceQuote: r.evidence_quote,
-  status: r.status,
-  createdAt: r.created_at.toISOString(),
-  decidedBy: r.decided_by,
-  decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
-  rejectReason: r.reject_reason,
-  undoable: r.status === "done" && r.has_inverse && hasUndo(r.action_class),
-  undoneBy: r.undone_by,
-  undoneAt: r.undone_at ? r.undone_at.toISOString() : null,
-});
-
-const encodeCursor = (r: ListRow) => Buffer.from(`${r.created_text}|${r.id}`).toString("base64url");
-
-function decodeCursor(raw: string): { at: string; id: string } | null {
-  const text = Buffer.from(raw, "base64url").toString("utf8");
-  const [at, id, ...rest] = text.split("|");
-  if (!at || !id || rest.length > 0 || !TIMESTAMP.test(at) || !UUID.test(id)) return null;
-  return { at, id };
-}
 
 const unavailable = (c: Context<AppEnv>) => c.json({ error: "unavailable" }, 503);
 
@@ -87,45 +39,22 @@ export function inboxRoutes(pool: pg.Pool): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.get("/proposals", requireRole("member"), async (c) => {
-    const status = c.req.query("status");
-    if (status !== undefined && !STATUSES.includes(status as ProposalStatus)) return c.json({ error: "invalid_request" }, 400);
-    const rawLimit = c.req.query("limit");
-    let limit = DEFAULT_LIMIT;
-    if (rawLimit !== undefined) {
-      if (!/^\d+$/.test(rawLimit) || Number(rawLimit) < 1) return c.json({ error: "invalid_request" }, 400);
-      limit = Math.min(Number(rawLimit), MAX_LIMIT);
-    }
-    const rawCursor = c.req.query("cursor");
-    const cursor = rawCursor === undefined ? null : decodeCursor(rawCursor);
-    if (rawCursor !== undefined && !cursor) return c.json({ error: "invalid_cursor" }, 400);
+    const parsed = parseProposalQuery(
+      { status: c.req.query("status"), limit: c.req.query("limit"), cursor: c.req.query("cursor") },
+      false,
+    );
+    if (!parsed.ok) return c.json({ error: parsed.error }, 400);
 
     const session = c.get("session");
     try {
-      const rows = await withWorkspace(
+      const page = await withWorkspace(
         pool,
         session.workspaceId,
-        async (client) =>
-          (
-            await client.query<ListRow>(
-              `select id, action_class, summary, source_type, source_id, evidence_quote, status, created_at,
-                      created_at::text as created_text, decided_by, decided_at, reject_reason,
-                      inverse is not null as has_inverse, undone_by, undone_at
-                 from proposals
-                where ($1::text is null or status = $1)
-                  and ($2::timestamptz is null or (created_at, id) < ($2::timestamptz, $3::uuid))
-                order by created_at desc, id desc
-                limit $4`,
-              [status ?? null, cursor?.at ?? null, cursor?.id ?? null, limit + 1],
-            )
-          ).rows,
+        (client) => listProposals(client, session.userId, parsed.query),
         { kind: "person", id: session.userId },
       );
-      const page = rows.slice(0, limit);
-      const last = page[page.length - 1];
-      return c.json({
-        proposals: page.map(view),
-        nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
-      });
+      if (page.kind === "forbidden") return c.json({ error: "forbidden" }, 403);
+      return c.json({ proposals: page.proposals, nextCursor: page.nextCursor });
     } catch {
       return unavailable(c);
     }
