@@ -23,15 +23,10 @@ When Google config is missing, both Google routes MUST answer 503 and never redi
 ### Requirement: WSP-12 Callback checks state before any token exchange
 The callback MUST reject a missing, forged or expired transient cookie, a state mismatch or an error from Google before calling the token endpoint, and SHALL redirect to `/sign-in?error=<code>` without a session.
 
-#### Scenario: WSP-12 a callback whose state does not match the cookie is rejected without a token exchange
-- **GIVEN** a valid `mycrm_oauth` cookie and a fake token endpoint
-- **WHEN** the callback arrives with a different `state`
-- **THEN** the response is 302 to `/sign-in?error=invalid_request`, the token endpoint was not called, no `mycrm_session` cookie is set and `mycrm_oauth` is cleared
-
-#### Scenario: WSP-12 a callback with a missing, tampered or expired transient cookie is rejected without a token exchange
-- **GIVEN** a fake token endpoint and a callback with matching `state` and a `code`
-- **WHEN** it arrives with no `mycrm_oauth` cookie, then with its signature changed, then with its `exp` in the past
-- **THEN** each response is 302 to `/sign-in?error=invalid_request`, the token endpoint was not called and no `mycrm_session` cookie is set
+#### Scenario: WSP-12 a callback with a wrong state or a missing, tampered or expired transient cookie is rejected without a token exchange
+- **GIVEN** a fake token endpoint and a callback with a `code`
+- **WHEN** it arrives with a valid `mycrm_oauth` cookie but a different `state`, then with matching `state` and no `mycrm_oauth` cookie, then with the cookie's signature changed, then with its `exp` in the past
+- **THEN** each response is 302 to `/sign-in?error=invalid_request`, the token endpoint was not called, no `mycrm_session` cookie is set and `mycrm_oauth` is cleared
 
 #### Scenario: WSP-12 a callback with an error from Google redirects to sign-in as cancelled
 - **GIVEN** a valid `mycrm_oauth` cookie

@@ -1,5 +1,5 @@
 Depends on: #2, #4
-Touches: apps/web/src
+Touches: workspaces, apps/web/src
 Story: US-0101
 Feature: F-01
 Implements #5
