@@ -1,9 +1,10 @@
 # Tasks
 
 ## API
-- [ ] `agent-surface`: `mcpRoutes` (envelope, auth, six tools); `index.ts` export; mount in `app.ts`, pool in `main.ts`.
+- [ ] `agent-surface`: `mcpRoutes` (envelope, Origin check, auth, six tools; `ask` admits in its own transaction first; `decide_proposal` refuses approve); `index.ts` export; mount in `app.ts`, pool in `main.ts`.
 - [ ] `workspaces/roles.ts`: add `POST /mcp` and `GET /mcp` to the public routes.
-- [ ] `records`: export `getRecord`; `decisions/index.ts`: export the list and decide functions of #169 if not exported.
+- [ ] `records`: export `getRecord` and `hasSource` (note); `capture`: export `hasSource` (released message, calendar event).
+- [ ] `decisions`: move the #169 reject into `rejectProposal(client, id, decidedBy)`, used by the inbox route and MCP; export it from `index.ts`.
 
 ## Tests (named by the scenarios)
 - [ ] `apps/api/src/capabilities/agent-surface/mcp.test.ts`, `mcp-tools.db.test.ts`
