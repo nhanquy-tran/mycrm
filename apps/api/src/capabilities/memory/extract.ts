@@ -74,6 +74,7 @@ export async function extractMailFacts(
 
   const result = await ai.run(extractTask, { subject, snippet }, { workspaceId });
   if (!result.ok) {
+    if (result.error === "refused_injection") return skip("invalid_output");
     if (SKIP_CODES.has(result.error)) return skip(result.error);
     throw new ExtractionUnavailableError(result.error);
   }

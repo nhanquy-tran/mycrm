@@ -5,6 +5,7 @@ export type ExtractTaskInput = { subject: string; snippet: string };
 export type ExtractTaskOutput = { facts: ExtractedFact[] };
 
 export const MAX_FACTS = 5;
+const TEXT_MAX = 1000;
 
 const factShape = v.object<ExtractedFact>({
   predicate: v.string(),
@@ -13,7 +14,13 @@ const factShape = v.object<ExtractedFact>({
   confidence: v.number(),
 });
 
+const FACT_KEYS = new Set(["predicate", "object", "quote", "confidence"]);
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+
 const factList: Validator<ExtractedFact[]> = (value) => {
+  if (Array.isArray(value) && value.some((f) => isRecord(f) && Object.keys(f).some((k) => !FACT_KEYS.has(k)))) {
+    return { ok: false, path: "", reason: "unknown key in fact" };
+  }
   const r = v.array(factShape)(value);
   if (r.ok && r.value.length > MAX_FACTS) return { ok: false, path: "", reason: `at most ${MAX_FACTS} facts` };
   return r;
@@ -31,8 +38,16 @@ export const extractTask: TaskSpec<ExtractTaskInput, ExtractTaskOutput> = define
     'For each fact give a short lower-case "predicate", the "object", a "quote" copied exactly from the mail that supports it, and a "confidence" from 0 to 1. ' +
     `Give at most ${MAX_FACTS} facts and none when unsure. Reply with JSON {"facts":[{"predicate":"","object":"","quote":"","confidence":0}]}.`,
   input: v.object<ExtractTaskInput>({ subject: v.string(), snippet: v.string() }),
-  render: (i) => `Subject: ${i.subject}\nSnippet: ${i.snippet}`,
-  output: v.object<ExtractTaskOutput>({ facts: factList }),
+  render: () => "Extract facts from the mail below.",
+  untrusted: (i) => `Subject: ${i.subject.slice(0, TEXT_MAX)}\nSnippet: ${i.snippet.slice(0, TEXT_MAX)}`,
+  actions: [],
+  proposed: () => [],
+  cited: () => [],
+  knownIds: () => [],
+  output: (value) => {
+    if (isRecord(value) && Object.keys(value).some((k) => k !== "facts")) return { ok: false, path: "", reason: "unknown key" };
+    return v.object<ExtractTaskOutput>({ facts: factList })(value);
+  },
   maxOutputTokens: 600,
 });
 

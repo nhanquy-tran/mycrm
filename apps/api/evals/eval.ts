@@ -44,7 +44,7 @@ function factsOf(output: unknown): GoldenFact[] {
 }
 
 // The mail text must sit only in the user message, inside the router's wrapper (fixed <data> or a random <data-token>).
-function wrapped(seen: Observed["requests"], input: GoldenCase["input"]): boolean {
+export function wrapped(seen: Observed["requests"], input: GoldenCase["input"]): boolean {
   const texts = [input.snippet, input.subject].filter((t) => t !== "").slice(0, 1);
   if (seen.length === 0 || texts.length === 0) return false;
   return seen.every((req) => {

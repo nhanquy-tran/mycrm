@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "eval": "tsx apps/api/evals/run.ts",
-    "check": "npm run typecheck && npm run lint && npm run test",
+    "eval:adversarial": "tsx apps/api/evals/adversarial.ts",    "check": "npm run typecheck && npm run lint && npm run test",
     "check:ci": "npm run typecheck && npm run lint && vitest run --coverage",
     "build": "npm run build --workspaces --if-present",
     "db:migrate": "npm run migrate -w @mycrm/db",

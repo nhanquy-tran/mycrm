@@ -50,11 +50,13 @@ export function makeAi(provider: ModelProvider, opts: { open?: boolean; pool?: p
   });
 }
 
-// The router wraps the task input as `<data>...</data>`; #217 changes only this helper.
+// The router wraps the task input as `<data>...</data>`, or `<data-token>...</data-token>` for a guarded task.
 export const wrapped = (user: string): string => {
-  const start = user.indexOf("<data>");
-  const end = user.lastIndexOf("</data>");
-  return start === -1 || end === -1 ? "" : user.slice(start + "<data>".length, end);
+  const open = /<data(?:-([0-9a-zA-Z]+))?>/.exec(user);
+  if (!open) return "";
+  const close = `</data${open[1] ? `-${open[1]}` : ""}>`;
+  const end = user.lastIndexOf(close);
+  return end === -1 ? "" : user.slice(open.index + open[0].length, end);
 };
 
 export type Kit = {
