@@ -15,3 +15,4 @@ export type { MeetingMatch, MeetingBefore } from "./meetings";
 export { pgExclusionStore } from "./exclusion-store";
 export type { ExclusionStore } from "./exclusion-store";
 export { exclusionRoutes } from "./exclusions";
+export { searchReleasedMail } from "./search";
