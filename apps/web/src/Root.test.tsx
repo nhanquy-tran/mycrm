@@ -323,16 +323,16 @@ describe("Root pipeline interview route", () => {
     const header = await screen.findByRole("banner");
     expect(within(header).getByRole("link", { name: "Pipeline setup" }).getAttribute("href")).toBe("/setup/pipeline");
 
-    fireEvent.change(await screen.findByLabelText(QUESTIONS[0]!.text), { target: { value: "We quote then install" } });
+    fireEvent.change(await screen.findByLabelText(QUESTIONS.map((q) => q.text)[0] as string), { target: { value: "We quote then install" } });
     fireEvent.click(screen.getByRole("button", { name: "Suggest stages" }));
     await waitFor(() => expect(screen.getAllByLabelText("Stage name")).toHaveLength(3));
 
     const names = () => (screen.getAllByLabelText("Stage name") as HTMLInputElement[]).map((i) => i.value);
     expect(names()).toEqual(["Lead", "Demo", "Won"]);
-    fireEvent.change(screen.getAllByLabelText("Stage name")[1]!, { target: { value: "Trial" } });
+    fireEvent.change(screen.getAllByLabelText("Stage name")[1] as HTMLElement, { target: { value: "Trial" } });
     fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
     const inputs = screen.getAllByLabelText("Stage name");
-    fireEvent.change(inputs[inputs.length - 1]!, { target: { value: "Lost" } });
+    fireEvent.change(inputs[inputs.length - 1] as HTMLElement, { target: { value: "Lost" } });
     fireEvent.click(screen.getByRole("button", { name: "Save stages" }));
 
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
@@ -347,7 +347,7 @@ describe("Root pipeline interview route", () => {
     expect(screen.getByText(/admins?[- ]only/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Suggest stages" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save stages" })).toBeNull();
-    expect(screen.queryByLabelText(QUESTIONS[0]!.text)).toBeNull();
+    expect(screen.queryByLabelText(QUESTIONS.map((q) => q.text)[0] as string)).toBeNull();
   });
 });
 

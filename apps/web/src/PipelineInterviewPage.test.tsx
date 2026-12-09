@@ -36,7 +36,7 @@ describe("PipelineInterviewPage", () => {
     window.history.replaceState(null, "", "/setup/pipeline");
     render(<Root api={api()} onboarding={onboarding} navigate={vi.fn()} />);
 
-    const field = (await screen.findByLabelText(QUESTIONS[0]!.text)) as HTMLTextAreaElement | HTMLInputElement;
+    const field = (await screen.findByLabelText(QUESTIONS.map((q) => q.text)[0] as string)) as HTMLTextAreaElement | HTMLInputElement;
     fireEvent.change(field, { target: { value: "We quote then install" } });
     fireEvent.click(screen.getByRole("button", { name: "Suggest stages" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/cap|limit/i);
@@ -47,8 +47,8 @@ describe("PipelineInterviewPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
     const inputs = screen.getAllByLabelText("Stage name") as HTMLInputElement[];
     expect(inputs).toHaveLength(2);
-    fireEvent.change(inputs[0]!, { target: { value: "Lead" } });
-    fireEvent.change(inputs[1]!, { target: { value: "Won" } });
+    fireEvent.change(inputs[0] as HTMLInputElement, { target: { value: "Lead" } });
+    fireEvent.change(inputs[1] as HTMLInputElement,{ target: { value: "Won" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Save stages" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/already has stages/i));
@@ -67,6 +67,6 @@ describe("PipelineInterviewPage", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Suggest stages" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save stages" })).toBeNull();
-    expect(screen.queryByLabelText(QUESTIONS[0]!.text)).toBeNull();
+    expect(screen.queryByLabelText(QUESTIONS.map((q) => q.text)[0] as string)).toBeNull();
   });
 });

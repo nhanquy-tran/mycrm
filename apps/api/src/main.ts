@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { parseDefaultCap, type InWorkspace } from "@mycrm/ai";
+import { createPlatformRouter, parseDefaultCap, type InWorkspace } from "@mycrm/ai";
 import { createPool, ping } from "@mycrm/db";
 import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
@@ -27,8 +27,10 @@ const aiUsage = {
 const aiEgress = { inWorkspace: aiUsage.inWorkspace };
 const connections = { pool, session, encryptionKey, google: { config: googleConfig, fetch: globalThis.fetch } };
 const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
+const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey });
+const onboarding = { pool, ai };
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, aiSettings }).fetch,
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, aiSettings, onboarding }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);
