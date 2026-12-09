@@ -29,7 +29,7 @@ models:
   build: { provider: deepseek, model: deepseek-v4-pro, min_balance_usd: 5 }
   build_high: { provider: anthropic, model: claude-sonnet-5-5 }   # risk:high items on the Claude subscription
   review: { provider: anthropic, model: claude-sonnet-5-5 }
-# Off until the pilot build passes, then enabled: true (10 lanes: web 5 + shared 4 + database 1).
-scheduler: { enabled: false, max_parallel: 10, web_lanes: 5, shared_lanes: 4, min_queue: 5 }
+# 6 lanes to start (web 3 + shared 2 + database 1); raise towards 10 once collisions stay low.
+scheduler: { enabled: true, max_parallel: 6, web_lanes: 3, shared_lanes: 2, min_queue: 5 }
 dashboard: { colour: "#0a2540" }
 postgres: { tenant_column: workspace_id }
