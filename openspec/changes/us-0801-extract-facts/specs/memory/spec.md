@@ -69,7 +69,7 @@ A router error `provider_error` or `record_failed`, or a memory error `memory_un
 #### Scenario: MEM-17 off writes nothing, suggest stores one proposal, the default stores facts
 - **GIVEN** workspace A with the `internal_write` level `off`, workspace B at `suggest`, and workspace C at the default, each with a released item and a recorded output of two facts
 - **WHEN** `extractMailFacts` runs for each item, runs a second time for B's item, and then a member of B approves B's proposal through the decisions approve call
-- **THEN** A makes no provider request, has no new fact, evidence or proposal row and reports `extract skipped` with code `not_admitted`; B has exactly one pending `internal_write` proposal whose summary holds no mail text, and no new fact or evidence row, after both runs; C stores its two facts; all three return without throwing; and after the approval B has two active `ai` facts whose evidence rows cite the item's `source_id`, and the proposal is `done`
+- **THEN** A makes no provider request, has no new fact, evidence or proposal row and reports `extract skipped` with code `not_admitted`; B has exactly one pending `internal_write` proposal whose summary holds no mail text and whose evidence quote is non-blank and a substring of the mail, and no new fact or evidence row, after both runs; C stores its two facts; all three return without throwing; and after the approval B has two active `ai` facts whose evidence rows cite the item's `source_id`, and the proposal is `done`
 - Test: `apps/api/src/capabilities/memory/extract.db.test.ts`
 
 ### Requirement: MEM-18 A retry does not duplicate evidence or facts
