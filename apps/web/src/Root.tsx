@@ -6,6 +6,7 @@ import {
   createEvidenceApi,
   createExclusionsApi,
   createInvitationsApi,
+  createMergeSuggestionsApi,
   createRecordsApi,
   createViewsApi,
   type ApiClient,
@@ -13,6 +14,7 @@ import {
   type EvidenceApi,
   type ExclusionsApi,
   type InvitationsApi,
+  type MergeSuggestionsApi,
   type RecordsApi,
   type ViewsApi,
 } from "./api";
@@ -24,6 +26,7 @@ import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
 import { ExclusionsPage } from "./ExclusionsPage";
 import { MembersPage } from "./MembersPage";
+import { MergeSuggestionsPage } from "./MergeSuggestionsPage";
 import { PipelineInterviewPage } from "./PipelineInterviewPage";
 import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
 import { PipelinePage } from "./PipelinePage";
@@ -41,6 +44,7 @@ export type RootProps = {
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   exclusions?: ExclusionsApi;
+  mergeSuggestions?: MergeSuggestionsApi;
   navigate?: (path: string) => void;
 };
 
@@ -54,6 +58,7 @@ const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
 const defaultExclusions = createExclusionsApi();
+const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -126,6 +131,7 @@ export function Root({
   onboarding = defaultOnboarding,
   connections = defaultConnections,
   exclusions = defaultExclusions,
+  mergeSuggestions = defaultMergeSuggestions,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -218,6 +224,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <ExclusionsPage role={me.role} exclusions={exclusions} />}
+      </Shell>
+    );
+  }
+  if (/^\/merge-suggestions\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <MergeSuggestionsPage role={me.role} suggestions={mergeSuggestions} />}
       </Shell>
     );
   }

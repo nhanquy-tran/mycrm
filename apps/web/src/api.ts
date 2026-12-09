@@ -427,3 +427,67 @@ export function createExclusionsApi(fetchFn: typeof fetch = (...args) => fetch(.
     remove: (id) => call(`/api/capture/exclusions/${encodeURIComponent(id)}`, { method: "DELETE" }, 204, () => null),
   };
 }
+
+export type MergeSuggestionView = {
+  id: string;
+  score: number;
+  reason: string;
+  status: string;
+  keep: ContactView;
+  drop: ContactView;
+  createdAt: string;
+};
+export type MergeResult<T> = { kind: "ok"; value: T } | { kind: "gone" } | { kind: "conflict" } | { kind: "error"; message: string };
+export type MergeSuggestionsApi = {
+  list: (cursor?: string) => Promise<MergeResult<{ suggestions: MergeSuggestionView[]; next: string | null }>>;
+  scan: () => Promise<MergeResult<{ created: number }>>;
+  accept: (id: string) => Promise<MergeResult<{ keepId: string }>>;
+  reject: (id: string) => Promise<MergeResult<null>>;
+};
+
+export function createMergeSuggestionsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): MergeSuggestionsApi {
+  const errors: Record<number, string> = {
+    403: "Your role can't merge contacts.",
+    503: "mycrm is unavailable right now. Please try again shortly.",
+  };
+  const generic = { kind: "error" as const, message: "Something went wrong. Please try again." };
+  async function call<T>(path: string, method: "GET" | "POST", ok: number, parse: (body: unknown) => T): Promise<MergeResult<T>> {
+    try {
+      const res = await fetchFn(path, { method, credentials: "same-origin" });
+      if (res.status === ok) return { kind: "ok", value: parse(ok === 204 ? null : await res.json()) };
+      if (res.status === 404) return { kind: "gone" };
+      if (res.status === 409) {
+        const body = (await res.json()) as { error?: unknown };
+        if (body.error === "merge_conflict") return { kind: "conflict" };
+        if (body.error === "already_decided") return { kind: "gone" };
+        return generic;
+      }
+      return { kind: "error", message: errors[res.status] ?? generic.message };
+    } catch {
+      return generic;
+    }
+  }
+  const base = "/api/merge-suggestions";
+  const decide = (id: string, action: "accept" | "reject") => `${base}/${encodeURIComponent(id)}/${action}`;
+  return {
+    list: (cursor) =>
+      call(cursor ? `${base}?cursor=${encodeURIComponent(cursor)}` : base, "GET", 200, (body) => {
+        const b = body as { suggestions?: unknown; next?: unknown };
+        if (!Array.isArray(b.suggestions)) throw new Error("bad page");
+        return { suggestions: b.suggestions as MergeSuggestionView[], next: typeof b.next === "string" ? b.next : null };
+      }),
+    scan: () =>
+      call(`${base}/scan`, "POST", 200, (body) => {
+        const created = (body as { created?: unknown }).created;
+        if (typeof created !== "number") throw new Error("bad scan");
+        return { created };
+      }),
+    accept: (id) =>
+      call(decide(id, "accept"), "POST", 200, (body) => {
+        const keepId = (body as { keepId?: unknown }).keepId;
+        if (typeof keepId !== "string") throw new Error("bad accept");
+        return { keepId };
+      }),
+    reject: (id) => call(decide(id, "reject"), "POST", 204, () => null),
+  };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, createConnectionsApi, createEvidenceApi, createRecordsApi } from "./api";
+import { createApiClient, createConnectionsApi, createEvidenceApi, createMergeSuggestionsApi, createRecordsApi } from "./api";
 
 const me: MeResponse = {
   user: { id: "u1", email: "ana@acme.test", displayName: "Ana" },
@@ -326,5 +326,82 @@ describe("evidence client", () => {
     const second = new URL(String(fetchFn.mock.calls[1]?.[0]), "http://localhost");
     expect(second.pathname).toBe(`/api/records/companies/${id}/fields/name/history`);
     expect(second.searchParams.has("cursor")).toBe(false);
+  });
+});
+
+describe("merge suggestions client", () => {
+  it("ENT-55 the client maps statuses and a network failure to results", async () => {
+    const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
+    const unavailable = { kind: "error", message: "mycrm is unavailable right now. Please try again shortly." };
+    const forbidden = { kind: "error", message: "Your role can't merge contacts." };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      // list: 200, 403, 503, unparseable 409, network
+      .mockResolvedValueOnce(json({ suggestions: [], next: "n1" }, 200))
+      .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockResolvedValueOnce(new Response("not json", { status: 409 }))
+      .mockRejectedValueOnce(new Error("offline"))
+      // scan: 200, 403, 503, network
+      .mockResolvedValueOnce(json({ created: 2 }, 200))
+      .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockRejectedValueOnce(new Error("offline"))
+      // accept: 200, 404, 409 merge_conflict, 409 already_decided, 403, 503, unparseable 409, network
+      .mockResolvedValueOnce(json({ keepId: "k1" }, 200))
+      .mockResolvedValueOnce(json({ error: "not_found" }, 404))
+      .mockResolvedValueOnce(json({ error: "merge_conflict" }, 409))
+      .mockResolvedValueOnce(json({ error: "already_decided" }, 409))
+      .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockResolvedValueOnce(new Response("not json", { status: 409 }))
+      .mockRejectedValueOnce(new Error("offline"))
+      // reject: 204, 404, 409 already_decided, 403, 503, network
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(json({ error: "not_found" }, 404))
+      .mockResolvedValueOnce(json({ error: "already_decided" }, 409))
+      .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
+      .mockResolvedValueOnce(json({ error: "unavailable" }, 503))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createMergeSuggestionsApi(fetchFn);
+    const failed = expect.objectContaining({ kind: "error", message: expect.any(String) });
+
+    expect(await api.list()).toEqual({ kind: "ok", value: { suggestions: [], next: "n1" } });
+    expect(await api.list("c 1")).toEqual(forbidden);
+    expect(await api.list()).toEqual(unavailable);
+    expect(await api.list()).toEqual(failed);
+    expect(await api.list()).toEqual(failed);
+
+    expect(await api.scan()).toEqual({ kind: "ok", value: { created: 2 } });
+    expect(await api.scan()).toEqual(forbidden);
+    expect(await api.scan()).toEqual(unavailable);
+    expect(await api.scan()).toEqual(failed);
+
+    expect(await api.accept("s1")).toEqual({ kind: "ok", value: { keepId: "k1" } });
+    expect(await api.accept("s1")).toEqual({ kind: "gone" });
+    expect(await api.accept("s1")).toEqual({ kind: "conflict" });
+    expect(await api.accept("s1")).toEqual({ kind: "gone" });
+    expect(await api.accept("s1")).toEqual(forbidden);
+    expect(await api.accept("s1")).toEqual(unavailable);
+    expect(await api.accept("s1")).toEqual(failed);
+    expect(await api.accept("s1")).toEqual(failed);
+
+    expect(await api.reject("s2")).toEqual({ kind: "ok", value: null });
+    expect(await api.reject("s2")).toEqual({ kind: "gone" });
+    expect(await api.reject("s2")).toEqual({ kind: "gone" });
+    expect(await api.reject("s2")).toEqual(forbidden);
+    expect(await api.reject("s2")).toEqual(unavailable);
+    expect(await api.reject("s2")).toEqual(failed);
+
+    const call = (i: number) => ({ url: new URL(String(fetchFn.mock.calls[i]?.[0]), "http://localhost"), method: fetchFn.mock.calls[i]?.[1]?.method ?? "GET" });
+    expect(call(0).url.pathname).toBe("/api/merge-suggestions");
+    expect(call(0).url.searchParams.has("cursor")).toBe(false);
+    expect(call(1).url.searchParams.get("cursor")).toBe("c 1");
+    expect(call(5).url.pathname).toBe("/api/merge-suggestions/scan");
+    expect(call(5).method).toBe("POST");
+    expect(call(9).url.pathname).toBe("/api/merge-suggestions/s1/accept");
+    expect(call(9).method).toBe("POST");
+    expect(call(17).url.pathname).toBe("/api/merge-suggestions/s2/reject");
+    expect(call(17).method).toBe("POST");
   });
 });
