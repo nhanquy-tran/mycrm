@@ -1,6 +1,6 @@
 ## Decisions
 
-- The page only reads `GET /api/briefs/today` (shape in the #188 design). Task rows link by the deal, contact and company ids on the brief's task view (precedence contact, company, deal, as on the tasks page); a task with no link shows no link. Deal rows link to `/deals/<id>`. If #188's built task view lacks the title, due time or link ids, add them there, not here.
+- The page only reads `GET /api/briefs/today`; the fields it uses are listed under Contracts and are owned by #188. Task rows link by the task's contactId, companyId or dealId (precedence contact, company, deal, as on the tasks page); a task with no link id shows no link. Deal rows link to `/deals/<id>`.
 - Reason codes render as fixed labels (`no_activity` "No activity for 14 days", `stage_stale` "Stage unchanged for 21 days", `overdue_tasks` "Overdue task"); an unknown code is skipped. The reason sentence is shown as text, never HTML. The reason source is not labelled.
 - A null last activity shows "No recorded activity". A null amount shows nothing.
 - When the response says it was truncated the page shows "More deals may be at risk than are shown." (lead decision on #198).
@@ -23,7 +23,13 @@ None. No table, no migration; nothing stored or logged.
 
 ## Contracts
 
-Consumes the #188 response unchanged; no shared type or API change. The page rejects a body without the task and at-risk lists as unavailable.
+Consumes the #188 response unchanged; no shared type or API change. The fields are defined in the #188 design (owner) and restated here:
+
+- Response: { generatedAt, truncated, tasks, atRisk }, `truncated` a boolean, `tasks` and `atRisk` arrays.
+- Task: { id, title, dueAt, dealId, contactId, companyId }; the link ids are null except one.
+- At-risk deal: { id, name, stageName, companyName, amount, reasons, lastActivity: { kind, at } | null, reason, reasonSource }; reasonSource is not shown.
+
+The client maps a 200 body whose `tasks` or `atRisk` is not an array, or whose `truncated` is not a boolean, to unavailable, so no notice or list renders from bad data.
 
 ## Failure modes
 
@@ -36,3 +42,7 @@ Keep the welcome page and add a separate `/brief` page: rejected, the issue make
 ## ADR impact
 
 None. Follows ADR-0004 (the page shows the sentence the API cited) and treats mail-derived text as plain text.
+
+## Lead decisions
+
+- Task fields (architect finding on PR #201): this PR adds the task field list to the #188 design's Contracts, as the owner, and restates it here. The fields are the task table's own columns, so #188 adds no new data; the architect's suggested `overdue` flag is left out because the page does not use it (the API already orders overdue first). No owner decision needed.

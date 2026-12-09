@@ -50,12 +50,12 @@ The page SHALL send a person without a session to `/sign-in`, and on a server or
 - Test: `apps/web/src/BriefPage.test.tsx`
 
 ### Requirement: BRF-13 The brief client calls the API
-`createBriefApi` SHALL `GET /api/briefs/today` with same-origin credentials and map 200 to the view, 401 to `unauthenticated`, and any other status, malformed body or thrown error to `unavailable`.
+`createBriefApi` SHALL `GET /api/briefs/today` with same-origin credentials and map 200 to the view, 401 to `unauthenticated`, and any other status, a body whose `tasks` or `atRisk` is not an array or whose `truncated` is not a boolean, or a thrown error to `unavailable`.
 
 #### Scenario: BRF-13 statuses map to results
-- **GIVEN** a fetch that answers 200, 401, 503, a 200 with a body missing `atRisk`, and a throw
+- **GIVEN** a fetch that answers 200, 401, 503, a 200 with a body missing `atRisk`, a 200 whose `truncated` is the string "yes", and a throw
 - **WHEN** `createBriefApi().get()` runs for each
-- **THEN** results are `ok`, `unauthenticated`, `unavailable`, `unavailable` and `unavailable`
+- **THEN** results are `ok`, `unauthenticated`, `unavailable`, `unavailable`, `unavailable` and `unavailable`
 - Test: `apps/web/src/api.test.ts`
 
 ### Requirement: BRF-14 The header links to the brief
