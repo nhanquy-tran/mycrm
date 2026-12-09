@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, ContactView, WorkspaceRole } from "@mycrm/shared";
-import type { ContactInput, EvidenceApi, RecordsApi } from "./api";
+import type { ContactInput, EvidenceApi, FactsApi, RecordsApi } from "./api";
+import { FactsPanel } from "./FactsPanel";
 import { SourcePopover } from "./SourcePopover";
 import { HistoryButton, ValueHistoryPanel } from "./ValueHistoryPanel";
 
@@ -128,11 +129,13 @@ function ContactDetail({
   id,
   records,
   evidence,
+  facts,
   canWrite,
 }: {
   id: string;
   records: RecordsApi;
   evidence: EvidenceApi;
+  facts: FactsApi;
   canWrite: boolean;
 }) {
   const companies = useCompanies(records);
@@ -217,6 +220,7 @@ function ContactDetail({
         <dt>Company</dt>
         <dd>{companyName(companies, c.companyId)}</dd>
       </dl>
+      <FactsPanel api={facts} table="contacts" id={c.id} />
       {canWrite && (
         <a className="button" href={`/contacts/${c.id}/edit`}>
           Edit
@@ -352,12 +356,14 @@ export function ContactsPage({
   role,
   records,
   evidence,
+  facts,
   navigate,
 }: {
   path: string;
   role: WorkspaceRole;
   records: RecordsApi;
   evidence: EvidenceApi;
+  facts: FactsApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -380,7 +386,7 @@ export function ContactsPage({
     );
     if (parts.length === 1 && first === "new") return canWrite ? <ContactForm id={null} records={records} navigate={navigate} /> : denied;
     if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-    if (parts.length === 1) return <ContactDetail id={first} records={records} evidence={evidence} canWrite={canWrite} />;
+    if (parts.length === 1) return <ContactDetail id={first} records={records} evidence={evidence} facts={facts} canWrite={canWrite} />;
     if (second !== "edit") return notFound;
     return canWrite ? <ContactForm id={first} records={records} navigate={navigate} /> : denied;
   }
