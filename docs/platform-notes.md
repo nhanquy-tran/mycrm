@@ -6,5 +6,6 @@ Facts about the platform that caused or nearly caused defects. Add one line per 
 - The API refuses to start unless `SESSION_SECRET` has at least 32 characters (#4). docker-compose ships a dev-only default; self-hosters must override it.
 - Forced RLS applies to the table owner; security-definer functions work only while the owner is a superuser or has bypassrls (hosting gate #30).
 - `accept_invitation` (#6) is a security-definer function like `sign_in_with_identity`: it works only while its owner bypasses RLS, until hosting gate #30 gives it the `mycrm_auth` owner role.
+- `evidence_delete_for_record` (#96) is a security-definer trigger function that deletes `field_values` rows for a deleted record. Its owner must bypass RLS (forced RLS, no delete policy), so it checks `rolsuper or rolbypassrls` for its owner and raises 42501 otherwise, failing the record delete closed. Hosting gate #30 must keep that owner able to bypass RLS.
 - `createPool` logs and drops an idle client the server terminates (57P01 on restart, failover or `drop database ... with (force)`). A bare `pg.Pool` without an `error` listener crashes the process.
 - The API refuses to start unless `TOKEN_ENCRYPTION_KEY` is base64 of exactly 32 bytes (#17). docker-compose ships a dev-only default; self-hosters must override it (`openssl rand -base64 32`).
