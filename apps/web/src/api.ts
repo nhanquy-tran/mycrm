@@ -3,8 +3,11 @@ import type {
   AuditEventView,
   CompanyView,
   ContactView,
+  DealView,
   InvitationView,
   MeResponse,
+  PipelineStageView,
+  TaskView,
   WorkspaceRole,
 } from "@mycrm/shared";
 
@@ -19,6 +22,21 @@ export type ContactInput = {
   companyId?: string | null;
 };
 export type CompanyInput = { name?: string; domain?: string | null };
+export type DealInput = {
+  name?: string;
+  amount?: string | null;
+  stageId?: string | null;
+  companyId?: string | null;
+  contactId?: string | null;
+};
+export type TaskInput = {
+  title?: string;
+  dueAt?: string | null;
+  completedAt?: string | null;
+  dealId?: string | null;
+  contactId?: string | null;
+  companyId?: string | null;
+};
 
 export type RecordsApi = {
   listContacts: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<ContactView>>>;
@@ -29,6 +47,19 @@ export type RecordsApi = {
   getCompany: (id: string) => Promise<RecordsResult<CompanyView>>;
   createCompany: (input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
   updateCompany: (id: string, input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
+  listPipelineStages: () => Promise<RecordsResult<RecordsPage<PipelineStageView>>>;
+  listDeals: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<DealView>>>;
+  getDeal: (id: string) => Promise<RecordsResult<DealView>>;
+  createDeal: (input: DealInput) => Promise<RecordsResult<DealView>>;
+  updateDeal: (id: string, input: DealInput) => Promise<RecordsResult<DealView>>;
+  listTasks: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<TaskView>>>;
+  getTask: (id: string) => Promise<RecordsResult<TaskView>>;
+  createTask: (input: TaskInput) => Promise<RecordsResult<TaskView>>;
+  updateTask: (id: string, input: TaskInput) => Promise<RecordsResult<TaskView>>;
+};
+
+const notImplemented = (): never => {
+  throw new Error("not implemented");
 };
 
 const RECORDS_ERRORS: Record<number, string> = {
@@ -84,6 +115,15 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     getCompany: (id) => one<CompanyView>(url("companies", id), {}, [200]),
     createCompany: (input) => one<CompanyView>(url("companies"), send("POST", input), [201]),
     updateCompany: (id, input) => one<CompanyView>(url("companies", id), send("PATCH", input), [200]),
+    listPipelineStages: notImplemented,
+    listDeals: notImplemented,
+    getDeal: notImplemented,
+    createDeal: notImplemented,
+    updateDeal: notImplemented,
+    listTasks: notImplemented,
+    getTask: notImplemented,
+    createTask: notImplemented,
+    updateTask: notImplemented,
   };
 }
 

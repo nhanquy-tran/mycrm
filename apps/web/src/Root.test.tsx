@@ -136,6 +136,28 @@ describe("Root", () => {
 const REC_ID = "11111111-1111-4111-8111-111111111111";
 const REC_STAMP = "2026-12-01T00:00:00.000Z";
 
+const REC_DEAL = {
+  id: REC_ID,
+  name: "Expansion",
+  stageId: null,
+  companyId: null,
+  contactId: null,
+  amount: "1200.50",
+  createdAt: REC_STAMP,
+  updatedAt: REC_STAMP,
+};
+const REC_TASK = {
+  id: REC_ID,
+  title: "Call back",
+  dealId: REC_ID,
+  contactId: null,
+  companyId: null,
+  dueAt: null,
+  completedAt: null,
+  createdAt: REC_STAMP,
+  updatedAt: REC_STAMP,
+};
+
 function fakeRecords(): RecordsApi {
   const contact = {
     id: REC_ID,
@@ -158,8 +180,66 @@ function fakeRecords(): RecordsApi {
     getCompany: vi.fn(async () => ({ kind: "ok" as const, value: company })),
     createCompany: vi.fn(async () => ({ kind: "ok" as const, value: company })),
     updateCompany: vi.fn(async () => ({ kind: "ok" as const, value: company })),
+    listPipelineStages: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })),
+    listDeals: vi.fn(async () => ({ kind: "ok" as const, value: { items: [REC_DEAL], next: null } })),
+    getDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
+    createDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
+    updateDeal: vi.fn(async () => ({ kind: "ok" as const, value: REC_DEAL })),
+    listTasks: vi.fn(async () => ({ kind: "ok" as const, value: { items: [REC_TASK], next: null } })),
+    getTask: vi.fn(async () => ({ kind: "ok" as const, value: REC_TASK })),
+    createTask: vi.fn(async () => ({ kind: "ok" as const, value: REC_TASK })),
+    updateTask: vi.fn(async () => ({ kind: "ok" as const, value: REC_TASK })),
   };
 }
+
+describe("Root deals and tasks routes", () => {
+  it("REC-35 the header links and routes reach the deals and tasks pages", async () => {
+    const member = { ...acme, role: "member" as const };
+    const memberApi = () => fakeApi({ me: async () => ({ kind: "ok", me: member }) });
+    at("/");
+    render(<Root api={memberApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    const header = await screen.findByRole("banner");
+    expect(within(header).getByRole("link", { name: "Deals" }).getAttribute("href")).toBe("/deals");
+    expect(within(header).getByRole("link", { name: "Tasks" }).getAttribute("href")).toBe("/tasks");
+    cleanup();
+
+    at("/deals");
+    render(<Root api={memberApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Expansion")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    cleanup();
+
+    at("/tasks");
+    render(<Root api={memberApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Call back")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+  });
+
+  it("REC-35 a viewer reads but sees no create, edit or done controls", async () => {
+    const viewerApi = () => fakeApi();
+    at("/deals");
+    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Expansion")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^new/i })).toBeNull();
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Deals" })).toBeTruthy();
+    cleanup();
+
+    at(`/deals/${REC_ID}`);
+    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Expansion")).toBeTruthy();
+    expect(screen.getByText("1200.50")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /edit/i })).toBeNull();
+    cleanup();
+
+    at("/tasks");
+    render(<Root api={viewerApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("Call back")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^new/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /edit/i })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /done|reopen|complete/i })).toBeNull();
+  });
+});
 
 describe("Root records routes", () => {
   it("REC-14 the header links and routes reach the records pages", async () => {

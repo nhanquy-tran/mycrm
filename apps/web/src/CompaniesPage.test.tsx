@@ -39,6 +39,15 @@ function records(over: Partial<RecordsApi> = {}): RecordsApi {
     getCompany: vi.fn(async () => ({ kind: "ok" as const, value: company() })),
     createCompany: vi.fn(async () => ({ kind: "ok" as const, value: company({ id: ID2, name: "Globex" }) })),
     updateCompany: vi.fn(async () => ({ kind: "ok" as const, value: company() })),
+    listPipelineStages: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })),
+    listDeals: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })),
+    getDeal: vi.fn(async () => ({ kind: "not_found" as const })),
+    createDeal: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
+    updateDeal: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
+    listTasks: vi.fn(async () => ({ kind: "ok" as const, value: { items: [], next: null } })),
+    getTask: vi.fn(async () => ({ kind: "not_found" as const })),
+    createTask: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
+    updateTask: vi.fn(async () => ({ kind: "error" as const, message: "unused" })),
     ...over,
   };
 }
