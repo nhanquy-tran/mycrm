@@ -155,8 +155,47 @@ export type ViewsApi = {
 };
 
 export function createViewsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ViewsApi {
-  void fetchFn;
-  throw new Error("not implemented");
+  const errors: Record<number, string> = {
+    400: "Check the fields and try again.",
+    403: "Your role can't save views.",
+    409: "A view with this name already exists.",
+    503: "mycrm is unavailable right now. Please try again shortly.",
+  };
+  async function call<T>(path: string, init: RequestInit, ok: number, parse: (body: unknown) => T): Promise<RecordsResult<T>> {
+    try {
+      const res = await fetchFn(path, { credentials: "same-origin", ...init });
+      if (res.status === 404) return { kind: "not_found" };
+      if (res.status !== ok) return { kind: "error", message: errors[res.status] ?? "Something went wrong. Please try again." };
+      return { kind: "ok", value: parse(ok === 204 ? null : await res.json()) };
+    } catch {
+      return { kind: "error", message: "Something went wrong. Please try again." };
+    }
+  }
+  const page = <T>(key: string) => (body: unknown): RecordsPage<T> => {
+    const b = body as Record<string, unknown>;
+    const items = b[key];
+    if (!Array.isArray(items)) throw new Error("bad page");
+    return { items: items as T[], next: typeof b.next === "string" ? b.next : null };
+  };
+  return {
+    queryTable: (entity, filters, cursor) => {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(filters)) if (v !== undefined) params.set(k, v);
+      if (cursor) params.set("cursor", cursor);
+      const query = params.toString();
+      return call(`/api/records/table/${entity}${query ? `?${query}` : ""}`, {}, 200, page<TableRow>("rows"));
+    },
+    listViews: () => call("/api/records/views?limit=100", {}, 200, page<SavedViewView>("views")),
+    createView: (input) =>
+      call(
+        "/api/records/views",
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) },
+        201,
+        (body) => body as SavedViewView,
+      ),
+    deleteView: (id) => call(`/api/records/views/${encodeURIComponent(id)}`, { method: "DELETE" }, 204, () => null),
+    listPipelineStages: () => call("/api/records/pipeline-stages?limit=100", {}, 200, page<PipelineStageView>("stages")),
+  };
 }
 
 export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };

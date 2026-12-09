@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type pg from "pg";
-import type { CompanyView, ContactView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { withWorkspace } from "../workspaces";
 import { mountDeals } from "./deals";
 import { recordEdits } from "./edits";
+import { COMPANY_COLUMNS, CONTACT_COLUMNS, companyView, contactView } from "./helpers";
+import { mountViews } from "./views";
 import { mountNotes } from "./notes";
 import { mountStages } from "./stages";
 import { mountTasks } from "./tasks";
@@ -89,30 +90,6 @@ function parsePage(query: (k: string) => string | undefined): { limit: number; c
 
 type Row = Record<string, unknown> & { id: string; cursor_at: string };
 
-const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
-const orNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
-
-const contactView = (r: Row): ContactView => ({
-  id: r.id,
-  companyId: orNull(r.company_id),
-  firstName: String(r.first_name),
-  lastName: orNull(r.last_name),
-  email: orNull(r.email),
-  phone: orNull(r.phone),
-  title: orNull(r.title),
-  createdAt: iso(r.created_at),
-  updatedAt: iso(r.updated_at),
-});
-const companyView = (r: Row): CompanyView => ({
-  id: r.id,
-  name: String(r.name),
-  domain: orNull(r.domain),
-  createdAt: iso(r.created_at),
-  updatedAt: iso(r.updated_at),
-});
-
-const CONTACT_COLUMNS = "id, company_id, first_name, last_name, email, phone, title, created_at, updated_at, created_at::text as cursor_at";
-const COMPANY_COLUMNS = "id, name, domain, created_at, updated_at, created_at::text as cursor_at";
 
 export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -234,6 +211,7 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
   mount("companies", COMPANY_FIELDS, COMPANY_COLUMNS, companyView);
   mountStages(app, pool);
   mountDeals(app, pool);
+  mountViews(app, pool);
   mountTasks(app, pool);
   mountNotes(app, pool);
   mountTimeline(app, pgTimelineSources(pool));

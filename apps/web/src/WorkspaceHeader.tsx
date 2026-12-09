@@ -25,6 +25,7 @@ export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: 
         <a href="/deals">Deals</a>
         <a href="/pipeline">Pipeline</a>
         <a href="/tasks">Tasks</a>
+        <a href="/views">Views</a>
         {me.role === "admin" && <a href="/setup/pipeline">Pipeline setup</a>}
         {me.role === "admin" && <a href="/members">Members</a>}
         {me.role === "admin" && <a href="/audit">Audit log</a>}

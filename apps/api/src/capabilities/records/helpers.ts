@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type pg from "pg";
+import type { CompanyView, ContactView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { withWorkspace } from "../workspaces";
 import { recordEdits } from "./edits";
@@ -28,6 +29,28 @@ export type Row = Record<string, unknown> & { id: string };
 export const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
 export const orNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
 export const isoOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : iso(v));
+
+export const CONTACT_COLUMNS = "id, company_id, first_name, last_name, email, phone, title, created_at, updated_at, created_at::text as cursor_at";
+export const COMPANY_COLUMNS = "id, name, domain, created_at, updated_at, created_at::text as cursor_at";
+
+export const contactView = (r: Row): ContactView => ({
+  id: r.id,
+  companyId: orNull(r.company_id),
+  firstName: String(r.first_name),
+  lastName: orNull(r.last_name),
+  email: orNull(r.email),
+  phone: orNull(r.phone),
+  title: orNull(r.title),
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
+export const companyView = (r: Row): CompanyView => ({
+  id: r.id,
+  name: String(r.name),
+  domain: orNull(r.domain),
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
 
 type Kind = "text" | "uuid" | "int" | "amount" | "timestamp";
 export type Field = { column: string; keys: string[]; required?: boolean; notNull?: boolean; kind: Kind };

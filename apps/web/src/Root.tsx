@@ -5,6 +5,7 @@ import {
   createEvidenceApi,
   createInvitationsApi,
   createRecordsApi,
+  createViewsApi,
   type ApiClient,
   type EvidenceApi,
   type InvitationsApi,
@@ -22,6 +23,7 @@ import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
 import { PipelinePage } from "./PipelinePage";
 import { SignInPage } from "./SignInPage";
 import { TasksPage } from "./TasksPage";
+import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
 export type RootProps = {
@@ -39,6 +41,7 @@ type ShellState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; me:
 const defaultApi = createApiClient();
 const defaultInvitations = createInvitationsApi();
 const defaultRecords = createRecordsApi();
+const defaultViews = createViewsApi();
 const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
@@ -108,6 +111,7 @@ export function Root({
   api = defaultApi,
   invitations = defaultInvitations,
   records = defaultRecords,
+  views = defaultViews,
   evidence = defaultEvidence,
   onboarding = defaultOnboarding,
   navigate = defaultNavigate,
@@ -181,6 +185,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <TasksPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/views\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <ViewsPage role={me.role} views={views} />}
       </Shell>
     );
   }
