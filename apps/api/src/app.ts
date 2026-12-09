@@ -19,6 +19,8 @@ import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
+import { recordsRoutes } from "./capabilities/records";
+
 export type AppEnv = { Variables: { session: SessionContext } };
 
 export type Deps = {
@@ -61,6 +63,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.aiSettings) app.route("/", aiSettingsRoutes(deps.aiSettings));
+    app.route("/", recordsRoutes(deps.workspaces.pool));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);

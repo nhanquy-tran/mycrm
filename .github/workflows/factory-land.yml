@@ -1,7 +1,8 @@
 name: "Factory 11: auto-land"
 
 # Opt-in (features.auto_land): merges factory build PRs whose checks and AI review are green and that carry no
-# hold label. Needs the FACTORY_TOKEN secret.
+# hold label. Needs the FACTORY_TOKEN secret. No workflow-level concurrency: the reusable job has it, so the
+# many skipped runs (reviews skipped on label changes) do not cancel a waiting real one.
 on:
   workflow_run:
     workflows: ["Factory 4: AI review"]
@@ -9,10 +10,6 @@ on:
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
-
-concurrency:
-  group: factory-land
-  cancel-in-progress: false
 
 permissions:
   contents: write
