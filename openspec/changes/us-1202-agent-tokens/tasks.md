@@ -1,10 +1,10 @@
 # Tasks
 
 ## Database
-- [ ] Migration `NNNN_agent_tokens.sql`: table, RLS, grants, audit trigger, `agent_token_lookup`; isolation-harness fixture.
+- [ ] Migration `NNNN_agent_tokens.sql`: table, RLS (owner-or-admin select and update, self-only insert), grants, audit trigger, `agent_token_lookup`; isolation-harness fixture.
 
 ## API
-- [ ] `packages/shared`: `AgentScope`, `AgentTokenView`, agent actor `tokenId`.
+- [ ] `packages/shared`: `AgentScope`, `AgentTokenView`; `admit` actor variant `agent_token` with required `tokenId`.
 - [ ] `agent-surface`: create, list, revoke routes and `authenticateAgentToken`; `index.ts`; mount in `app.ts` and `main.ts`.
 - [ ] `decisions/admit.ts`: token checks before the level.
 
