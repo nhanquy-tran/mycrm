@@ -4,6 +4,7 @@ import {
   createApiClient,
   createBackfillApi,
   createAutonomyApi,
+  createBriefApi,
   createConnectionsApi,
   createEvidenceApi,
   createExclusionsApi,
@@ -15,6 +16,7 @@ import {
   type ApiClient,
   type BackfillApi,
   type AutonomyApi,
+  type BriefApi,
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
@@ -27,6 +29,7 @@ import {
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
 import { AutonomyPage } from "./AutonomyPage";
+import { BriefPage } from "./BriefPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ContactsPage } from "./ContactsPage";
@@ -51,6 +54,7 @@ export type RootProps = {
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   backfill?: BackfillApi;
+  brief?: BriefApi;
   firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
@@ -68,6 +72,7 @@ const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
 const defaultBackfill = createBackfillApi();
+const defaultBrief = createBriefApi();
 const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
 const defaultAutonomy = createAutonomyApi();
@@ -144,6 +149,7 @@ export function Root({
   onboarding = defaultOnboarding,
   connections = defaultConnections,
   backfill = defaultBackfill,
+  brief = defaultBrief,
   firstValue = defaultFirstValue,
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
@@ -158,11 +164,7 @@ export function Root({
   if (location.path === "/") {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => (
-          <section className="page">
-            <h1>Welcome to {me.workspace.name}</h1>
-          </section>
-        )}
+        {() => <BriefPage brief={brief} navigate={navigate} />}
       </Shell>
     );
   }

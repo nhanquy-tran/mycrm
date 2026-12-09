@@ -6,6 +6,7 @@ import type {
   AutonomySettingView,
   AuditEventView,
   BackfillProgress,
+  BriefView,
   FirstValueView,
   CompanyView,
   ContactView,
@@ -485,6 +486,28 @@ export function createBackfillApi(fetchFn: typeof fetch = (...args) => fetch(...
     }
   };
   return { start: () => call("POST"), get: () => call("GET") };
+}
+
+export type BriefResult = { kind: "ok"; value: BriefView } | { kind: "unauthenticated" } | { kind: "unavailable" };
+export type BriefApi = { get: () => Promise<BriefResult> };
+
+export function createBriefApi(fetchFn: typeof fetch = (...args) => fetch(...args)): BriefApi {
+  return {
+    get: async (): Promise<BriefResult> => {
+      try {
+        const res = await fetchFn("/api/briefs/today", { credentials: "same-origin" });
+        if (res.status === 401) return { kind: "unauthenticated" };
+        if (!res.ok) return { kind: "unavailable" };
+        const body = (await res.json()) as Partial<BriefView> | null;
+        if (!body || !Array.isArray(body.tasks) || !Array.isArray(body.atRisk) || typeof body.truncated !== "boolean") {
+          return { kind: "unavailable" };
+        }
+        return { kind: "ok", value: body as BriefView };
+      } catch {
+        return { kind: "unavailable" };
+      }
+    },
+  };
 }
 
 const CONNECTIONS_UNAVAILABLE ="mycrm is unavailable right now. Please try again shortly.";
