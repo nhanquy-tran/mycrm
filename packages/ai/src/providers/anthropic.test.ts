@@ -35,7 +35,8 @@ describe("AIR-11 request contract", () => {
     const p = createAnthropicProvider({ apiKey: "test-key", fetch: fn, prices: testPrices });
     await p.complete(req({ system: "S", user: "<data>x</data>" }));
     expect(seen).toHaveLength(1);
-    const s = seen[0]!;
+    const s = seen[0];
+    if (!s) throw new Error("no request seen");
     expect(s.method).toBe("POST");
     expect(s.url).toBe("https://api.anthropic.com/v1/messages");
     expect(s.headers).toMatchObject({

@@ -22,11 +22,11 @@ describe("AIR-17 router end to end", () => {
       provider: "anthropic",
       model: "claude-haiku-5-5",
     });
-    // 200x1 + 40x5 + 1800x0.1 + 0 = 200 + 200 + 180 = 580
+    // 2000 prompt tokens exceed the 1000 threshold, so long rates: 200x2 + 40x10 + 1800x0.2 = 1160
     expect(rec.finishes[0]?.outcome).toMatchObject({
       result: "ok",
       usage: { inputTokens: 200, outputTokens: 40, cacheReadTokens: 1800, cacheWriteTokens: 0 },
-      costMicroUsd: 580,
+      costMicroUsd: 1160,
     });
   });
 });
