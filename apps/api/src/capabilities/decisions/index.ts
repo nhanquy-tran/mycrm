@@ -7,5 +7,7 @@ export { createProposal, registerHandler, StaleProposalError } from "./proposals
 export type { ProposalInput, ProposalHandler, StoredProposal } from "./proposals";
 export { proposeSendMail, sendMailHandler } from "./send-mail";
 export type { SendMailInput, SendMailResult, SendMailError, SendMailDeps } from "./send-mail";
+export { guardRecipients } from "./recipient-guard";
+export type { RecipientGuardDeps } from "./recipient-guard";
 export { registerUndo, recordDone, UndoConflict } from "./undo";
 export type { UndoFunction, DoneInput } from "./undo";

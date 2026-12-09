@@ -4,6 +4,7 @@ import { createPool, ping } from "@mycrm/db";
 import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
+import { recordRefusedSend } from "./capabilities/audit";
 import { mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
@@ -56,7 +57,7 @@ const briefs = { pool, ai };
 const ask = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
-registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
+registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails, recordRefusedSend: (ws, actor, reason) => recordRefusedSend(pool, ws, actor, reason) }));
 registerFactHandler();
 serve({
   fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, customisation }).fetch,

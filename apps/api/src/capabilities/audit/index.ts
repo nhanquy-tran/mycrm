@@ -1,10 +1,15 @@
 import { Hono } from "hono";
 import type pg from "pg";
-import type { ActorKind, AuditEventView } from "@mycrm/shared";
+import type { Actor, ActorKind, AuditEventView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { requireRole, withAppRole, withWorkspace, type SessionConfig } from "../workspaces";
 
 export { listRowChanges } from "./row-changes";
+
+export async function recordRefusedSend(pool: pg.Pool, workspaceId: string, actor: Actor, reason: string): Promise<void> {
+  void [pool, workspaceId, actor, reason];
+  throw new Error("not implemented");
+}
 
 export type AuditQuery = {
   actorKind?: ActorKind;

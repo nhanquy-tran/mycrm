@@ -23,6 +23,7 @@ const deps: SendMailDeps = {
   contactEmails: async (c, emails) =>
     (await c.query<{ e: string }>("select distinct lower(btrim(email)) as e from contacts where lower(btrim(email)) = any($1)", [emails]))
       .rows.map((r) => r.e),
+  recordRefusedSend: async () => undefined,
 };
 
 type Outbox = { id: string; status: string; subject: string | null; body: string | null; from_user_id: string | null; proposal_id: string };

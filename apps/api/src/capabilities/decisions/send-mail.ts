@@ -19,6 +19,7 @@ export type SendMailResult = { ok: true; proposalId: string } | { ok: false; err
 export type SendMailDeps = {
   hasScope: (client: pg.PoolClient, userId: string, scope: string) => Promise<boolean>;
   contactEmails: (client: pg.PoolClient, emails: string[]) => Promise<string[]>;
+  recordRefusedSend: (workspaceId: string, actor: Actor, reason: string) => Promise<void>;
 };
 
 export type ProposeSendMail = (client: pg.PoolClient, input: SendMailInput, deps: SendMailDeps) => Promise<SendMailResult>;
