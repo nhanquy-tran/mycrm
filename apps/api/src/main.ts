@@ -39,8 +39,9 @@ const connections = {
 const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
 const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey });
 const onboarding = { pool, ai };
+const briefs = { pool, ai };
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, aiSettings, onboarding }).fetch,
+  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, aiSettings, onboarding, briefs }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);
