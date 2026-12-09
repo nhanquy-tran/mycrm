@@ -90,7 +90,7 @@ const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultCustomisation = createCustomisationApi();
 const defaultProposals = createProposalsApi();
-const defaultNavigate =(path: string) => window.location.assign(path);
+const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
   api,
@@ -293,7 +293,7 @@ export function Root({
       </Shell>
     );
   }
-  const invite =/^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
+  const invite = /^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
   const [, rawWorkspace, rawToken] = invite ?? [];
   if (rawWorkspace !== undefined && rawToken !== undefined) {
     try {

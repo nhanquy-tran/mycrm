@@ -277,6 +277,11 @@ The web proposals client SHALL call `GET /api/proposals?status=pending` with an 
 - **WHEN** the page loads
 - **THEN** it shows "Nothing waiting for you." and no approve or reject button (test: `apps/web/src/InboxPage.test.tsx`)
 
+#### Scenario: DEC-41 the empty state waits for the last page
+- **GIVEN** a member and a client answering an empty first page with a cursor, then a page of one proposal with a cursor, then a page of one proposal with no cursor
+- **WHEN** the page loads, and the member approves the only loaded row
+- **THEN** the next page loads by itself without "Nothing waiting for you.", and after the approval empties the list the following page loads by itself with the cursor; "Nothing waiting for you." shows only when no cursor is left (test: `apps/web/src/InboxPage.test.tsx`)
+
 ### Requirement: DEC-42 The class filter narrows the loaded rows and their selection
 The page SHALL filter the loaded rows by action class in the browser, and changing the filter MUST clear the selection of every row it hides.
 

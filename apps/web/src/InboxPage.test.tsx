@@ -85,6 +85,34 @@ describe("InboxPage", () => {
     expect(screen.queryByRole("button", { name: /Approve selected|Reject selected/ })).toBeNull();
   });
 
+  it("DEC-41 the empty state waits for the last page", async () => {
+    const list = vi
+      .fn<ProposalsApi["list"]>()
+      .mockResolvedValueOnce(ok([], "c1"))
+      .mockResolvedValueOnce(ok([proposal("a1")], "c2"))
+      .mockResolvedValueOnce(ok([proposal("a2")]));
+    const decide = vi
+      .fn<ProposalsApi["decide"]>()
+      .mockResolvedValueOnce(decided(["a1", "done"]))
+      .mockResolvedValueOnce(decided(["a2", "done"]));
+    page(client({ list, decide }));
+    await screen.findByText("Summary a1");
+    expect(screen.queryByText("Nothing waiting for you.")).toBeNull();
+    expect(list.mock.calls[1]?.[0]).toEqual(expect.objectContaining({ cursor: "c1" }));
+
+    fireEvent.click(button("Select all shown"));
+    fireEvent.click(button("Approve selected"));
+    await screen.findByText("Summary a2");
+    expect(screen.queryByText("Nothing waiting for you.")).toBeNull();
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(list.mock.calls[2]?.[0]).toEqual(expect.objectContaining({ cursor: "c2" }));
+
+    fireEvent.click(button("Select all shown"));
+    fireEvent.click(button("Approve selected"));
+    await screen.findByText("Nothing waiting for you.");
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
   it("DEC-42 filtering hides rows and drops their selection", async () => {
     const decide = vi.fn(async () => decided(["m1", "done"]));
     const list = vi.fn(async () =>

@@ -46,9 +46,15 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
   const [rowMessages, setRowMessages] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
 
+  const generation = useRef(0);
+
   const load = useCallback(async () => {
+    const run = ++generation.current;
     setState("loading");
+    setLoadingMore(false);
+    setMoreFailed(false);
     const r = await proposals.list({ limit: 50 });
+    if (run !== generation.current) return;
     if (r.kind === "ok") {
       setRows(r.rows);
       setNext(r.next);
@@ -58,32 +64,40 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
     }
   }, [proposals]);
 
+  const loadMore = useCallback(
+    async (cursor: string) => {
+      const run = generation.current;
+      setLoadingMore(true);
+      setMoreFailed(false);
+      const r = await proposals.list({ cursor, limit: 50 });
+      if (run !== generation.current) return;
+      setLoadingMore(false);
+      if (r.kind !== "ok") {
+        setMoreFailed(true);
+        return;
+      }
+      setRows((cur) => {
+        const have = new Set(cur.map((x) => x.id));
+        return [...cur, ...r.rows.filter((x) => !have.has(x.id))];
+      });
+      setNext(r.next);
+    },
+    [proposals],
+  );
+
   useEffect(() => {
     if (allowed) void load();
   }, [allowed, load]);
+
+  useEffect(() => {
+    if (state === "ready" && rows.length === 0 && next && !loadingMore && !moreFailed) void loadMore(next);
+  }, [state, rows.length, next, loadingMore, moreFailed, loadMore]);
 
   if (!allowed) return <p className="page muted">Only members and admins can review proposals.</p>;
 
   const shown = filter === "all" ? rows : rows.filter((r) => r.actionClass === filter);
   const count = selected.size;
   const tooMany = count > MAX_BATCH;
-
-  const loadMore = async () => {
-    if (!next) return;
-    setLoadingMore(true);
-    setMoreFailed(false);
-    const r = await proposals.list({ cursor: next, limit: 50 });
-    setLoadingMore(false);
-    if (r.kind !== "ok") {
-      setMoreFailed(true);
-      return;
-    }
-    setRows((cur) => {
-      const have = new Set(cur.map((x) => x.id));
-      return [...cur, ...r.rows.filter((x) => !have.has(x.id))];
-    });
-    setNext(r.next);
-  };
 
   const changeFilter = (value: string) => {
     setFilter(value);
@@ -156,7 +170,14 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
       </div>
     );
   }
-  if (rows.length === 0) {
+  if (rows.length === 0 && next && !moreFailed) {
+    return (
+      <p className="page muted" role="status">
+        Loading…
+      </p>
+    );
+  }
+  if (rows.length === 0 && !next) {
     return (
       <section className="page">
         <h1>Inbox</h1>
@@ -243,7 +264,7 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
         </p>
       )}
       {next && (
-        <button type="button" className="button secondary" disabled={loadingMore} onClick={() => void loadMore()}>
+        <button type="button" className="button secondary" disabled={loadingMore} onClick={() => void loadMore(next)}>
           Load more
         </button>
       )}
