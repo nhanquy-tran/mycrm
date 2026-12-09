@@ -21,7 +21,7 @@ const view = (actionClass: ActionClass, stored: AutonomyLevel | undefined): Auto
 export function decisionsRoutes(pool: pg.Pool): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
-  app.get("/settings/autonomy", requireRole("admin"), async (c) => {
+  app.get("/settings/autonomy", requireRole("viewer"), async (c) => {
     const session = c.get("session");
     try {
       const rows = await withWorkspace(
