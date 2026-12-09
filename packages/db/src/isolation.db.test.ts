@@ -88,6 +88,15 @@ const fixtures: IsolationFixtures = {
     ]);
     return r.rows[0]?.id;
   },
+  capture_items: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into capture_items (workspace_id, source_id, sender) values ($1, $2, 'iso@t.test') returning id",
+      [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
   contacts: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>("insert into contacts (workspace_id, first_name) values ($1, 'Isolation') returning id", [
