@@ -10,6 +10,7 @@ async function inTransaction<T>(
   fn: (client: pg.PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+  let rollbackError: Error | undefined;
   try {
     await client.query("begin");
     await client.query("set local role mycrm_app");
@@ -17,17 +18,20 @@ async function inTransaction<T>(
       await client.query("select set_config('app.workspace_id', $1, true)", [workspaceId]);
     }
     const result = await fn(client);
-    await client.query("commit");
+    const committed = await client.query("commit");
+    if (committed?.command === "ROLLBACK") throw new Error("transaction was rolled back at commit");
     return result;
   } catch (err) {
     try {
       await client.query("rollback");
-    } catch {
-      // the original error is the one to report
+    } catch (rbErr) {
+      rollbackError = rbErr instanceof Error ? rbErr : new Error("rollback failed");
     }
     throw err;
   } finally {
-    client.release();
+    // a truthy argument makes the pool destroy a client that may still be in a transaction
+    if (rollbackError) client.release(rollbackError);
+    else client.release();
   }
 }
 
