@@ -5,12 +5,18 @@ Ask answers a member's plain-words question from the workspace's own records, fa
 ## ADDED Requirements
 
 ### Requirement: ASK-01 Retrieval searches records, facts, notes and released mail
-`retrieve` SHALL return hits from contacts, companies, deals, notes, facts and released mail whose text matches the question by full-text search, ranked, at most 12 overall, and SHALL NOT return held mail.
+`retrieve` SHALL return hits from contacts, companies, deals, notes, active facts and released mail whose text matches the question by full-text search, ranked, at most 8 per source search and at most 12 overall. It SHALL NOT return held mail, a retired fact, or released mail whose sender matches an `address` or `domain` capture exclusion rule of the workspace.
 
-#### Scenario: ASK-01 each source kind is found and held mail is not
-- **GIVEN** a note, a fact and a released mail that mention "renewal", and a held mail that mentions it too
+#### Scenario: ASK-01 each source kind is found and held, excluded and retired items are not
+- **GIVEN** a note, an active fact and a released mail that mention "renewal", and also a held mail, a retired fact (`retired_at` set after a contradicting fact replaced it) and a released mail from a sender whose domain has a `domain` exclusion rule, all mentioning "renewal"
 - **WHEN** `retrieve` runs for "renewal"
-- **THEN** the hits are the note, the fact and the released mail, and not the held mail
+- **THEN** the hits are the note, the active fact and the released mail, and not the held mail, the retired fact or the excluded sender's mail
+- Test: `apps/api/src/capabilities/ask/retrieve.db.test.ts`
+
+#### Scenario: ASK-01 each search returns at most 8 and retrieval at most 12
+- **GIVEN** 10 notes, 10 active facts and 10 released mails that each mention "renewal"
+- **WHEN** `retrieve` runs for "renewal"
+- **THEN** at most 8 hits come from each source search, and 12 hits are returned in total, ordered by rank
 - Test: `apps/api/src/capabilities/ask/retrieve.db.test.ts`
 
 ### Requirement: ASK-02 Retrieval never crosses workspaces
@@ -73,13 +79,19 @@ The prompt SHALL wrap each hit as data, truncate it to 400 characters and SHALL 
 - **THEN** the first three answer 400 `invalid_question` and the last answers 401
 - Test: `apps/api/src/capabilities/ask/routes.test.ts`
 
-### Requirement: ASK-08 Failures fail closed with 503
-`POST /ask` SHALL answer 503 `ask_unavailable` when a search fails or the router returns any error, and SHALL NOT return an unchecked answer.
+### Requirement: ASK-08 Unadmitted reads and failures fail closed
+`POST /ask` SHALL admit the read through `admit` with class `read` for an agent actor before any search or model call. It SHALL answer 403 `ask_not_allowed` when admission returns `propose` or `refuse` for the level, and 503 `ask_unavailable` when admission is refused as `unavailable` or `workspace_mismatch`, when a search fails, or when the router returns any error or refusal. In none of these cases SHALL it search, call the router after the failure, or return an unchecked answer.
 
-#### Scenario: ASK-08 a search failure and a router failure are 503
-- **GIVEN** one run where a search throws and one where the router returns `cap_reached`
+#### Scenario: ASK-08 a workspace with reads off gets 403 without a search or model call
+- **GIVEN** a workspace whose `read` level is `off`, a matching note, and a fake router
 - **WHEN** a member posts a question
-- **THEN** both answer 503 `ask_unavailable` with no answer text
+- **THEN** the answer is 403 `ask_not_allowed` with no answer text, and neither a search nor the router was called
+- Test: `apps/api/src/capabilities/ask/routes.test.ts`
+
+#### Scenario: ASK-08 a search, router or admission failure is 503
+- **GIVEN** one run where a search throws, one where the router returns `cap_reached`, and one where admission returns refuse `unavailable`
+- **WHEN** a member posts a question
+- **THEN** all three answer 503 `ask_unavailable` with no answer text
 - Test: `apps/api/src/capabilities/ask/routes.test.ts`
 
 ### Requirement: ASK-09 A member gets a cited answer end to end
