@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
 import {
+  assertRoleDeclarations,
+  sessionAndRole,
   googleRoutes,
   workspaceRoutes,
   type GoogleDeps,
@@ -20,6 +22,7 @@ export type Deps = {
 
 export function createApp(deps: Deps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  if (deps.workspaces) app.use("*", sessionAndRole(deps.workspaces.pool, deps.workspaces.session));
   app.get("/healthz", (c) => c.json({ status: "ok" }));
   app.get("/readyz", async (c) => {
     const checks: HealthStatus["checks"] = { db: (await deps.dbReady()) ? "ok" : "fail" };
@@ -30,5 +33,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", workspaceRoutes(deps.workspaces.pool, deps.workspaces.session));
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google));
   }
+  deps.routes?.(app);
+  assertRoleDeclarations(app);
   return app;
 }
