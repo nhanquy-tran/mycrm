@@ -9,3 +9,6 @@ Status: accepted (lead, 2026-12-09; from the #17 spec)
 - Disconnecting deletes the row after revoking the token at the provider.
 - Key rotation: each ciphertext carries a key version prefix; a new key adds a version, and a re-encryption job moves old rows.
 - One helper (`packages/shared/src/secrets/`) does all of this; no other code calls the cipher.
+
+## Amendment (2026-12-10, lead, #298)
+HubSpot private app tokens cannot be revoked through HubSpot's API. Disconnecting a HubSpot connection deletes the row locally, answers `revokedAtProvider: false`, and tells the admin to deactivate the token in HubSpot. Providers with a revoke API still revoke before delete.
