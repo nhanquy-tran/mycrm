@@ -1,0 +1,35 @@
+Depends on: #177, #169, #174
+Touches: memory, apps/api/src/capabilities/memory/index.ts, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/package.json, apps/worker/src/main.ts, packages/db/src/isolation.db.test.ts
+
+Story: US-0805
+Feature: F-08
+Requirement IDs: MEM-50..59
+Implements #178
+
+# Weekly "what I learned" review proposes playbook changes for approval
+
+## Why
+
+US-0805: an owner wants memory to improve itself under their control. ADR-0006 lets the AI propose playbook changes but applies them only after a person approves. #177 stores the playbook, #174 extracts the week's facts and #169 holds proposals. This item reads the week's facts and the current playbook, asks the router (mid tier) for playbook changes, and stores each as a `settings` proposal.
+
+## What changes
+
+- Migration `packages/db/migrations/NNNN_memory_reviews.sql` (`NNNN` = next free number on main): table `memory_reviews` (owner: memory), one row per workspace and week.
+- Router task `memory.review` (mid tier, non-essential, autonomy `settings`) declared in memory.
+- `runPlaybookReview` (exported by memory): gathers facts and playbook, runs the task, validates the output, and stores one proposal per change with `createProposal`.
+- `runPlaybookReviewTick` (exported by memory): the weekly job, called from the worker.
+- `playbookReviewRoutes`: `POST /playbook/review` (admin, "run now").
+- `registerPlaybookHandler` (exported by memory, called once at API start-up): the `settings` approval handler, dispatching on `payload.kind` `memory.playbook`; on approval it writes a new playbook version through #177's `savePlaybookSection`.
+
+## Out of scope
+
+- A page or button (the API route is the whole "run now"); proposals show in the decision inbox (#170) as they are.
+- Changes to anything but the three playbook sections; facts are never changed by the review.
+- Reviewing facts older than 7 days, backfills, a per-workspace schedule or hour.
+- Editing `docs/` (see `NOTES.md`).
+
+## Impact
+
+- New: migration, `memory/review*.ts` and tests, recorded fixtures for the fake provider, one isolation-harness fixture.
+- Edited: the files named in `Touches` (`apps/api/package.json` gains the `./memory` export for the worker).
+- No new dependency; ADR-0004, 0005, 0006, 0007, 0010 followed; no new ADR.
