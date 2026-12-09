@@ -8,9 +8,9 @@
 
 ## 2. Web (`apps/web/src/`)
 
-- [ ] 2.1 `auditEvents(query)` in `api.ts` using `AuditEventView` from `@mycrm/shared`.
-- [ ] 2.2 `AuditPage.tsx`: filter bar, table, load more, states.
-- [ ] 2.3 `Root.tsx` route `/audit`; "Audit log" link for admins in `WorkspaceHeader.tsx`; `.table` rule in `styles.css`.
+- [x] 2.1 `auditEvents(query)` in `api.ts` using `AuditEventView` from `@mycrm/shared`.
+- [x] 2.2 `AuditPage.tsx`: filter bar, table, load more, states.
+- [x] 2.3 `Root.tsx` route `/audit`; "Audit log" link for admins in `WorkspaceHeader.tsx`; `.table` rule in `styles.css`.
 
 ## 3. Finish
 

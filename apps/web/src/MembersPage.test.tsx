@@ -13,6 +13,7 @@ const meAs = (role: WorkspaceRole): MeResponse => ({
 const api = (role: WorkspaceRole): ApiClient => ({
   me: vi.fn(async () => ({ kind: "ok" as const, me: meAs(role) })),
   signOut: vi.fn(async () => true),
+  auditEvents: vi.fn(async () => ({ kind: "error" as const })),
 });
 
 const existing: InvitationView = {
