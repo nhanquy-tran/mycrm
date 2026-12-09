@@ -1,20 +1,25 @@
 ## ADDED Requirements
 
 ### Requirement: CAP-60 Held workspaces are listed by id only
-`list_held_workspaces()` SHALL return the id of each workspace that has at least one item with status `held` and `kind` null, once each, and nothing else. It MUST be executable by `mycrm_app` and not by `public`.
+`list_held_workspaces()` SHALL return the id of each workspace that has at least one retryable item (status `held`, `kind` null, and `held_reason` null or any value other than the final verdicts `sender`, `thread` and `input_invalid`), once each, and nothing else. It MUST be executable by `mycrm_app` and not by `public`.
 
 #### Scenario: CAP-60 only workspaces with unclassified held items are returned as ids
-- **GIVEN** workspace A with a held unclassified item, B with two, C with only a released item and a held item of kind `personal`
+- **GIVEN** workspace A with a held unclassified item, B with two, C with only a released item and a held item of kind `personal`, and D with only an item held with `held_reason` `sender`
 - **WHEN** `listHeldWorkspaces` runs as `mycrm_app` with no workspace set
 - **THEN** it returns exactly the ids of A and B, once each, and a role other than `mycrm_app` has no execute right on the function
 
 ### Requirement: CAP-61 A workspace's held items are listed oldest first, within a limit
-`listHeldSourceIds` SHALL return, inside the given workspace's context, the source ids of items with status `held` and `kind` null, oldest `received_at` first, at most the limit.
+`listHeldSourceIds` SHALL return, inside the given workspace's context, the source ids of retryable items, oldest `received_at` first, at most the limit. A retryable item has status `held`, `kind` null, and `held_reason` null or an outage reason (`provider_error`, `invalid_output`, `cap_reached` or any other router error). Items held with the final verdicts `sender`, `thread` or `input_invalid` MUST NOT be listed, so they never fill a batch.
 
 #### Scenario: CAP-61 the list is scoped, ordered and limited
 - **GIVEN** workspace A with three held unclassified items received at different times, a released item and a `personal` item, and workspace B with a held item
 - **WHEN** `listHeldSourceIds` runs for A with limit 2
 - **THEN** it returns the two oldest unclassified source ids in order, and none of B's, the released item's or the `personal` item's
+
+#### Scenario: CAP-61 items held by a final verdict are not listed
+- **GIVEN** workspace A with, oldest first, an item held with `held_reason` `sender`, one with `thread`, one with `input_invalid`, one with `provider_error`, one with `cap_reached` and one never processed (`held_reason` null)
+- **WHEN** `listHeldSourceIds` runs for A with limit 50
+- **THEN** it returns exactly the `provider_error`, `cap_reached` and never-processed source ids, in that order
 
 ### Requirement: CAP-62 The release tick processes every held item through the classifier
 `runReleaseTick` SHALL, for each held workspace, call `processHeldItem` for each listed item with the router, so business mail is released and personal or internal mail stays held with its kind.
@@ -49,12 +54,12 @@ If `list_held_workspaces()` fails, `runReleaseTick` SHALL resolve without callin
 - **THEN** it resolves, `processHeldItem` was never called, and one error was reported
 
 ### Requirement: CAP-66 A tick processes a bounded batch per workspace
-`runReleaseTick` SHALL process at most 50 items per workspace per run, oldest first; the rest MUST stay held and unclassified for the next run.
+`runReleaseTick` SHALL process at most 50 retryable items per workspace per run, oldest first; the rest MUST stay held and unclassified for the next run, and items held by a final verdict MUST NOT take a place in the batch.
 
 #### Scenario: CAP-66 sixty held items take two ticks
-- **GIVEN** 60 held unclassified items in workspace A and a router that allows both checks and classifies `business`
+- **GIVEN** 60 held unclassified items in workspace A, 50 older items held with `held_reason` `sender`, and a router that allows both checks and classifies `business`
 - **WHEN** `runReleaseTick` runs twice
-- **THEN** after the first run the 50 oldest are `released` and 10 are `held`, and after the second all 60 are `released`
+- **THEN** after the first run the 50 oldest are `released` and 10 are `held`, and after the second all 60 are `released`, and no model call was made for a `sender`-held item
 
 ### Requirement: CAP-67 The worker releases after each sync and never overlaps
 The worker tick SHALL run the sync, then the release step, in that order; a failing sync MUST NOT skip the release; a tick that starts while the previous one is still running MUST be skipped.

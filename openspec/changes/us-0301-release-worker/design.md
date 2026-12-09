@@ -5,16 +5,17 @@
 - **The issue says "apps/api/src/worker entry"; the worker is `apps/worker/src/main.ts`.** Build there, importing capture through `@mycrm/api/capture` (the subpath export #72 adds; the build starts after #72 merges, so it exists).
 - **Never call a model in the sync.** #72's sync keeps its rejecting router stand-in for `insertHeldItem`. Release builds its own store with the real router; the two stay separate.
 - **Real router, fail closed.** `createCaptureRouter` wraps `createPlatformRouter({ inWorkspace, env, fetch, encryptionKey })`. With no `ANTHROPIC_API_KEY` and no workspace setting, the router answers `provider_error` and `processHeldItem` keeps the item held. No SDK import outside `packages/ai` (ADR-0007).
-- **Order in a tick:** sync, then release, via `runOnce` (sequential; one job's failure does not stop the next). Release also runs when sync is off (no Google credentials), because items may already be held. The existing in-flight flag skips an overlapping tick.
-- **Items are processed one at a time, oldest first, at most 50 per workspace per tick**; the rest wait for the next tick. Items held by an outage have `kind` null and are retried every tick (CAP-07); an outage or cap answer is a cheap refusal. Personal and internal items have `kind` set and are never listed (CAP-34).
+- **Order in a tick:** sync, then release, via `runOnce` (sequential; one job's failure does not stop the next). Release also runs when sync is off (no Google credentials), because items may already be held. The in-flight flag that #72 adds to the worker skips an overlapping tick; main's worker has no such flag today, so the build starts only after #72's code is merged, not just its spec.
+- **Items are processed one at a time, oldest first, at most 50 per workspace per tick**; the rest wait for the next tick. Only retryable items are listed: `status = 'held' and kind is null and (held_reason is null or held_reason not in ('sender', 'thread', 'input_invalid'))`. Items held by an outage or any other router error keep `kind` null and are retried every tick (CAP-07); an outage or cap answer is a cheap refusal. Items held by a final verdict (`sender`, `thread`) or by input the router rejects (`input_invalid`, the same every time for the same row) also keep `kind` null, so without this filter they would fill every batch, spend model calls each tick and starve newer mail (CAP-61, CAP-66). It is a deny list on purpose: an unknown router error stays retryable rather than stranded. Personal and internal items have `kind` set and are never listed (CAP-34).
 - **Guard and idempotency are already in `processHeldItem`** (`where status = 'held' and kind is null`); a repeat or a race cannot release twice. Null subject or snippet is handled by CAP-09.
 - **No HTTP route** is added, so there are no new status codes and no user input to validate.
 - **Errors logged by the worker** carry the workspace id, source id and error code only; never subject, snippet or sender (privacy ADR, CLAUDE.md rule 6).
-- **Listing is a batch, not an API list**: oldest first with a fixed limit and no cursor, because each processed item leaves the list (released or kind set) or is retried on purpose.
+- **Listing is a batch, not an API list**: oldest first with a fixed limit and no cursor, because each processed item leaves the list (released, kind set, or held by a final verdict) or is retried on purpose.
 
 ## Data model
 
-- No new table. `list_held_workspaces()` (`-- owner: capture`): `language sql stable security definer set search_path = ''`, `returns setof uuid`, `select distinct workspace_id from public.capture_items where status = 'held' and kind is null order by workspace_id`; `revoke execute ... from public`; `grant execute ... to mycrm_app`. Same pattern as `session_lookup` (0003). It returns ids only, no mail text. Platform-notes caveat: it bypasses forced RLS only while the function owner is a superuser or has bypassrls (until hosting gate #30).
+- No new table. `list_held_workspaces()` (`-- owner: capture`): `language sql stable security definer set search_path = ''`, `returns setof uuid`, `select distinct workspace_id from public.capture_items where` the retryable predicate above `order by workspace_id`; `revoke execute ... from public`; `grant execute ... to mycrm_app`. Same pattern as `session_lookup` (0003). It returns ids only, no mail text. Platform-notes caveat: it bypasses forced RLS only while the function owner is a superuser or has bypassrls (until hosting gate #30); CAP-60's test runs as `mycrm_app`.
+- New partial index in the same migration (0016 is already applied, so its index is left as is): `capture_items_retryable_held_idx on capture_items (workspace_id, received_at) where` the retryable predicate. It serves both the function and the per-workspace list, so final-verdict rows are never scanned.
 - RLS, grants, audit, retention and existing rows on `capture_items`: unchanged. The worker connects as `mycrm_app`; every item read and write runs in the item's workspace context.
 - No new stored or logged data, so no new ADR.
 
@@ -22,7 +23,7 @@
 
 - Read: a workspace's held items are read only inside that workspace's context (`capture_items` select policy); `list_held_workspaces()` exposes workspace ids only.
 - Write: unchanged; `processHeldItem` writes as the `system` actor in the item's workspace.
-- Filter: `workspace_id = $1 and status = 'held' and kind is null`, served by `capture_items_unclassified_held_idx`.
+- Filter: `workspace_id = $1` plus the retryable predicate, served by the new partial index.
 - Volume: the function returns one uuid per workspace with a backlog (bounded by workspace count, aggregated in SQL by `distinct`); item reads are limited to 50 per workspace.
 - Access columns: none new.
 
@@ -39,6 +40,8 @@
 - Worker crash mid-item: the item is still held and unclassified; retried next tick.
 
 ## Alternatives
+
+- Retry final-verdict items with a delay (order by last attempt): rejected, it needs a new column and still spends model calls on mail whose verdict will not change; re-checking after exclusion rules change is a separate story.
 
 - A per-workspace loop over `workspaces`: rejected, it needs the same cross-tenant list; the id-only function is the smallest one.
 - Release inside the sync right after `insertHeldItem`: rejected, it couples sync to a model call and the cost gate.

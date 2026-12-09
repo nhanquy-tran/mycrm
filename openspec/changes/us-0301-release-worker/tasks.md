@@ -4,7 +4,7 @@
 - [ ] `apps/worker/src/release.test.ts` (CAP-67)
 
 ## Database
-- [ ] Migration `NNNN_capture_held_workspaces.sql` (next free number on main) with `list_held_workspaces()`
+- [ ] Migration `NNNN_capture_held_workspaces.sql` (next free number on main) with `list_held_workspaces()` and the retryable partial index
 
 ## Capture
 - [ ] `listHeldSourceIds` in `capture/store.ts`; `listHeldWorkspaces`, `runReleaseTick`, `createCaptureRouter` in `capture/release.ts`; export through `capture/index.ts`
