@@ -7,7 +7,7 @@
 
 ## 2. Database
 
-- [ ] 2.1 `packages/db/migrations/NNNN_review_items.sql` (next free number on main): table, constraints, unique key, indexes, RLS, grants, audit trigger, and `create or replace function evidence_delete_for_record()` adding the `review_items` delete (design, Data model; #96 must be on main first).
+- [ ] 2.1 `packages/db/migrations/NNNN_review_items.sql` (next free number on main): table, constraints, unique key, indexes, RLS, grants, audit trigger, and `create or replace function evidence_delete_for_record()` adding the `review_items` delete (design, Data model; #96 and #65 must be on main first; keep every existing delete in the function).
 
 ## 3. Evidence capability
 
