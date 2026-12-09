@@ -4,6 +4,8 @@ import { withWorkspace } from "../workspaces";
 
 export const RECORD_TABLES = ["contacts", "companies"] as const;
 
+export const RECORD_FIELDS: Record<string, readonly string[]> = {};
+
 export type EvidenceInput = {
   recordTable: string;
   recordId: string;
