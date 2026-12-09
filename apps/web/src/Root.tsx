@@ -16,6 +16,7 @@ import {
   createRecordsApi,
   createViewsApi,
   type ApiClient,
+  type AskApi,
   type BackfillApi,
   type AutonomyApi,
   type BriefApi,
@@ -69,6 +70,7 @@ export type RootProps = {
   autonomy?: AutonomyApi;
   customisation?: CustomisationApi;
   proposals?: ProposalsApi;
+  ask?: AskApi;
   navigate?: (path: string) => void;
 };
 

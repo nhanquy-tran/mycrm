@@ -364,6 +364,29 @@ describe("Root pipeline interview route", () => {
   });
 });
 
+describe("Root ask route", () => {
+  it("ASK-18 route and header link", async () => {
+    const ask = { ask: vi.fn(async () => ({ kind: "unavailable" as const })) };
+    for (const role of ["admin", "member", "viewer"] as const) {
+      at("/ask");
+      const me: MeResponse = { ...acme, role };
+      render(<Root api={fakeApi({ me: async () => ({ kind: "ok", me }) })} ask={ask} navigate={vi.fn()} />);
+      const header = await screen.findByRole("banner");
+      expect(within(header).getByRole("link", { name: "Ask" }).getAttribute("href")).toBe("/ask");
+      expect(await screen.findByRole("textbox")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Ask" })).toBeTruthy();
+      cleanup();
+    }
+
+    at("/ask");
+    const navigate = vi.fn();
+    render(<Root api={fakeApi({ me: async () => ({ kind: "unauthenticated" }) })} ask={ask} navigate={navigate} />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sign-in"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(ask.ask).not.toHaveBeenCalled();
+  });
+});
+
 describe("Root merge suggestions route", () => {
   it("ENT-55 the route and header link reach the page", async () => {
     const member = { ...acme, role: "member" as const };

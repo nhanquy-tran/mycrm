@@ -2,6 +2,7 @@ import { ACTION_CLASSES, AUTONOMY_LEVELS } from "@mycrm/shared";
 import type {
   ActionClass,
   ActorKind,
+  AskCitationView,
   AutonomyLevel,
   AutonomySettingView,
   AuditEventView,
@@ -715,6 +716,24 @@ export function createProposalsApi(fetchFn: typeof fetch = (...args) => fetch(..
       } catch {
         return { kind: "error" };
       }
+    },
+  };
+}
+
+export type AskResult =
+  | { kind: "answered"; answer: string; citations: AskCitationView[] }
+  | { kind: "refused"; answer: string | null; citations: AskCitationView[] }
+  | { kind: "invalid" }
+  | { kind: "signed_out" }
+  | { kind: "forbidden" }
+  | { kind: "unavailable" };
+export type AskApi = { ask: (question: string) => Promise<AskResult> };
+
+export function createAskApi(fetchFn: typeof fetch = (...args) => fetch(...args)): AskApi {
+  void fetchFn;
+  return {
+    ask: async (): Promise<AskResult> => {
+      throw new Error("not implemented");
     },
   };
 }
