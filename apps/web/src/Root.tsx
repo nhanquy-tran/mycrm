@@ -9,6 +9,7 @@ import {
   type EvidenceApi,
   type InvitationsApi,
   type RecordsApi,
+  type ViewsApi,
 } from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
@@ -27,6 +28,7 @@ export type RootProps = {
   api?: ApiClient;
   invitations?: InvitationsApi;
   records?: RecordsApi;
+  views?: ViewsApi;
   evidence?: EvidenceApi;
   onboarding?: OnboardingApi;
   navigate?: (path: string) => void;

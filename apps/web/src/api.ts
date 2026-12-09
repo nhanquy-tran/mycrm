@@ -9,6 +9,7 @@ import type {
   InvitationView,
   MeResponse,
   PipelineStageView,
+  SavedViewView,
   TaskView,
   WorkspaceRole,
 } from "@mycrm/shared";
@@ -135,6 +136,27 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     createTask: (input) => one<TaskView>(url("tasks"), send("POST", input), [201]),
     updateTask: (id, input) => one<TaskView>(url("tasks", id), send("PATCH", input), [200]),
   };
+}
+
+export type TableEntity = "contacts" | "companies" | "deals";
+export type TableFilters = { q?: string; companyId?: string; stageId?: string };
+export type TableRow = ContactView | CompanyView | DealView;
+
+export type ViewsApi = {
+  queryTable: (
+    entity: TableEntity,
+    filters: TableFilters,
+    cursor?: string | null,
+  ) => Promise<RecordsResult<RecordsPage<TableRow>>>;
+  listViews: () => Promise<RecordsResult<RecordsPage<SavedViewView>>>;
+  createView: (input: { entity: TableEntity; name: string; filters: TableFilters }) => Promise<RecordsResult<SavedViewView>>;
+  deleteView: (id: string) => Promise<RecordsResult<null>>;
+  listPipelineStages: () => Promise<RecordsResult<RecordsPage<PipelineStageView>>>;
+};
+
+export function createViewsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ViewsApi {
+  void fetchFn;
+  throw new Error("not implemented");
 }
 
 export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };

@@ -191,6 +191,15 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  saved_views: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into saved_views (workspace_id, user_id, entity, name) values ($1, $2, 'contacts', $3) returning id",
+      [workspaceId, userId, `View ${randomUUID()}`],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(
