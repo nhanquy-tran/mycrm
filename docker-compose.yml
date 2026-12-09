@@ -23,6 +23,7 @@ services:
       DATABASE_URL: "postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm"
       PORT: "8080"
       SESSION_SECRET: ${SESSION_SECRET:-mycrm-dev-only-session-secret-0000}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-bXljcm0tZGV2LW9ubHktdG9rZW4ta2V5LTAwMDAwMDA=}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8090}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
