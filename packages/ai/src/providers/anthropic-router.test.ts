@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createAiRouter } from "../router/index.ts";
-import { allowAll, memoryRecorder } from "../router/test-support.ts";
-import { classifyThread } from "../router/test-tasks.ts";
+import { createAiRouter, testing } from "../router/index.ts";
 import { createAnthropicProvider } from "./anthropic.ts";
 import { fixture, stubFetch, testPrices } from "./test-support.ts";
+import { classifyThread } from "./test-tasks.ts";
+
+const { allowAll, memoryRecorder } = testing;
 
 describe("AIR-17 router end to end", () => {
   it("AIR-17 ai.run uses the provider and returns output", async () => {

@@ -42,8 +42,8 @@ None. No table, no migration, nothing stored.
 
 ## Contracts
 
-- Export from `@mycrm/ai`: `createAnthropicProvider`. It satisfies the router's provider port (#12): `id` `anthropic`, `host` `api.anthropic.com`, `modelFor`, `complete`.
-- External contract: Anthropic Messages API, `anthropic-version: 2023-06-01`. Recorded response bodies in `packages/ai/src/providers/fixtures/anthropic-*.json` (success with cache usage, refusal, max_tokens, 429, 500) are the test's copy of that contract.
+- Export from `@mycrm/ai`: `createAnthropicProvider`, and `ProviderError` so callers can tell error codes apart. It satisfies the router's provider port (#12): `id` `anthropic`, `host` `api.anthropic.com`, `modelFor`, `complete`.
+- External contract: Anthropic Messages API, `anthropic-version: 2023-06-01`. Recorded response bodies in `packages/ai/src/providers/fixtures/anthropic-*.json` (success with cache usage, refusal, max_tokens, 429) are the test's copy of that contract.
 - No HTTP route, no shared type.
 
 ## Failure modes
