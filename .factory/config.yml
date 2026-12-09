@@ -33,3 +33,12 @@ models:
 scheduler: { enabled: false, max_parallel: 10, web_lanes: 5, shared_lanes: 4, min_queue: 5 }
 dashboard: { colour: "#0a2540" }
 postgres: { tenant_column: workspace_id }
+features: { product_check: true }
+product:
+  services: [db, migrate, api, web]
+  url: http://localhost:8090
+  pages: [/]                      # add every page as it lands
+  ui_paths: [apps/web]
+  setup: ""
+  storage_state: ""
+  ignore_console: ""

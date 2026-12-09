@@ -1,0 +1,30 @@
+name: "Factory 9: product check"
+
+# Needs features.product_check: true and product.services in .factory/config.yml. Starts the stack with docker
+# compose and opens every product page in Chromium: nightly and by hand on main, and on PRs that are risk-high or
+# touch product.ui_paths (the build dispatches it for factory PRs).
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      pr: { description: "PR number (empty: main)", required: false, default: "" }
+  pull_request:
+    types: [opened, synchronize, labeled]
+    branches: [main]
+
+concurrency:
+  group: product-${{ github.event.pull_request.number || inputs.pr || 'main' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  product:
+    uses: nhanquy-tran/ai-factory/.github/workflows/product.yml@v1
+    with:
+      factory_ref: v1
+      pr: ${{ github.event.pull_request.number && format('{0}', github.event.pull_request.number) || inputs.pr || '' }}
