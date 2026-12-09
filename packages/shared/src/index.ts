@@ -183,3 +183,5 @@ export type ProposalView = {
   undoneAt: string | null;
 };
 export type BriefView = { generatedAt: string; truncated: boolean; tasks: BriefTaskView[]; atRisk: AtRiskDealView[] };
+export type AskCitationView = { kind: "contact" | "company" | "deal" | "note" | "fact" | "mail"; id: string; title: string };
+export type AskAnswerView = { status: "answered" | "refused"; answer: string | null; citations: AskCitationView[] };

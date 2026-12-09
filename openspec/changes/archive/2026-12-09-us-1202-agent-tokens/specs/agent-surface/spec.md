@@ -9,7 +9,7 @@ The agent-surface capability lets agents and assistants act in a workspace; its 
 #### Scenario: AGT-01 a created token is returned once and stored hashed
 - **GIVEN** a member
 - **WHEN** the member creates a token named "claude" with scopes read and draft, then lists tokens
-- **THEN** the create answer has `secret` starting `mcrm_at_`, the stored hash differs from the secret and from its plain sha256, and the list has the token without `secret` or hash (test: `apps/api/src/capabilities/agent-surface/tokens.test.ts`)
+- **THEN** the create answer has `secret` starting `mcrm_at_`, the stored hash differs from the secret and from its plain sha256, and the list has the token without `secret` or hash (test: `apps/api/src/capabilities/agent-surface/tokens.db.test.ts`)
 
 ### Requirement: AGT-02 Invalid token requests are refused
 The create route MUST answer 400 `invalid_request` for a malformed body, a name empty or over 80 characters after trimming, empty or unknown scopes, or `expiresInDays` outside 1..365, 401 without a session, 403 for a viewer and 503 on a database failure, writing nothing.
@@ -49,7 +49,7 @@ The create route MUST answer 400 `invalid_request` for a malformed body, a name 
 #### Scenario: AGT-06 scopes gate the classes
 - **GIVEN** tokens with only read, only draft, only write and only send, owned by an admin, each admitted in a transaction whose actor is kind `agent` with that token's id
 - **WHEN** `admit` runs each for `read`, `internal_write`, `merge`, `external_send` and `delete`, then runs an `agent_token` actor with a random uuid, and the read token under a transaction actor with another id
-- **THEN** each token gets its level's answer only for its own class, refuse `scope` for the others, `delete` is refused for all, `external_send` with send is propose, and the random id and the mismatched transaction actor get refuse `token_invalid` (test: `apps/api/src/capabilities/decisions/admit-token.test.ts`)
+- **THEN** each token gets its level's answer only for its own class, refuse `scope` for the others, `delete` is refused for all, `external_send` with send is propose, and the random id and the mismatched transaction actor get refuse `token_invalid` (test: `apps/api/src/capabilities/decisions/admit-token.db.test.ts`)
 
 ### Requirement: AGT-07 A token never exceeds its owner
 `admit` SHALL read the owner's role and the token's revocation and expiry in the same statement and tenant as the level, and MUST refuse `token_invalid` for a missing, revoked or expired token, `not_a_member` for an owner no longer in the workspace and `role` where the owner's role would be refused (a viewer's token only for `read`), never running on a stale role.
@@ -57,7 +57,7 @@ The create route MUST answer 400 `invalid_request` for a malformed body, a name 
 #### Scenario: AGT-07 owner role and token state apply at once
 - **GIVEN** a token with all scopes owned by an admin
 - **WHEN** `admit` runs for `merge` before and after the owner is demoted to viewer, after the owner is removed, after revoke, with an expired token, and with an unknown token id
-- **THEN** the answers are propose, refuse `role`, refuse `not_a_member`, refuse `token_invalid`, refuse `token_invalid` and refuse `token_invalid` (test: `apps/api/src/capabilities/decisions/admit-token.test.ts`)
+- **THEN** the answers are propose, refuse `role`, refuse `not_a_member`, refuse `token_invalid`, refuse `token_invalid` and refuse `token_invalid` (test: `apps/api/src/capabilities/decisions/admit-token.db.test.ts`)
 
 ### Requirement: AGT-08 Tokens are isolated, owner-bound and immutable
 Rows of `agent_tokens` SHALL be visible and writable only inside their workspace and only to their owner or a workspace admin; a person MUST be able to insert only a row owned by themselves while an admin or member; with no workspace set a query MUST see nothing, and the app role MUST NOT update any column but `revoked_at`, nor clear or change it once set.

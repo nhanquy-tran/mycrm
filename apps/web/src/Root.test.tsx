@@ -464,6 +464,7 @@ describe("Root pipeline route", () => {
       })),
       createField: vi.fn(),
       deleteField: vi.fn(),
+      describeField: vi.fn(),
       getValues: vi.fn(async () => ({
         kind: "ok" as const,
         value: [{ id: "f2", object: "contacts" as const, key: "seats", label: "Seats", type: "number" as const, choices: null, createdAt: stamp, value: "12" }],

@@ -11,7 +11,7 @@
 - `decisions/admit.ts`: the `agent_token` actor is checked in the same statement: token_invalid, not_a_member, scope, role, then level.
 - Web: `createAgentTokensApi`, `AgentTokensPage`, the `/settings/agent-tokens` route, the header link for admins and members.
 - Verified by AGT-01 to AGT-09 (api route and database tests, web test) and the isolation fixture, against a migrated Postgres. `npm run check` (167 files, 749 tests) and `npm run build` pass.
-- `tasks.md` names `admit-token.test.ts`, but the test writer produced `admit-token.db.test.ts`; ticked on that basis.
+- The test writer produced `admit-token.db.test.ts` and put AGT-01 in `tokens.db.test.ts`; the spec and `tasks.md` name those files (fixed in #262).
 - Not run: `module-check.mjs` and `pack-gates.sh` needed approval that the sandbox did not give.
 
 ## Test concerns

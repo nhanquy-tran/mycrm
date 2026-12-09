@@ -12,3 +12,4 @@
 | [0008](0008-traceability.md) | Lifecycle traceability with stable IDs | accepted |
 | [0009](0009-secrets-at-rest.md) | Third-party credentials encrypted at rest with a key outside the database | accepted |
 | [0010](0010-append-only-audit-log.md) | Append-only audit log of every write, by person, agent or system | accepted |
+| [0011](0011-agent-tokens.md) | Agent tokens: shown once, keyed hash, capped by the owner | proposed |

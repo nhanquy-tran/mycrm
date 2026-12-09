@@ -13,5 +13,5 @@
 
 ## Tests (named by the scenarios)
 - [x] `apps/api/src/capabilities/agent-surface/tokens.test.ts`, `tokens.db.test.ts`, `authenticate.db.test.ts`
-- [x] `apps/api/src/capabilities/decisions/admit-token.test.ts`
+- [x] `apps/api/src/capabilities/decisions/admit-token.db.test.ts`
 - [x] `apps/web/src/AgentTokensPage.test.tsx`

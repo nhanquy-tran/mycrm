@@ -105,3 +105,43 @@ describe("createCustomisationApi", () => {
     }
   });
 });
+
+describe("describeField", () => {
+  it("CUS-40 success and each failure", async () => {
+    const ok = setup(async () => json(201, { id: ID, summary: "Add a date field Renewal to deals" }));
+    expect(await ok.api.describeField("track renewal date on deals")).toEqual({
+      kind: "ok",
+      value: { id: ID, summary: "Add a date field Renewal to deals" },
+    });
+    expect(ok.calls[0]?.path).toBe("/api/customisation/fields/describe");
+    expect(ok.calls[0]?.init.method).toBe("POST");
+    expect(ok.calls[0]?.init.credentials).toBe("same-origin");
+    expect(JSON.parse(String(ok.calls[0]?.init.body))).toEqual({ sentence: "track renewal date on deals" });
+
+    const failures: Array<[string, () => Promise<Response>]> = [
+      ["400", async () => json(400, { error: SECRET })],
+      ["403", async () => json(403, { error: SECRET })],
+      ["409 duplicate", async () => json(409, { error: "duplicate" })],
+      ["409 limit_reached", async () => json(409, { error: "limit_reached" })],
+      ["422", async () => json(422, { error: SECRET })],
+      ["503", async () => json(503, { error: SECRET })],
+      ["throw", async () => Promise.reject(new Error(SECRET))],
+    ];
+    const messages: string[] = [];
+    for (const [, respond] of failures) {
+      const { api } = setup(respond);
+      const result = await api.describeField("x");
+      expect(result.kind).toBe("error");
+      const message = result.kind === "error" ? result.message : "";
+      expect(message).toBeTruthy();
+      expect(message).not.toContain(SECRET);
+      messages.push(message);
+    }
+    // seven failures, each with its own message
+    expect(new Set(messages).size).toBe(7);
+    expect(messages[2]).toBe("A field with this key already exists.");
+    expect(messages[3]).toBe("This object already has 50 fields.");
+    expect(messages[4]).toBe("We couldn't turn that into a field. Try describing it differently.");
+    expect(messages[5]).toBe("mycrm is unavailable right now. Please try again shortly.");
+  });
+});
