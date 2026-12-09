@@ -134,3 +134,175 @@ A failed request MUST show an inline alert with Retry inside the popover without
 - **GIVEN** a fake `fetch` answering 200 with a value, 200 with `null`, 400, 401, 503 and a rejected promise
 - **WHEN** the client is called for each
 - **THEN** it returns ok with the value, ok with null, and an error result for the other four, and never throws
+
+### Requirement: EVD-60 A security-definer function deletes a record's evidence
+The database SHALL have a function `evidence_delete_for_record()` that is `security definer` with an empty `search_path`, is not executable by `mycrm_app` or public, and is attached as an `after delete` row trigger on `contacts`, `companies`, `deals`, `tasks` and `notes` and on every table in the exported `RECORD_TABLES` list; `mycrm_app` MUST still have no delete grant on `field_values`.
+
+#### Scenario: EVD-60 the function is definer-only, on every records table, and the app role still cannot delete directly
+- **GIVEN** all migrations have run
+- **WHEN** the test reads `pg_proc` for `evidence_delete_for_record`, `has_function_privilege` for `mycrm_app`, the triggers on `contacts`, `companies`, `deals`, `tasks`, `notes` and each table in `RECORD_TABLES` (imported from the evidence capability's `index.ts`), and as `mycrm_app` runs a direct `delete from field_values`
+- **THEN** the function has `prosecdef` true and an empty `search_path`, `mycrm_app` cannot execute it, each of those tables has an `after delete` row trigger calling it and `pipeline_stages` has none, and the direct delete fails with SQLSTATE 42501
+
+### Requirement: EVD-61 Deleting a contact deletes its evidence rows
+Deleting a contact SHALL delete every `field_values` row for that contact (`record_table` `contacts`, its id, any field) in the same transaction, and no other row.
+
+#### Scenario: EVD-61 deleting a contact removes its values and quotes only
+- **GIVEN** workspace A with contacts C1 and C2, and `field_values` rows for C1 (two fields) and for C2
+- **WHEN** acting as the app role in A the test deletes C1
+- **THEN** no `field_values` row for C1 remains and the rows for C2 are unchanged
+
+### Requirement: EVD-62 Deleting a company deletes its evidence rows only
+Deleting a company SHALL delete every `field_values` row for that company (`record_table` `companies`) and MUST NOT delete the evidence of contacts linked to it.
+
+#### Scenario: EVD-62 deleting a company removes its values and keeps its contacts' values
+- **GIVEN** a company K with values, and a contact linked to K with values
+- **WHEN** acting as the app role the test deletes K
+- **THEN** K's `field_values` rows are gone, the contact exists with a null `company_id`, and the contact's `field_values` rows remain
+
+### Requirement: EVD-63 Evidence deletes are audited
+Each `field_values` row removed by a record delete SHALL produce one `audit_events` delete event for `field_values` with the record delete's actor, and the event MUST NOT contain the quote or value.
+
+#### Scenario: EVD-63 each deleted evidence row has one audit event with the person actor
+- **GIVEN** a contact with two `field_values` rows and a person actor P
+- **WHEN** the contact is deleted as P
+- **THEN** there are two `audit_events` rows with `table_name` `field_values`, operation `delete`, actor kind `person` and actor id P (taken from `app.actor_kind` / `app.actor_id`, not `system`, although the function runs as its owner), whose `row_id` values are the two row ids and whose columns hold no quote text
+
+### Requirement: EVD-64 Deletion is scoped to the record's workspace
+The evidence delete SHALL match on the deleted row's `workspace_id` as well as `record_table` and `record_id`.
+
+#### Scenario: EVD-64 another workspace's rows with the same record id survive
+- **GIVEN** a contact in workspace A and, inserted by the table owner, a `field_values` row in workspace B with the same `record_table` and `record_id`
+- **WHEN** the contact is deleted in A
+- **THEN** A's rows for it are gone and B's row remains
+
+### Requirement: EVD-65 The record delete fails closed
+If deleting the evidence rows fails, the record delete MUST roll back, so a record is never deleted while its quotes remain. The function MUST check that its owner is a superuser or has `bypassrls` before deleting and SHALL raise SQLSTATE 42501 otherwise, because under forced RLS a non-bypass owner's delete would match no rows without error.
+
+#### Scenario: EVD-65 a failing evidence delete keeps the record and its rows
+- **GIVEN** a contact with `field_values` rows and a temporary `before delete` trigger on `field_values` that raises
+- **WHEN** the contact is deleted as the app role
+- **THEN** the delete fails, the contact still exists and its `field_values` rows are unchanged
+
+#### Scenario: EVD-65 an owner that does not bypass RLS makes the record delete fail
+- **GIVEN** a contact with `field_values` rows and, inside a test transaction, a role created with `nobypassrls` and `nosuperuser` that is made the owner of `evidence_delete_for_record`
+- **WHEN** the contact is deleted as the app role in that transaction
+- **THEN** the delete fails with SQLSTATE 42501, the contact still exists and its `field_values` rows are unchanged (the transaction is rolled back afterwards, restoring the owner)
+
+### Requirement: EVD-66 A record without evidence deletes normally
+Deleting a contact or company with no `field_values` rows SHALL succeed and write no `field_values` audit event.
+
+#### Scenario: EVD-66 deleting a record with no evidence succeeds
+- **GIVEN** a contact with no `field_values` rows
+- **WHEN** it is deleted as the app role
+- **THEN** the delete succeeds and no `audit_events` row for `field_values` exists
+
+### Requirement: EVD-68 Deals, tasks and notes delete their evidence, including through cascades
+Deleting a deal, task or note SHALL delete its own `field_values` rows (`record_table` `deals`, `tasks` or `notes`) in the same transaction, and a task or note removed by the foreign-key cascade of a deal, contact or company delete SHALL have its `field_values` rows deleted too, each with one audit event carrying the record delete's actor.
+
+#### Scenario: EVD-68 deleting a deal removes its evidence and its cascaded tasks' and notes' evidence
+- **GIVEN** a deal D with a task T and a note N linked to it, and `field_values` rows (inserted by the table owner) for D, T and N and for another deal D2
+- **WHEN** acting as the app role with person actor P the test deletes D
+- **THEN** no `field_values` row for D, T or N remains, D2's rows are unchanged, and each removed row has one `audit_events` delete event for `field_values` with actor kind `person` and actor id P
+
+#### Scenario: EVD-68 deleting a contact removes its cascaded tasks' and notes' evidence and keeps its deal's
+- **GIVEN** a contact C with a task T and a note N linked to it, a deal D whose `contact_id` is C, and `field_values` rows for C, T, N and D
+- **WHEN** acting as the app role the test deletes C
+- **THEN** the rows for C, T and N are gone, D exists with a null `contact_id` and D's `field_values` rows remain
+
+### Requirement: EVD-67 Workspace deletion still works
+Deleting a workspace SHALL remove its records (contacts, companies, deals, tasks and notes) and their evidence rows without error.
+
+#### Scenario: EVD-67 deleting a workspace removes its evidence through the cascade
+- **GIVEN** workspace A with a contact, a company, a deal, a task and a note, each with `field_values` rows
+- **WHEN** the table owner deletes workspace A
+- **THEN** the delete succeeds and no `contacts`, `companies`, `deals`, `tasks`, `notes` or `field_values` row for A remains
+
+### Requirement: EVD-20 Person edits table with forced RLS, append-only grants and audit
+The database SHALL have a `person_edits` table with a `workspace_id` tenant column, row-level security enabled and forced, select and insert policies for `mycrm_app`, no update or delete grant, and the ADR-0010 `audit_row_change` trigger.
+
+#### Scenario: EVD-20 migration creates the table with forced RLS, grants and the audit trigger
+- **GIVEN** all migrations have run
+- **WHEN** the test reads `pg_class` for `person_edits`, `has_table_privilege('mycrm_app', 'person_edits', <privilege>)` for select, insert, update and delete, and the audit coverage check
+- **THEN** the table has `relrowsecurity` and `relforcerowsecurity` true, `mycrm_app` has select and insert but not update or delete, and the table is not reported as missing its audit trigger
+
+### Requirement: EVD-21 A person's edit is stored with its editor
+`recordPersonEdit` SHALL store one edit for a record field with the new value (null allowed) and `edited_by` set from the person actor, and each insert SHALL be audited with that actor. Deleting the editor's user MUST NOT be blocked and MUST NOT remove the edit; `edited_by` SHALL become null.
+
+#### Scenario: EVD-21 a person edit is stored with the editor and audited
+- **GIVEN** a workspace A, a user U who is a person actor, a record id R and field `phone`
+- **WHEN** `recordPersonEdit` stores the value `+49 30 1234` for `(contacts, R, phone)` as U
+- **THEN** one `person_edits` row exists with that value and `edited_by` U, and one `person_edits` audit event exists with actor kind `person` and id U
+
+#### Scenario: EVD-21 deleting the editor's user keeps the edit and its lock
+- **GIVEN** a person edit `+49 30 1234` for `(contacts, R, phone)` by user U, then a later AI value for the same field
+- **WHEN** user U's `users` row is deleted and `getWinningValue` reads the field
+- **THEN** the user delete succeeds, the `person_edits` row remains with `edited_by` null, and the result is `+49 30 1234` with `source` `person` and `editedBy` null
+
+### Requirement: EVD-22 The winning value is the person's edit, else the newest AI value
+`getWinningValue` SHALL return the newest person edit for a field if one exists, however new or confident any AI value is, otherwise the newest AI value with `source` `ai`, otherwise `null`.
+
+#### Scenario: EVD-22 a person edit beats a later confident AI value, else the newest AI value wins, else none
+- **GIVEN** for `(contacts, R, email)` an AI value `a@old.example`, then a person edit `a@new.example`, then a later AI value `a@ai.example` with confidence 0.99 written by `insertValue`; for `(contacts, R, phone)` two AI values and no person edit; and no values for `(contacts, R, title)`
+- **WHEN** `getWinningValue` reads `email`, `phone` and `title`
+- **THEN** `email` returns `a@new.example` with `source` `person` and `a@ai.example` is still stored in `field_values`, `phone` returns the newer AI value with `source` `ai`, and `title` returns `null`
+
+### Requirement: EVD-23 Only a person can replace a person's edit
+A later person edit by the same or another person SHALL replace the earlier one as the winner; AI values written after it MUST NOT.
+
+#### Scenario: EVD-23 a second person's edit replaces the first and stays over AI
+- **GIVEN** a person edit by user U1, then a person edit by user U2 for the same field, then a later AI value
+- **WHEN** `getWinningValue` reads the field
+- **THEN** it returns U2's value with `source` `person` and `editedBy` U2, and both person edits remain stored
+
+### Requirement: EVD-24 Clearing a field is a lock
+A person edit with a null value SHALL win as an empty value, and a later AI value MUST NOT refill the field.
+
+#### Scenario: EVD-24 a cleared field stays empty after an AI write
+- **GIVEN** an AI value for `(contacts, R, title)`, then a person edit with value null, then a later AI value
+- **WHEN** `getWinningValue` reads the field
+- **THEN** it returns `source` `person` with `value` null
+
+### Requirement: EVD-25 Bad input and store failures fail closed
+`recordPersonEdit` MUST reject a non-uuid `workspaceId` or `record_id`, a blank `field`, a `record_table` outside `RECORD_TABLES` or an actor that is not a person, before any query; a database failure in either function SHALL reject, and `getWinningValue` MUST NOT fall back to an AI value.
+
+#### Scenario: EVD-25 invalid input is rejected before any query
+- **GIVEN** a workspace A and a store whose pool `connect` is a spy
+- **WHEN** `recordPersonEdit` is called with a `record_id` of `nope`, then a blank `field`, then `record_table` `deals`, then actor kind `agent`, then actor kind `system`
+- **THEN** every call rejects, `connect` was never called, and no `person_edits` row or audit event exists
+
+#### Scenario: EVD-25 a read failure rejects instead of returning the AI value
+- **GIVEN** an AI value for a field and a pool whose `connect` rejects
+- **WHEN** `getWinningValue` reads the field
+- **THEN** the call rejects with the pool's error and returns no value
+
+### Requirement: EVD-26 Person edits are isolated per workspace
+Rows in `person_edits` SHALL be visible and writable only within their workspace under row-level security; `workspace_id` MUST come from the workspace context.
+
+#### Scenario: EVD-26 another workspace and no workspace see nothing
+- **GIVEN** edits for workspaces A and B, connected as `mycrm_app`
+- **WHEN** acting as A it selects `person_edits`, inserts a row with B's `workspace_id`, and with no workspace set selects `person_edits`
+- **THEN** A sees only its rows, the B insert fails with SQLSTATE 42501, and the unset selection returns zero rows
+
+### Requirement: EVD-27 Person edits are append-only for the app role
+`mycrm_app` SHALL have no update or delete policy or grant on `person_edits`, and an update or delete by `mycrm_app` MUST fail.
+
+#### Scenario: EVD-27 the app role cannot update or delete a person edit
+- **GIVEN** a row in workspace A, connected as `mycrm_app`
+- **WHEN** it updates the row's `value` and deletes the row
+- **THEN** both fail with SQLSTATE 42501 and the row is unchanged
+
+### Requirement: EVD-28 Concurrent edits resolve deterministically
+When two person edits of one field commit concurrently, both SHALL be stored and the winner MUST be the one with the greater `(created_at, id)`, the same on every read.
+
+#### Scenario: EVD-28 two concurrent edits are both kept and one wins stably
+- **GIVEN** a workspace A and two person actors
+- **WHEN** both call `recordPersonEdit` for the same field at the same time, then `getWinningValue` is read twice
+- **THEN** two `person_edits` rows exist and both reads return the value of the row with the greater `(created_at, id)`
+
+### Requirement: EVD-29 Deleting a record deletes its person edits
+When a record row with the `evidence_delete_for_record()` trigger from #96 is deleted (`contacts`, `companies`, `deals`, `tasks`, `notes`), the same transaction SHALL delete that record's `person_edits` rows through `evidence_delete_for_record()`, each delete SHALL be audited, the function MUST keep its existing `field_values` delete, rows of other records or workspaces MUST stay, and `mycrm_app` MUST still have no delete grant on `person_edits`.
+
+#### Scenario: EVD-29 deleting a contact deletes its person edits with an audit event
+- **GIVEN** contact R in workspace A with a person edit and an AI value, contact S and company C in A each with a person edit, and a `person_edits` row in workspace B with `record_id` R
+- **WHEN** a member of A deletes contact R as `mycrm_app` under `withWorkspace`, and then deletes company C
+- **THEN** R's `person_edits` and `field_values` rows are gone, one `person_edits` delete audit event per removed edit exists with actor kind `person`, C's `person_edits` rows are gone too, S's and B's rows remain, `has_table_privilege('mycrm_app', 'person_edits', 'delete')` is false, and `pg_get_functiondef` of `evidence_delete_for_record` still contains the `field_values` delete

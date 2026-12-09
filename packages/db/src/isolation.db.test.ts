@@ -122,6 +122,18 @@ const fixtures: IsolationFixtures = {
     ]);
     return r.rows[0]?.id;
   },
+  entity_identities: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const k = await c.query<{ id: string }>("insert into contacts (workspace_id, first_name, email) values ($1, 'Iso', $2) returning id", [
+      workspaceId,
+      `${randomUUID()}@t.test`,
+    ]);
+    const r = await c.query<{ id: string }>(
+      "insert into entity_identities (workspace_id, kind, value, contact_id) values ($1, 'email', $2, $3) returning id",
+      [workspaceId, `${randomUUID()}@t.test`, k.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   field_values: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
@@ -129,6 +141,16 @@ const fixtures: IsolationFixtures = {
       `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
        values ($1, 'contacts', $2, 'email', 'a@t.test', 'message', 'm-1', 'q', 'model-x', 'task-x', 0.5) returning id`,
       [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
+  person_edits: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into person_edits (workspace_id, record_table, record_id, field, value, edited_by)
+       values ($1, 'contacts', $2, 'phone', '+49 30 1234', $3) returning id`,
+      [workspaceId, randomUUID(), userId],
     );
     return r.rows[0]?.id;
   },
