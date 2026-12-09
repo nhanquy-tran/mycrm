@@ -4,6 +4,10 @@ import type pg from "pg";
 import type { CompanyView, ContactView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { withWorkspace } from "../workspaces";
+import { mountDeals } from "./deals";
+import { mountNotes } from "./notes";
+import { mountStages } from "./stages";
+import { mountTasks } from "./tasks";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?[+-]\d\d(:?\d\d)?$/;
@@ -216,5 +220,9 @@ export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
 
   mount("contacts", CONTACT_FIELDS, CONTACT_COLUMNS, contactView);
   mount("companies", COMPANY_FIELDS, COMPANY_COLUMNS, companyView);
+  mountStages(app, pool);
+  mountDeals(app, pool);
+  mountTasks(app, pool);
+  mountNotes(app, pool);
   return app;
 }

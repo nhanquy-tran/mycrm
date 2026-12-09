@@ -293,4 +293,225 @@ describe.skipIf(!enabled)("records routes (database)", () => {
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "invalid_cursor" });
   });
+
+  const seedStage = async (ws: string, name: string) =>
+    String((await pool.query("insert into pipeline_stages (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
+  const seedDeal = async (ws: string, name: string, stage: string | null = null) =>
+    String((await pool.query("insert into deals (workspace_id, name, stage_id) values ($1, $2, $3) returning id", [ws, name, stage])).rows[0].id);
+  const countOf = async (table: string, ws: string) =>
+    Number((await pool.query(`select count(*)::int as n from ${table} where workspace_id = $1`, [ws])).rows[0].n);
+
+  it("REC-21 a member creates, renames and deletes a stage, and the duplicate answers 409", async () => {
+    const { ws, member } = await newWorkspace();
+    const stage = await seedStage(ws, "New");
+    const deal = await seedDeal(ws, "Deal", stage);
+
+    const created = await call(member.cookie, "POST", "/records/pipeline-stages", { name: "Qualified" });
+    expect(created.status).toBe(201);
+    const qualified = String(((await created.json()) as Json).id);
+
+    const rename = await call(member.cookie, "PATCH", `/records/pipeline-stages/${qualified}`, { name: "NEW" });
+    expect(rename.status).toBe(409);
+    expect((await pool.query("select name from pipeline_stages where id = $1", [qualified])).rows[0].name).toBe("Qualified");
+
+    const deleted = await call(member.cookie, "DELETE", `/records/pipeline-stages/${stage}`);
+    expect(deleted.status).toBe(204);
+    const kept = await pool.query("select stage_id from deals where id = $1", [deal]);
+    expect(kept.rows).toEqual([{ stage_id: null }]);
+
+    const dup = await call(member.cookie, "POST", "/records/pipeline-stages", { name: "qualified" });
+    expect(dup.status).toBe(409);
+    expect(await countOf("pipeline_stages", ws)).toBe(1);
+  });
+
+  it("REC-22 a member creates, reads, updates and deletes a deal, and a foreign link answers 400", async () => {
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    const stage = await seedStage(a.ws, "New");
+    const company = await seedCompany(a.ws, "Acme");
+    const bContact = await seedContact(b.ws, "Bob");
+
+    const created = await call(a.member.cookie, "POST", "/records/deals", { name: "Expansion", stageId: stage, companyId: company });
+    expect(created.status).toBe(201);
+    const deal = (await created.json()) as Json;
+    const id = String(deal.id);
+    expect(deal).toMatchObject({ name: "Expansion", stageId: stage, companyId: company });
+    expect(JSON.stringify(deal)).not.toContain("workspace");
+
+    expect((await call(a.member.cookie, "GET", `/records/deals/${id}`)).status).toBe(200);
+    const patched = await call(a.member.cookie, "PATCH", `/records/deals/${id}`, { amount: "1500.50" });
+    expect(patched.status).toBe(200);
+    expect(await patched.json()).toMatchObject({ id, amount: "1500.50", name: "Expansion" });
+
+    const foreign = await call(a.member.cookie, "POST", "/records/deals", { name: "Sneaky", contactId: bContact });
+    expect(foreign.status).toBe(400);
+    expect(await foreign.json()).toEqual({ error: "link_not_found" });
+    expect(await countOf("deals", a.ws)).toBe(1);
+
+    expect((await call(a.member.cookie, "DELETE", `/records/deals/${id}`)).status).toBe(204);
+    const events = await auditOf(a.ws, "deals", id);
+    expect(events.map((e) => e.operation)).toEqual(["insert", "update", "delete"]);
+    for (const e of events) expect(e).toMatchObject({ actor_kind: "person", actor_id: a.member.user });
+  });
+
+  it("REC-23 a member creates and completes a task, and bad links answer 400", async () => {
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    const deal = await seedDeal(a.ws, "D");
+    const contact = await seedContact(a.ws, "Ann");
+    const bContact = await seedContact(b.ws, "Bob");
+    const m = a.member.cookie;
+
+    const created = await call(m, "POST", "/records/tasks", { title: "Call back", dealId: deal });
+    expect(created.status).toBe(201);
+    const id = String(((await created.json()) as Json).id);
+
+    expect((await call(m, "POST", "/records/tasks", { title: "Nolink" })).status).toBe(400);
+    expect((await call(m, "POST", "/records/tasks", { title: "Both", dealId: deal, contactId: contact })).status).toBe(400);
+    expect(await countOf("tasks", a.ws)).toBe(1);
+
+    const done = await call(m, "PATCH", `/records/tasks/${id}`, { completedAt: "2026-01-02T10:00:00Z" });
+    expect(done.status).toBe(200);
+    const doneBody = (await done.json()) as Json;
+    expect(doneBody.completedAt).toEqual(expect.any(String));
+    expect(doneBody.dealId).toBe(deal);
+
+    const moved = await call(m, "PATCH", `/records/tasks/${id}`, { contactId: contact });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ contactId: contact, dealId: null });
+
+    const two = await call(m, "PATCH", `/records/tasks/${id}`, { dealId: deal, contactId: contact });
+    expect(two.status).toBe(400);
+    const row = await pool.query("select deal_id, contact_id from tasks where id = $1", [id]);
+    expect(row.rows).toEqual([{ deal_id: null, contact_id: contact }]);
+
+    const foreign = await call(m, "POST", "/records/tasks", { title: "X", contactId: bContact });
+    expect(foreign.status).toBe(400);
+    expect(await foreign.json()).toEqual({ error: "link_not_found" });
+    expect(await countOf("tasks", a.ws)).toBe(1);
+
+    const events = await auditOf(a.ws, "tasks", id);
+    expect(events.map((e) => e.operation)).toEqual(["insert", "update", "update"]);
+    for (const e of events) expect(e).toMatchObject({ actor_kind: "person", actor_id: a.member.user });
+  });
+
+  it("REC-24 a member writes a note on a company and edits it", async () => {
+    const { ws, member } = await newWorkspace();
+    const company = await seedCompany(ws, "Acme");
+    const contact = await seedContact(ws, "Ann");
+    const m = member.cookie;
+
+    const created = await call(m, "POST", "/records/notes", { body: "Met the founder", companyId: company });
+    expect(created.status).toBe(201);
+    const note = (await created.json()) as Json;
+    const id = String(note.id);
+    expect(note).toMatchObject({ body: "Met the founder", companyId: company });
+
+    expect((await call(m, "GET", `/records/notes/${id}`)).status).toBe(200);
+    const edited = await call(m, "PATCH", `/records/notes/${id}`, { body: "Met the founder twice" });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({ body: "Met the founder twice", companyId: company });
+
+    const moved = await call(m, "PATCH", `/records/notes/${id}`, { contactId: contact });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ contactId: contact, companyId: null });
+
+    expect((await call(m, "DELETE", `/records/notes/${id}`)).status).toBe(204);
+    const events = await auditOf(ws, "notes", id);
+    expect(events.map((e) => e.operation)).toEqual(["insert", "update", "update", "delete"]);
+    for (const e of events) expect(e).toMatchObject({ actor_kind: "person", actor_id: member.user });
+  });
+
+  it("REC-27 a viewer can list but cannot write", async () => {
+    const { ws, member, viewer } = await newWorkspace();
+
+    expect((await call(viewer.cookie, "GET", "/records/deals")).status).toBe(200);
+    expect((await call(viewer.cookie, "POST", "/records/deals", { name: "Nope" })).status).toBe(403);
+    expect(await countOf("deals", ws)).toBe(0);
+
+    expect((await call(member.cookie, "POST", "/records/deals", { name: "Yes" })).status).toBe(201);
+    expect(await countOf("deals", ws)).toBe(1);
+  });
+
+  it("REC-28 bad input and a store failure answer 400 and 503", async () => {
+    const { ws, member } = await newWorkspace();
+    const queries: string[] = [];
+    const mode = { fail: false };
+    const track = (client: pg.PoolClient): pg.PoolClient =>
+      new Proxy(client, {
+        get(target, prop) {
+          if (prop === "query") {
+            return (...args: unknown[]) => {
+              const sql = typeof args[0] === "string" ? args[0] : "";
+              if (/\bdeals\b/.test(sql)) {
+                queries.push(sql);
+                if (mode.fail) throw Object.assign(new Error("store down"), { code: "08006" });
+              }
+              return (target.query as (...a: unknown[]) => unknown)(...args);
+            };
+          }
+          const value: unknown = Reflect.get(target, prop);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    const failing = new Proxy(pool, {
+      get(target, prop) {
+        if (prop === "connect") return async () => track(await target.connect());
+        const value: unknown = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const app = appOn(failing);
+    const eventsBefore = (await auditOf(ws, "deals")).length;
+
+    const bad = await call(member.cookie, "POST", "/records/deals", { name: 42 }, app);
+    expect(bad.status).toBe(400);
+    expect(queries).toEqual([]);
+    expect(await countOf("deals", ws)).toBe(0);
+
+    mode.fail = true;
+    const down = await call(member.cookie, "POST", "/records/deals", { name: "Ok" }, app);
+    expect(down.status).toBe(503);
+    expect(await down.json()).toEqual({ error: "unavailable" });
+    expect(queries.length).toBeGreaterThan(0);
+    expect(await countOf("deals", ws)).toBe(0);
+    expect((await auditOf(ws, "deals")).length).toBe(eventsBefore);
+  });
+
+  it("REC-28 a null stage position answers 400 without a query", async () => {
+    const { ws, member } = await newWorkspace();
+    const stage = await seedStage(ws, "New");
+
+    const bad = await call(member.cookie, "PATCH", `/records/pipeline-stages/${stage}`, { position: null });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "invalid_request" });
+    const created = await call(member.cookie, "POST", "/records/pipeline-stages", { name: "Won", position: null });
+    expect(created.status).toBe(400);
+    expect(await countOf("pipeline_stages", ws)).toBe(1);
+  });
+
+  it("REC-29 a deal list pages at the limit without repeats", async () => {
+    const { ws, member } = await newWorkspace();
+    // D1 is the newest (1 second old), D120 the oldest
+    await pool.query(
+      `insert into deals (workspace_id, name, created_at)
+       select $1, 'D' || i, now() - (i || ' seconds')::interval from generate_series(1, 120) i`,
+      [ws],
+    );
+
+    const first = (await (await call(member.cookie, "GET", "/records/deals?limit=100")).json()) as { deals: Json[]; next: string | null };
+    expect(first.deals.map((d) => d.name)).toEqual(Array.from({ length: 100 }, (_, i) => `D${i + 1}`));
+    expect(first.next).toEqual(expect.any(String));
+
+    const second = (await (
+      await call(member.cookie, "GET", `/records/deals?limit=100&cursor=${encodeURIComponent(String(first.next))}`)
+    ).json()) as { deals: Json[]; next: string | null };
+    expect(second.deals.map((d) => d.name)).toEqual(Array.from({ length: 20 }, (_, i) => `D${i + 101}`));
+    expect(second.next).toBeNull();
+    expect(new Set([...first.deals, ...second.deals].map((d) => d.id)).size).toBe(120);
+
+    const bad = await call(member.cookie, "GET", "/records/deals?cursor=not-a-cursor");
+    expect(bad.status).toBe(400);
+    expect((await call(member.cookie, "GET", "/records/deals?limit=101")).status).toBe(400);
+  });
 });

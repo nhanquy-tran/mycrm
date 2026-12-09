@@ -145,4 +145,155 @@ describe.skipIf(!enabled)("records (database)", () => {
     const bStill = await pool.query("select last_name from contacts where id = $1", [bContact]);
     expect(bStill.rows[0].last_name).toBeNull();
   });
+
+  const seedStage = async (ws: string, name: string) =>
+    String((await pool.query("insert into pipeline_stages (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
+  const seedDeal = async (ws: string, name: string, extra: { stage?: string; company?: string; contact?: string } = {}) =>
+    String(
+      (
+        await pool.query(
+          "insert into deals (workspace_id, name, stage_id, company_id, contact_id) values ($1, $2, $3, $4, $5) returning id",
+          [ws, name, extra.stage ?? null, extra.company ?? null, extra.contact ?? null],
+        )
+      ).rows[0].id,
+    );
+  const seedTask = async (ws: string, link: "deal_id" | "contact_id" | "company_id", id: string) =>
+    String((await pool.query(`insert into tasks (workspace_id, title, ${link}) values ($1, 'T', $2) returning id`, [ws, id])).rows[0].id);
+  const seedNote = async (ws: string, link: "deal_id" | "contact_id" | "company_id", id: string) =>
+    String((await pool.query(`insert into notes (workspace_id, body, ${link}) values ($1, 'N', $2) returning id`, [ws, id])).rows[0].id);
+  const auditRows = async (ws: string, table: string, rowId: string) =>
+    (
+      await pool.query("select operation from audit_events where workspace_id = $1 and table_name = $2 and row_id = $3", [ws, table, rowId])
+    ).rows.map((r) => String(r.operation));
+
+  it("REC-20 migration creates the four tables with forced RLS, grants, the audit trigger and the contacts key", async () => {
+    const names = ["deals", "notes", "pipeline_stages", "tasks"];
+    const tables = (
+      await pool.query(
+        `select relname, relrowsecurity, relforcerowsecurity from pg_class
+         where relnamespace = 'public'::regnamespace and relname = any($1) order by relname`,
+        [names],
+      )
+    ).rows as { relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }[];
+    expect(tables.map((t) => t.relname)).toEqual(names);
+    for (const t of tables) {
+      expect(t.relrowsecurity).toBe(true);
+      expect(t.relforcerowsecurity).toBe(true);
+      for (const privilege of ["select", "insert", "update", "delete"]) {
+        const r = await pool.query("select has_table_privilege('mycrm_app', $1, $2) as ok", [t.relname, privilege]);
+        expect(r.rows[0].ok, `${t.relname} ${privilege}`).toBe(true);
+      }
+    }
+    const missing = await checkAuditCoverage(pool);
+    expect(missing.filter((m) => /deals|notes|pipeline_stages|tasks/.test(m))).toEqual([]);
+
+    const key = await pool.query(
+      `select contype, (select array_agg(attname::text order by attname) from pg_attribute
+         where attrelid = conrelid and attnum = any(conkey)) as cols
+       from pg_constraint where conname = 'contacts_id_workspace_key' and conrelid = 'contacts'::regclass`,
+    );
+    expect(key.rows).toHaveLength(1);
+    expect(key.rows[0].contype).toBe("u");
+    expect(key.rows[0].cols).toEqual(["id", "workspace_id"]);
+  });
+
+  it("REC-21 two concurrent inserts of the same stage name leave one row", async () => {
+    const ws = await newWorkspace();
+    const insert = (name: string) =>
+      withWorkspace(pool, ws, (c) => c.query("insert into pipeline_stages (workspace_id, name) values ($1, $2)", [ws, name]), system);
+    const results = await Promise.allSettled([insert("Qualified"), insert("qualified")]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+    expect((failed?.reason as { code?: string } | undefined)?.code).toBe("23505");
+    const rows = await pool.query("select name from pipeline_stages where workspace_id = $1 and lower(name) = 'qualified'", [ws]);
+    expect(rows.rows).toHaveLength(1);
+  });
+
+  it("REC-25 another workspace and no workspace see nothing", async () => {
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    const tables = ["pipeline_stages", "deals", "tasks", "notes"];
+    for (const ws of [a, b]) {
+      const stage = await seedStage(ws, "S");
+      const deal = await seedDeal(ws, "D", { stage });
+      await seedTask(ws, "deal_id", deal);
+      await seedNote(ws, "deal_id", deal);
+    }
+    const bDeal = String((await pool.query("select id from deals where workspace_id = $1", [b])).rows[0].id);
+
+    for (const t of tables) {
+      const seen = await asApp(a, `select workspace_id from ${t}`);
+      expect(seen.rows.map((r) => r.workspace_id), t).toEqual([a]);
+      expect((await asApp(null, `select * from ${t}`)).rows, t).toHaveLength(0);
+    }
+
+    expect((await asApp(a, "update deals set name = 'x' where id = $1", [bDeal])).count).toBe(0);
+    expect((await asApp(a, "delete from deals where id = $1", [bDeal])).count).toBe(0);
+    expect((await asApp(a, "insert into pipeline_stages (workspace_id, name) values ($1, 'Sneaky')", [b])).code).toBe("42501");
+    expect((await asApp(a, "insert into deals (workspace_id, name) values ($1, 'Sneaky')", [b])).code).toBe("42501");
+    expect((await asApp(a, "insert into tasks (workspace_id, title, deal_id) values ($1, 'T', $2)", [b, bDeal])).code).toBe("42501");
+    expect((await asApp(a, "insert into notes (workspace_id, body, deal_id) values ($1, 'N', $2)", [b, bDeal])).code).toBe("42501");
+
+    const crossTask = await asApp(a, "insert into tasks (workspace_id, title, deal_id) values ($1, 'T', $2)", [a, bDeal]);
+    expect(crossTask.code).toBe("23503");
+    const crossNote = await asApp(a, "insert into notes (workspace_id, body, deal_id) values ($1, 'N', $2)", [a, bDeal]);
+    expect(crossNote.code).toBe("23503");
+    const bStage = String((await pool.query("select id from pipeline_stages where workspace_id = $1", [b])).rows[0].id);
+    const crossDeal = await asApp(a, "insert into deals (workspace_id, name, stage_id) values ($1, 'D2', $2)", [a, bStage]);
+    expect(crossDeal.code).toBe("23503");
+
+    const noLink = await asApp(a, "insert into tasks (workspace_id, title) values ($1, 'T')", [a]);
+    expect(noLink.code).toBe("23514");
+
+    const bName = await pool.query("select name from deals where id = $1", [bDeal]);
+    expect(bName.rows[0].name).toBe("D");
+  });
+
+  it("REC-26 deleting a deal removes its task and note and records each delete", async () => {
+    const ws = await newWorkspace();
+    const deal = await seedDeal(ws, "Big");
+    const task = await seedTask(ws, "deal_id", deal);
+    const note = await seedNote(ws, "deal_id", deal);
+
+    await withWorkspace(pool, ws, (c) => c.query("delete from deals where id = $1", [deal]), system);
+
+    expect((await pool.query("select 1 from deals where id = $1", [deal])).rows).toHaveLength(0);
+    expect((await pool.query("select 1 from tasks where id = $1", [task])).rows).toHaveLength(0);
+    expect((await pool.query("select 1 from notes where id = $1", [note])).rows).toHaveLength(0);
+    expect(await auditRows(ws, "deals", deal)).toContain("delete");
+    expect(await auditRows(ws, "tasks", task)).toContain("delete");
+    expect(await auditRows(ws, "notes", note)).toContain("delete");
+  });
+
+  it("REC-26 deleting a contact or a company removes its tasks and notes and keeps its deals", async () => {
+    const ws = await newWorkspace();
+    const company = await seedCompany(ws, "K");
+    const contact = await seedContact(ws, "C");
+    const deal = await seedDeal(ws, "D", { company, contact });
+    const cTask = await seedTask(ws, "contact_id", contact);
+    const cNote = await seedNote(ws, "contact_id", contact);
+    const kTask = await seedTask(ws, "company_id", company);
+    const kNote = await seedNote(ws, "company_id", company);
+    const updatesOfDeal = async () => (await auditRows(ws, "deals", deal)).filter((o) => o === "update").length;
+    const before = await updatesOfDeal();
+
+    await withWorkspace(pool, ws, (c) => c.query("delete from contacts where id = $1", [contact]), system);
+    expect(await updatesOfDeal()).toBe(before + 1);
+    await withWorkspace(pool, ws, (c) => c.query("delete from companies where id = $1", [company]), system);
+    expect(await updatesOfDeal()).toBe(before + 2);
+
+    for (const [table, id] of [
+      ["tasks", cTask],
+      ["notes", cNote],
+      ["tasks", kTask],
+      ["notes", kNote],
+    ] as const) {
+      expect((await pool.query(`select 1 from ${table} where id = $1`, [id])).rows).toHaveLength(0);
+      expect(await auditRows(ws, table, id)).toContain("delete");
+    }
+    const kept = await pool.query("select contact_id, company_id from deals where id = $1", [deal]);
+    expect(kept.rows).toEqual([{ contact_id: null, company_id: null }]);
+    expect(await auditRows(ws, "contacts", contact)).toContain("delete");
+    expect(await auditRows(ws, "companies", company)).toContain("delete");
+  });
 });

@@ -114,6 +114,43 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  pipeline_stages: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const r = await c.query<{ id: string }>("insert into pipeline_stages (workspace_id, name) values ($1, $2) returning id", [
+      workspaceId,
+      `Stage ${randomUUID()}`,
+    ]);
+    return r.rows[0]?.id;
+  },
+  deals: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const r = await c.query<{ id: string }>("insert into deals (workspace_id, name) values ($1, 'Isolation deal') returning id", [
+      workspaceId,
+    ]);
+    return r.rows[0]?.id;
+  },
+  tasks: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const d = await c.query<{ id: string }>("insert into deals (workspace_id, name) values ($1, 'Isolation deal') returning id", [
+      workspaceId,
+    ]);
+    const r = await c.query<{ id: string }>(
+      "insert into tasks (workspace_id, title, deal_id) values ($1, 'Isolation task', $2) returning id",
+      [workspaceId, d.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
+  notes: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const d = await c.query<{ id: string }>("insert into deals (workspace_id, name) values ($1, 'Isolation deal') returning id", [
+      workspaceId,
+    ]);
+    const r = await c.query<{ id: string }>(
+      "insert into notes (workspace_id, body, deal_id) values ($1, 'Isolation note', $2) returning id",
+      [workspaceId, d.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(
