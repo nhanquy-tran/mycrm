@@ -295,6 +295,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  proposals: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote)
+       values ($1, 'internal_write', '{}', 'Move Acme to won', 'message', $2, 'Please move Acme to won') returning id`,
+      [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
 };
 
 const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);

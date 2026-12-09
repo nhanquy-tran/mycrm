@@ -87,3 +87,13 @@ The move SHALL only see and change facts and contacts of the caller's workspace;
 - **WHEN** workspace B calls `moveContactFacts` from D to K, a session with no workspace set calls it, and then A accepts the merge
 - **THEN** B's and the no-tenant calls throw `subject_not_found` and change nothing, and after A's merge B's fact still has subject D and is unchanged
 - Test file: `apps/api/src/capabilities/memory/move.db.test.ts`
+
+## MODIFIED Requirements
+
+### Requirement: MEM-01 Facts table with forced RLS, append-only grants and audit
+The database SHALL have a `facts` table owned by `memory` with `workspace_id`, forced RLS on the `app.workspace_id` policy, the ADR-0010 audit trigger, a partial unique index allowing one active (`retired_at is null`) fact per workspace, subject type, subject and predicate, and a check that a fact with source `ai` has an `evidence_id`; `mycrm_app` MUST have only select, insert, update of `valid_to` and `retired_at`, and update of `subject_id` (MEM-60), and no delete grant.
+
+#### Scenario: MEM-01 migration creates the table with forced RLS, column grants and the audit trigger
+- **GIVEN** all migrations have run
+- **WHEN** the test reads the catalog and, as `mycrm_app`, tries to update `object` and to delete a fact
+- **THEN** RLS is enabled and forced, the audit trigger and the partial unique index exist, an `ai` fact without `evidence_id` violates a check, and both the `object` update and the delete fail with SQLSTATE 42501

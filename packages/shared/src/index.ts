@@ -153,4 +153,19 @@ export type AtRiskDealView = {
   reason: string;
   reasonSource: "ai" | "rules";
 };
+export type ProposalStatus = "pending" | "approved" | "rejected" | "done" | "undone";
+export type ProposalSourceType = "message" | "event" | "transcript" | "note" | "instruction";
+export type ProposalView = {
+  id: string;
+  actionClass: ActionClass;
+  summary: string;
+  sourceType: ProposalSourceType;
+  sourceId: string;
+  evidenceQuote: string;
+  status: ProposalStatus;
+  createdAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  rejectReason: string | null;
+};
 export type BriefView = { generatedAt: string; truncated: boolean; tasks: BriefTaskView[]; atRisk: AtRiskDealView[] };
