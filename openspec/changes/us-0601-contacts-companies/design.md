@@ -4,8 +4,8 @@
 
 - **Same-tenant company link is a database rule.** `contacts.company_id` and `contacts.workspace_id` share one composite foreign key to `companies(id, workspace_id)`, using Postgres 17 `on delete set null (company_id)`. A contact can only point at a company in its own workspace, and deleting a company keeps the contact with a null link. Do not replace this with a code-level `select`-then-`insert` check: a race could link a contact to another workspace's row.
 - **`workspace_id` never comes from a request body.** Every write takes it from the session context (`withWorkspace`); the insert sets it from the context and RLS `with check` plus the update policy stop a row moving to another workspace. `id` is `gen_random_uuid()`, generated in SQL, never client-supplied.
-- **Validation is inline and strict.** Required fields (`companies.name`, `contacts.first_name`) must be non-empty strings; optional fields must be strings or null; `companyId` must be a uuid; anything else answers 400 before any query. Unknown extra fields are ignored.
-- **Pagination is an id-only keyset, newest first.** Lists order by `(created_at, id) desc` and page with `where (created_at, id) < (select created_at, id from <t> where id = $before)`; `limit` 1..100, default 50. Never round-trip `created_at` through a JS `Date` (microsecond precision would repeat or skip rows).
+- **Validation is inline and strict.** Required fields (`companies.name`, `contacts.first_name`) must be non-empty strings; optional fields must be strings or null; `companyId` must be a uuid or null; anything else answers 400 before any query. Unknown extra fields are ignored. On PATCH, an absent field is left unchanged, `null` clears an optional field (`companyId: null` unlinks the company), and `null` on a required field answers 400.
+- **Pagination is a value keyset, newest first.** Lists order by `(created_at, id) desc` and page with `where (created_at, id) < ($1::timestamptz, $2::uuid)`; `limit` 1..100, default 50. The cursor `next` is base64url of `<created_at text>|<id>`, where SQL returns `created_at::text` for the last row; it carries the values, not a row lookup, so deleting that row between pages does not end the list early. Never round-trip `created_at` through a JS `Date` (microsecond precision would repeat or skip rows). A cursor that does not decode to a timestamp and a uuid answers 400 `{"error":"invalid_cursor"}`, and a `limit` outside 1..100 answers 400, both before any query.
 - **Writes carry the actor.** Create, update and delete pass `{ kind: "person", id: session.userId }` to `withWorkspace` so the ADR-0010 trigger audits them; reads pass no actor and write no audit row.
 - **Mount and roles.** `recordsRoutes(deps.workspaces.pool)` mounts inside the existing `if (deps.workspaces)` block in `apps/api/src/app.ts`; `main.ts` does not change. Roles come from the WSP-50 defaults (viewer reads, member writes), so no `requireRole`.
 
@@ -64,9 +64,12 @@ create table contacts (
 
 ## Failure modes
 
-- Database failure on any query: 503 `{"error":"unavailable"}`; each request is one transaction, so nothing is left half-written.
+- Foreign-key violation (SQLSTATE 23503) on a contact create or patch, because `companyId` names a company that is missing or in another workspace: 400 `{"error":"company_not_found"}`, no row and no audit event.
+- Unique violation (SQLSTATE 23505) on a company create or rename onto an existing name in the workspace: 409 `{"error":"conflict"}`, the row is unchanged.
+- Any other database error: 503 `{"error":"unavailable"}`; each request is one transaction, so nothing is left half-written.
 - Invalid body: 400 before any query; no row and no audit event.
 - Company delete that cannot re-link contacts: the `on delete set null` runs in the same transaction, so a failure rolls back the delete.
+- The `on delete set null` update runs as the table owner, so its contact audit insert runs as the owner against `audit_events` (forced RLS, policies only `to mycrm_app`). It works only while the owner bypasses RLS (`docs/platform-notes.md`, hosting gate #30); the REC-05 test asserts the contact's audit event so a hosting change that breaks this fails the build.
 - Missing audit actor (a bug): the insert fails and the whole request rolls back (ADR-0010).
 
 ## Alternatives

@@ -21,7 +21,7 @@ A workspace SHALL have at most one company per name, compared case-insensitively
 - **THEN** exactly one commits, the other fails with a unique violation, and one `acme` row exists in A
 
 ### Requirement: REC-03 Contact CRUD through the API
-`POST /records/contacts`, `GET /records/contacts/:id`, `PATCH /records/contacts/:id` and `DELETE /records/contacts/:id` SHALL create, read, update and delete a contact in the caller's workspace, and every write SHALL record an audit event with actor kind `person` and the caller's user id.
+`POST /records/contacts`, `GET /records/contacts/:id`, `PATCH /records/contacts/:id` and `DELETE /records/contacts/:id` SHALL create, read, update and delete a contact in the caller's workspace, and every write SHALL record an audit event with actor kind `person` and the caller's user id. A `companyId` that names a company missing from the caller's workspace MUST answer 400 `company_not_found` and create or change no row.
 
 #### Scenario: REC-03 a member creates, reads, updates and deletes a contact
 - **GIVEN** a member M of workspace A
@@ -33,13 +33,18 @@ A workspace SHALL have at most one company per name, compared case-insensitively
 - **WHEN** M gets, patches and deletes a made-up id, and deletes B's contact id
 - **THEN** all four requests answer 404 and B's contact is unchanged
 
+#### Scenario: REC-03 a contact linked to another workspace's company answers 400
+- **GIVEN** a member M of workspace A, a contact C of A, and a company owned by workspace B
+- **WHEN** M posts a contact with B's company id as `companyId`, and patches C with the same `companyId`
+- **THEN** both answer 400 `{"error":"company_not_found"}`, no contact is created, C keeps its `companyId`, and no new contact audit event exists
+
 ### Requirement: REC-04 Company CRUD through the API
-`POST /records/companies`, `GET /records/companies/:id`, `PATCH /records/companies/:id` and `DELETE /records/companies/:id` SHALL create, read, update and delete a company in the caller's workspace; creating a duplicate name MUST answer 409.
+`POST /records/companies`, `GET /records/companies/:id`, `PATCH /records/companies/:id` and `DELETE /records/companies/:id` SHALL create, read, update and delete a company in the caller's workspace; creating or renaming a company onto a name already used in the workspace MUST answer 409 and change no row.
 
 #### Scenario: REC-04 a member creates, reads, updates and deletes a company
 - **GIVEN** a member M of workspace A
-- **WHEN** M posts a company named `Acme`, gets it, patches its `domain`, posts a second company named `acme`, and deletes the first
-- **THEN** create answers 201, get answers 200, patch answers 200 with the domain, the duplicate answers 409 with no new row, and delete answers 204
+- **WHEN** M posts a company named `Acme`, gets it, patches its `domain`, posts a second company named `acme`, posts a company `Beta` and patches its name to `ACME`, and deletes the first
+- **THEN** create answers 201, get answers 200, patch answers 200 with the domain, the duplicate post answers 409 with no new row, the rename answers 409 and `Beta` keeps its name, and delete answers 204
 
 ### Requirement: REC-05 Deleting a company keeps its contacts
 Deleting a company SHALL set `company_id` to null on each of its contacts and MUST NOT delete any contact.
@@ -47,7 +52,7 @@ Deleting a company SHALL set `company_id` to null on each of its contacts and MU
 #### Scenario: REC-05 deleting a company clears the link and keeps the contact
 - **GIVEN** a company `Acme` in workspace A and a contact of A linked to it
 - **WHEN** the company is deleted
-- **THEN** the contact still exists with `company_id` null
+- **THEN** the contact still exists with `company_id` null, and the audit log has an update event for that contact
 
 ### Requirement: REC-06 Records are isolated per workspace
 Rows in `companies` and `contacts` SHALL be visible and writable only within their workspace under row-level security; `workspace_id` MUST come from the request context, not the body, and a contact's `company_id` MUST reference a company in the same workspace.
@@ -80,3 +85,8 @@ An invalid request body SHALL answer 400 without a query; a database failure SHA
 - **GIVEN** 120 contacts in workspace A
 - **WHEN** a member lists `limit=100` and then the next page with the returned cursor
 - **THEN** the first page has 100 contacts newest first, the second has the remaining 20 with `next` null, and no contact repeats
+
+#### Scenario: REC-09 a deleted cursor row does not end the list and a bad cursor answers 400
+- **GIVEN** 120 contacts in workspace A and the cursor from a first page of `limit=100`
+- **WHEN** the last contact of that page is deleted, the member lists the next page with the cursor, and lists with cursor `not-a-cursor`
+- **THEN** the next page still has the remaining 20 contacts, and the bad cursor answers 400 with no rows
