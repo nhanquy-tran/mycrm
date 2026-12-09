@@ -1,9 +1,12 @@
 import { createPool, ping } from "@mycrm/db";
-import { createCaptureRouter, pgCaptureStore, runReleaseTick, runResolveTick, runSyncTick } from "@mycrm/api/capture";
+import { createCaptureRouter, pgCaptureStore, refreshAccessToken, runReleaseTick, runResolveTick, runSyncTick } from "@mycrm/api/capture";
+import { recordRefusedSend } from "@mycrm/api/audit";
+import { connectionHasScope, readRefreshToken } from "@mycrm/api/connections";
+import { createGmailSender, runDeliveryTick } from "@mycrm/api/decisions";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, NotAdmittedError, resolveReleasedItem } from "@mycrm/api/entity-resolution";
 import { runPlaybookReviewTick } from "@mycrm/api/memory";
 import { runBackfillTick } from "@mycrm/api/onboarding";
-import { runDealProposeTick } from "@mycrm/api/records";
+import { existingContactEmails, runDealProposeTick } from "@mycrm/api/records";
 import { loadWorkerConfig } from "./config";
 import { createTick } from "./tick";
 import type { Job } from "./worker";
@@ -42,6 +45,32 @@ jobs.push({ name: "capture-release", run: () => runReleaseTick({ pool, store: re
 jobs.push({ name: "capture-resolve", run: () => runResolveTick({ pool, store: releaseStore }) });
 jobs.push({ name: "deal-propose", run: () => runDealProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
 jobs.push({ name: "memory-review", run: () => runPlaybookReviewTick(pool, ai, { report: (line) => console.warn(line) }) });
+
+const refusalPool = createPool(config.databaseUrl, { max: 2, connectionTimeoutMillis: 2000 });
+const sender = google
+  ? createGmailSender({
+      accessToken: async (workspaceId, userId) =>
+        refreshAccessToken(
+          { fetch, ...google },
+          await readRefreshToken({ pool, encryptionKey: config.encryptionKey }, { workspaceId, userId }),
+        ),
+      fetch,
+    })
+  : undefined;
+if (!sender) console.warn("outbound mail delivery disabled: GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not set");
+jobs.push({
+  name: "outbound-mail",
+  run: () =>
+    runDeliveryTick(pool, {
+      sender,
+      hasScope: connectionHasScope,
+      contactLookup: {
+        contactEmails: existingContactEmails,
+        recordRefusedSend: (ws, actor, reason) => recordRefusedSend(refusalPool, ws, actor, reason),
+      },
+      report: (line) => console.warn(line),
+    }),
+});
 
 const tick =createTick(jobs, (job, err) => console.error(job, err));
 await tick();
