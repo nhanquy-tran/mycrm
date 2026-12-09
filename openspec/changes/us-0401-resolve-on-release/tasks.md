@@ -7,7 +7,8 @@
 - [ ] 2.3 `resolvePendingItems` sweep
 
 ## 3. Worker
-- [ ] 3.1 Wire `resolveReleasedItem` and `isPermanent` in `apps/worker/src/main.ts`; run the sweep per workspace each tick
+- [ ] 3.1 `apps/api/package.json` `exports`: add `./entity-resolution` beside `./capture` (#72); `npm run typecheck` and `npm run build` pass for api and worker
+- [ ] 3.2 `apps/worker/src/main.ts`: adapt #76's resolver to `(workspaceId, itemId)` and wire `isPermanent` from its three permanent error classes; run the sweep once per distinct workspace id from the sync targets each tick
 
 ## 4. Tests
 - [ ] 4.1 `apps/api/src/capabilities/capture/resolve.db.test.ts` for CAP-50..59
