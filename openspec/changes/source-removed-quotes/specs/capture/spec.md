@@ -6,7 +6,7 @@
 #### Scenario: CAP-73 a purge deletes the account's quotes and keeps the values
 - **GIVEN** workspace A with released mail items of `a@x.test` and `b@x.test`, one field value with a quote from each stored under the item's `account:messageid` source id, and a pending proposal stored under the `a@x.test` item's uuid
 - **WHEN** `purgeMailboxData` runs for `a@x.test` with the real removers
-- **THEN** the `a@x.test` field value has quote null, `quote_removed_at` set and its value unchanged, the proposal is `rejected` with reason `source_removed`, and the `b@x.test` field value still has its quote (test: `apps/api/src/capabilities/capture/purge.db.test.ts`)
+- **THEN** the `a@x.test` field value has quote null, `quote_removed_at` set and its value unchanged, the proposal is `rejected` with reason `source-removed`, and the `b@x.test` field value still has its quote (test: `apps/api/src/capabilities/capture/purge.db.test.ts`)
 
 #### Scenario: CAP-73 reconnecting with another account deletes the old account's quotes
 - **GIVEN** a Google connection for `a@x.test` with a field value quoting `a@x.test`'s mail, and the connection store wired with the real purge and removers
