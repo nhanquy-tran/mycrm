@@ -51,7 +51,7 @@ When a chunk fails, `applyBatch` SHALL roll back only that chunk, keep the chunk
 #### Scenario: IMP-30 one import_apply event for a batch of three rows
 - **GIVEN** a previewed batch of three `create` rows
 - **WHEN** it is applied
-- **THEN** `audit_events` has exactly one row with table `import_apply` and that batch id as `row_id`, with actor kind `person`, and it holds no cell value
+- **THEN** `audit_events` has exactly one row with table `import_apply` and that batch id as `row_id`, operation `update`, with actor kind `person`, and it holds no cell value
 - Test: `apps/api/src/capabilities/import/apply.db.test.ts`
 
 ### Requirement: IMP-31 A batch applies at most once
@@ -101,7 +101,7 @@ An apply, its written records and its row updates SHALL touch only the caller's 
 - Test: `apps/api/src/capabilities/import/apply-migration.test.ts`
 
 ### Requirement: IMP-36 An applied batch is kept 30 days and an unapplied one 24 hours
-Setting a final status SHALL set `expires_at` to 30 days after the apply, `purgeExpiredBatches` MUST keep a batch until then, and a batch never applied MUST still expire after 24 hours.
+The claim SHALL set `expires_at` to 30 days after the apply, so `purgeExpiredBatches` keeps the batch until then, and a batch never applied MUST still expire after 24 hours.
 
 #### Scenario: IMP-36 the purge keeps an applied batch and deletes a stale preview
 - **GIVEN** a batch applied one day ago and a previewed batch whose `expires_at` is one minute in the past, each with rows
