@@ -16,7 +16,7 @@
 - Test file: `apps/api/src/capabilities/entity-resolution/admission.db.test.ts`
 
 ### Requirement: DEC-24 A held release stays pending and retries
-`resolveReleasedItem` SHALL pass no marker, and a `NotAdmittedError` from it MUST NOT be a permanent failure: the capture item stays `pending` and resolves on a later run once the level allows it.
+`resolveReleasedItem` SHALL pass no marker and SHALL reject with `NotAdmittedError` when admission does not answer `run`; that error MUST NOT be a permanent failure (the worker treats it as held, DEC-26), so the item resolves on a later run once the level allows it.
 
 #### Scenario: DEC-24 a refused release resolves after the level is raised
 - **GIVEN** a released item with `record_create` set to `off`

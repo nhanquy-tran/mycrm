@@ -1,5 +1,5 @@
-Depends on: #166, #118, #132
-Touches: records, entity-resolution, apps/api/src/capabilities/records/ai-value.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/entity-resolution/index.ts, apps/api/src/capabilities/entity-resolution/captured.ts
+Depends on: #166, #118, #126, #132
+Touches: records, entity-resolution, capture, apps/api/src/capabilities/capture/store.ts, apps/worker/src/main.ts, apps/api/src/capabilities/records/ai-value.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/entity-resolution/index.ts, apps/api/src/capabilities/entity-resolution/captured.ts
 
 Story: US-0701
 Feature: F-07
@@ -17,6 +17,7 @@ ADR-0005: nothing bypasses admission. Today `applyAiValue` (#118) trusts a calle
 - The resolver (`pgEntityResolver`) admits `record_create` before it creates a contact or company, and `internal_write` before it fills a field of an existing contact without the hook.
 - `NotAdmittedError` (new, exported by `records`, reused by the resolver) is thrown on `propose` or `refuse`; the transaction rolls back and nothing is written.
 - `resolveReleasedItem` stops passing the marker.
+- The capture store gets an `isHeld` option: a held error ends the attempt loop at once, leaves the item `pending` with `resolve_error` `NotAdmittedError`, and the sweep tries it again only after its 5-minute lease. The worker passes `isHeld` for `NotAdmittedError`; transient errors keep the backoff path.
 
 ## Out of scope
 
