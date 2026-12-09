@@ -3,6 +3,7 @@ import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
 import { createPool } from "@mycrm/db";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { NotAdmittedError } from "../records";
 import { pgCaptureStore } from "./index";
 
 const url = process.env.DATABASE_URL;
@@ -64,8 +65,9 @@ describe.skipIf(!enabled)("capture resolve on release (database)", () => {
   };
 
   type Call = { workspaceId: string; itemId: string };
-  const makeStore = (resolver?: (workspaceId: string, itemId: string) => Promise<void>) =>
-    pgCaptureStore(pool, makeAi(), resolver ? { resolver, isPermanent, backoffMs: [0, 0] } : undefined);
+  const isHeld = (err: unknown) => err instanceof NotAdmittedError;
+  const makeStore = (resolver?: (workspaceId: string, itemId: string) => Promise<void>, backoffMs = [0, 0]) =>
+    pgCaptureStore(pool, makeAi(), resolver ? { resolver, isPermanent, isHeld, backoffMs } : undefined);
 
   const spy = (impl: (n: number, call: Call) => Promise<void> = () => Promise.resolve()) => {
     const calls: Call[] = [];
@@ -141,6 +143,33 @@ describe.skipIf(!enabled)("capture resolve on release (database)", () => {
     await makeStore(resolver).resolveItem(a, source);
 
     expect(calls).toHaveLength(3);
+    expect(await rowOf(a, source)).toMatchObject({ resolve_state: "resolved" });
+  });
+
+  it("DEC-26 a refused item is attempted once per sweep, not three times", { timeout: 30_000 }, async () => {
+    const a = await newWorkspace();
+    const source = await seed(a, { status: "released" });
+    let admitted = false;
+    const { calls, resolver } = spy(() => (admitted ? Promise.resolve() : Promise.reject(new NotAdmittedError("level_off for bad@x.test"))));
+    const store = makeStore(resolver, [60000, 60000]);
+
+    const started = Date.now();
+    await store.resolveItem(a, source);
+
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(calls).toHaveLength(1);
+    const row = await rowOf(a, source);
+    expect(row).toMatchObject({ resolve_state: "pending", resolve_error: "NotAdmittedError" });
+    expect(row?.resolve_claimed_at).not.toBeNull();
+    for (const value of Object.values(row ?? {})) expect(JSON.stringify(value) ?? "").not.toContain("bad@x.test");
+
+    await store.resolvePendingItems(a, 10);
+    expect(calls).toHaveLength(1);
+
+    await pool.query("update capture_items set resolve_claimed_at = now() - interval '6 minutes' where workspace_id = $1 and source_id = $2", [a, source]);
+    admitted = true;
+    await store.resolvePendingItems(a, 10);
+    expect(calls).toHaveLength(2);
     expect(await rowOf(a, source)).toMatchObject({ resolve_state: "resolved" });
   });
 

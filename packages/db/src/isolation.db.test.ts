@@ -275,6 +275,26 @@ const fixtures: IsolationFixtures = {
     ]);
     return "merge";
   },
+  custom_field_definitions: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const r = await c.query<{ id: string }>(
+      "insert into custom_field_definitions (workspace_id, object, key, label, type) values ($1, 'contacts', 'tier', 'Tier', 'text') returning id",
+      [workspaceId],
+    );
+    return r.rows[0]?.id;
+  },
+  custom_field_values: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    const def = await c.query<{ id: string }>(
+      "insert into custom_field_definitions (workspace_id, object, key, label, type) values ($1, 'contacts', 'seats', 'Seats', 'text') returning id",
+      [workspaceId],
+    );
+    const r = await c.query<{ id: string }>(
+      "insert into custom_field_values (workspace_id, definition_id, record_id, value, updated_by) values ($1, $2, $3, 'gold', $4) returning id",
+      [workspaceId, def.rows[0]?.id, randomUUID(), userId],
+    );
+    return r.rows[0]?.id;
+  },
 };
 
 const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);

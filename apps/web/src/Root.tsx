@@ -3,6 +3,8 @@ import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
   createBackfillApi,
+  createAutonomyApi,
+  createBriefApi,
   createConnectionsApi,
   createEvidenceApi,
   createExclusionsApi,
@@ -13,6 +15,8 @@ import {
   createViewsApi,
   type ApiClient,
   type BackfillApi,
+  type AutonomyApi,
+  type BriefApi,
   type ConnectionsApi,
   type EvidenceApi,
   type ExclusionsApi,
@@ -24,6 +28,8 @@ import {
 } from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
+import { AutonomyPage } from "./AutonomyPage";
+import { BriefPage } from "./BriefPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ContactsPage } from "./ContactsPage";
@@ -48,9 +54,11 @@ export type RootProps = {
   onboarding?: OnboardingApi;
   connections?: ConnectionsApi;
   backfill?: BackfillApi;
+  brief?: BriefApi;
   firstValue?: FirstValueApi;
   exclusions?: ExclusionsApi;
   mergeSuggestions?: MergeSuggestionsApi;
+  autonomy?: AutonomyApi;
   navigate?: (path: string) => void;
 };
 
@@ -64,8 +72,10 @@ const defaultEvidence = createEvidenceApi();
 const defaultOnboarding = createOnboardingApi();
 const defaultConnections = createConnectionsApi();
 const defaultBackfill = createBackfillApi();
+const defaultBrief = createBriefApi();
 const defaultFirstValue = createFirstValueApi();
 const defaultExclusions = createExclusionsApi();
+const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
@@ -139,9 +149,11 @@ export function Root({
   onboarding = defaultOnboarding,
   connections = defaultConnections,
   backfill = defaultBackfill,
+  brief = defaultBrief,
   firstValue = defaultFirstValue,
   exclusions = defaultExclusions,
   mergeSuggestions = defaultMergeSuggestions,
+  autonomy = defaultAutonomy,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -152,11 +164,7 @@ export function Root({
   if (location.path === "/") {
     return (
       <Shell api={api} navigate={navigate}>
-        {(me) => (
-          <section className="page">
-            <h1>Welcome to {me.workspace.name}</h1>
-          </section>
-        )}
+        {() => <BriefPage brief={brief} navigate={navigate} />}
       </Shell>
     );
   }
@@ -227,6 +235,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} firstValue={firstValue} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/autonomy\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <AutonomyPage role={me.role} autonomy={autonomy} />}
       </Shell>
     );
   }

@@ -67,12 +67,19 @@ describe("Root", () => {
 
   it("WSP-33 a signed-in user sees the workspace name, their name and role in the header", async () => {
     at("/");
-    render(<Root api={fakeApi()} navigate={vi.fn()} />);
+    const brief = {
+      get: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: { generatedAt: "2026-12-09T08:00:00.000Z", truncated: false, tasks: [], atRisk: [] },
+      })),
+    };
+    render(<Root api={fakeApi()} brief={brief} navigate={vi.fn()} />);
     const header = await screen.findByRole("banner");
     expect(header.textContent).toContain("Acme");
     expect(header.textContent).toContain("ana@acme.test");
     expect(header.textContent).toContain("Viewer");
-    expect(screen.getByText("Welcome to Acme")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
+    expect(screen.queryByText("Welcome to Acme")).toBeNull();
   });
 
   it("WSP-34 sign-out posts to /api/auth/sign-out and goes to /sign-in", async () => {
@@ -89,7 +96,13 @@ describe("Root", () => {
     at("/");
     const navigate = vi.fn();
     const api = fakeApi({ signOut: vi.fn(async () => false) });
-    render(<Root api={api} navigate={navigate} />);
+    const brief = {
+      get: vi.fn(async () => ({
+        kind: "ok" as const,
+        value: { generatedAt: "2026-12-09T08:00:00.000Z", truncated: false, tasks: [], atRisk: [] },
+      })),
+    };
+    render(<Root api={api} brief={brief} navigate={navigate} />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Sign-out failed. Please try again.");
     expect(screen.getByRole("banner")).toBeTruthy();
@@ -421,5 +434,23 @@ describe("Root pipeline route", () => {
       expect(within(header).getByRole("link", { name: "Connections" }).getAttribute("href")).toBe("/settings/connections");
       cleanup();
     }
+  });
+
+  it("DEC-17 the route renders the autonomy page", async () => {
+    at("/settings/autonomy");
+    const me: MeResponse = { ...acme, role: "member" };
+    const autonomy = {
+      list: vi.fn(async () => ({
+        kind: "ok" as const,
+        settings: [{ actionClass: "merge" as const, level: "suggest" as const, source: "default" as const }],
+      })),
+      update: vi.fn(),
+    };
+    render(<Root api={fakeApi({ me: async () => ({ kind: "ok", me }) })} autonomy={autonomy} navigate={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "Autonomy" })).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(await screen.findByText("Only admins can change autonomy levels.")).toBeTruthy();
+    for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
+    expect(autonomy.update).not.toHaveBeenCalled();
   });
 });
