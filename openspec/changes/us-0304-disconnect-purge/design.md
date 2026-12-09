@@ -16,7 +16,7 @@
 
 ## Wiring
 
-- Forms: None. This change is API only: no page in `apps/web` calls `/connections` yet (the `/settings/connections` page that the connect callback redirects to is not built). The confirmation dialog that reads `GET /connections/google/impact` and sends `DELETE /connections/google?confirm=true` is part of the connections settings page, a follow-up issue that depends on #101.
+- Forms: None. This change is API only: no page in `apps/web` calls `/connections` yet (the `/settings/connections` page that the connect callback redirects to is not built). The confirmation dialog that reads `GET /connections/google/impact` and sends `DELETE /connections/google?confirm=true` is part of the connections settings page, issue #116 (`Depends on: #17, #101`).
 - Navigation: None.
 
 ## Data model

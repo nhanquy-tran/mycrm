@@ -23,7 +23,7 @@ US-0304 (#72) syncs mail and calendar events per connected Google account and, b
 
 - Records, evidence and anything derived from released mail: they keep their evidence until the record delete path (#96) runs.
 - Released `capture_items` rows (already consumed).
-- The settings page confirmation dialog (web): no connections page exists in `apps/web` yet, so nothing calls these routes today. The dialog belongs to the connections settings page, a follow-up issue with `Depends on: #101`. This change is API only (design, Wiring).
+- The settings page confirmation dialog (web): no connections page exists in `apps/web` yet, so nothing calls these routes today. The dialog belongs to the connections settings page, issue #116. This change is API only (design, Wiring).
 - Purge on workspace or user removal (already cascades), and a disconnect by an admin for another member.
 
 ## Impact
