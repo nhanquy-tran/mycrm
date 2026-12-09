@@ -158,7 +158,15 @@ export function useImportDb() {
           return async () => {
             const client = await target.connect();
             const original = client.query.bind(client) as (...args: unknown[]) => Promise<unknown>;
+            const ownQuery = Object.getOwnPropertyDescriptor(client, "query");
+            const release = client.release.bind(client) as (err?: Error | boolean) => void;
+            // the client returns to the shared pool: put the real query back first
             Object.assign(client, {
+              release: (err?: Error | boolean) => {
+                if (ownQuery) Object.defineProperty(client, "query", ownQuery);
+                else Reflect.deleteProperty(client, "query");
+                release(err);
+              },
               query: (...args: unknown[]) => {
                 const first = args[0];
                 const text = typeof first === "string" ? first : ((first as { text?: string } | undefined)?.text ?? "");

@@ -24,6 +24,7 @@ import { backfillRoutes, firstValueRoutes, onboardingRoutes, type OnboardingDeps
 import { exclusionRoutes, pgExclusionStore, type ExclusionStore } from "./capabilities/capture";
 import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
+import { importRoutes } from "./capabilities/import";
 import { evidenceRoutes } from "./capabilities/evidence";
 import { decisionsRoutes } from "./capabilities/decisions";
 import { factCorrectionRoutes, factsRoutes, playbookRoutes, playbookReviewRoutes, type PlaybookDeps } from "./capabilities/memory";
@@ -99,6 +100,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
+    app.route("/", importRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));
     app.route("/", decisionsRoutes(deps.workspaces.pool));
     app.route("/", factsRoutes(deps.workspaces.pool));
