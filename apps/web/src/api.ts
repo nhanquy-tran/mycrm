@@ -1,5 +1,7 @@
 import { ACTION_CLASSES, AUTONOMY_LEVELS } from "@mycrm/shared";
 import type {
+  AgentScope,
+  AgentTokenView,
   ActionClass,
   ActorKind,
   AskAnswerView,
@@ -440,6 +442,14 @@ export type ConnectionsApi = {
   disconnect: () => Promise<ConnectionsResult<DisconnectResult>>;
 };
 
+export type AgentTokensResult<T> = { kind: "ok"; value: T } | { kind: "unauthenticated" } | { kind: "error"; message: string };
+export type CreatedAgentToken = AgentTokenView & { secret: string };
+export type AgentTokensApi = {
+  list: () => Promise<AgentTokensResult<AgentTokenView[]>>;
+  create: (input: { name: string; scopes: AgentScope[]; expiresInDays: number }) => Promise<AgentTokensResult<CreatedAgentToken>>;
+  revoke: (id: string) => Promise<AgentTokensResult<null>>;
+};
+
 export type BackfillResult =
   | { kind: "ok"; value: BackfillProgress }
   | { kind: "unauthenticated" }
@@ -536,6 +546,36 @@ export function createConnectionsApi(fetchFn: typeof fetch = (...args) => fetch(
     list: () => call<MailboxConnectionView[]>("/api/connections", "GET"),
     impact: () => call<ConnectionImpact>("/api/connections/google/impact", "GET"),
     disconnect: () => call<DisconnectResult>("/api/connections/google?confirm=true", "DELETE"),
+  };
+}
+
+export function createAgentTokensApi(fetchFn: typeof fetch = (...args) => fetch(...args)): AgentTokensApi {
+  const errors: Record<number, string> = {
+    400: "Check the name, scopes and expiry and try again.",
+    403: "Only members can manage agent tokens.",
+    404: "That token no longer exists.",
+    503: "mycrm is unavailable right now. Please try again shortly.",
+  };
+  async function call<T>(path: string, init: RequestInit, ok: number, parse: (body: unknown) => T): Promise<AgentTokensResult<T>> {
+    try {
+      const res = await fetchFn(path, { credentials: "same-origin", ...init });
+      if (res.status === 401) return { kind: "unauthenticated" };
+      if (res.status !== ok) return { kind: "error", message: errors[res.status] ?? "Something went wrong. Please try again." };
+      return { kind: "ok", value: parse(ok === 204 ? null : await res.json()) };
+    } catch {
+      return { kind: "error", message: "We can't reach mycrm right now. Please try again." };
+    }
+  }
+  return {
+    list: () => call("/api/settings/agent-tokens", { method: "GET" }, 200, (b) => (b as { tokens: AgentTokenView[] }).tokens),
+    create: (input) =>
+      call(
+        "/api/settings/agent-tokens",
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) },
+        201,
+        (b) => b as CreatedAgentToken,
+      ),
+    revoke: (id) => call(`/api/settings/agent-tokens/${encodeURIComponent(id)}`, { method: "DELETE" }, 204, () => null),
   };
 }
 

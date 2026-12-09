@@ -27,6 +27,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  agent_tokens: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into agent_tokens (workspace_id, user_id, name, scopes, token_hash, prefix, expires_at)
+       values ($1, $2, 'isolation', array['read'], $3, $4, now() + interval '1 day') returning id`,
+      [workspaceId, userId, randomUUID(), randomUUID().slice(0, 12)],
+    );
+    return r.rows[0]?.id;
+  },
   audit_events: async (c, workspaceId) => {
     const r = await c.query<{ id: string }>(
       `insert into audit_events (workspace_id, actor_kind, operation, table_name, row_id)
@@ -302,6 +312,21 @@ const fixtures: IsolationFixtures = {
       `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote)
        values ($1, 'internal_write', '{}', 'Move Acme to won', 'message', $2, 'Please move Acme to won') returning id`,
       [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
+  outbound_mail: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const p = await c.query<{ id: string }>(
+      `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote)
+       values ($1, 'external_send', '{}', 'Send email', 'message', $2, 'Please write to Ann') returning id`,
+      [workspaceId, randomUUID()],
+    );
+    const r = await c.query<{ id: string }>(
+      `insert into outbound_mail (workspace_id, proposal_id, to_emails, subject, body)
+       values ($1, $2, array['ann@t.test'], 'Hello', 'Body') returning id`,
+      [workspaceId, p.rows[0]?.id],
     );
     return r.rows[0]?.id;
   },

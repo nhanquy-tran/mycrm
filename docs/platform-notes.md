@@ -9,3 +9,5 @@ Facts about the platform that caused or nearly caused defects. Add one line per 
 - `evidence_delete_for_record` (#96) is a security-definer trigger function that deletes `field_values` rows for a deleted record. Its owner must bypass RLS (forced RLS, no delete policy), so it checks `rolsuper or rolbypassrls` for its owner and raises 42501 otherwise, failing the record delete closed. Hosting gate #30 must keep that owner able to bypass RLS.
 - `createPool` logs and drops an idle client the server terminates (57P01 on restart, failover or `drop database ... with (force)`). A bare `pg.Pool` without an `error` listener crashes the process.
 - The API refuses to start unless `TOKEN_ENCRYPTION_KEY` is base64 of exactly 32 bytes (#17). docker-compose ships a dev-only default; self-hosters must override it (`openssl rand -base64 32`).
+- Agent tokens (#191) are HMAC-hashed with `SESSION_SECRET`; rotating `SESSION_SECRET` invalidates all of them.
+- `agent_token_lookup` (#191) is a security-definer function like `session_lookup`: it works only while its owner bypasses RLS, until hosting gate #30 gives it its own owner role.

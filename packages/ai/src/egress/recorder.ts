@@ -29,8 +29,10 @@ export function createEgressRecorder(opts: { inWorkspace: InWorkspace }): CallRe
     async finish(call, outcome) {
       const actor = actorOf(call);
       const errorCode = outcome.result === "ok" ? null : outcome.result;
-      const dbOutcome =
-        outcome.result === "ok" || outcome.result === "provider_error" || outcome.result === "invalid_output"
+      const refused = outcome.result === "refused_injection";
+      const dbOutcome = refused
+        ? "invalid_output"
+        : outcome.result === "ok" || outcome.result === "provider_error" || outcome.result === "invalid_output"
           ? outcome.result
           : "record_failed";
       await opts.inWorkspace(
@@ -39,13 +41,15 @@ export function createEgressRecorder(opts: { inWorkspace: InWorkspace }): CallRe
           client.query(
             `update ai_egress_log
              set outcome = $3, error_code = $4, finished_at = $5, input_tokens = $6, output_tokens = $7,
-                 cache_read_tokens = $8, cache_write_tokens = $9, cost_micro_usd = $10
+                 cache_read_tokens = $8, cache_write_tokens = $9, cost_micro_usd = $10,
+                 refusal_reason = $11
              where call_id = $1 and workspace_id = $2 and outcome = 'started'`,
             [
               call.callId, call.workspaceId, dbOutcome, errorCode, outcome.finishedAt,
               outcome.usage?.inputTokens ?? null, outcome.usage?.outputTokens ?? null,
               outcome.usage?.cacheReadTokens ?? null, outcome.usage?.cacheWriteTokens ?? null,
               outcome.costMicroUsd === null ? null : Math.round(outcome.costMicroUsd),
+              refused ? "injection" : null,
             ],
           ),
         actor,
