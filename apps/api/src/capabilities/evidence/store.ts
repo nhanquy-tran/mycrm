@@ -19,7 +19,22 @@ export type EvidenceInput = {
 
 export type EvidenceView = EvidenceInput & { id: string; createdAt: string };
 
+export type PersonEditInput = { recordTable: string; recordId: string; field: string; value: string | null };
+
+export type WinningValue = {
+  value: string | null;
+  source: "person" | "ai";
+  createdAt: string;
+  editedBy?: string | null;
+  evidence?: EvidenceView;
+};
+
 export type EvidenceStore = {
+  recordPersonEdit(workspaceId: string, input: PersonEditInput, actor: Actor): Promise<void>;
+  getWinningValue(
+    workspaceId: string,
+    query: { recordTable: string; recordId: string; field: string },
+  ): Promise<WinningValue | null>;
   insertValue(workspaceId: string, input: EvidenceInput, actor?: Actor): Promise<EvidenceView>;
   listValues(
     workspaceId: string,
@@ -90,6 +105,12 @@ function assertEvidence(input: EvidenceInput): void {
 }
 
 export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
+  recordPersonEdit: async () => {
+    throw new Error("not implemented");
+  },
+  getWinningValue: async () => {
+    throw new Error("not implemented");
+  },
   insertValue: async (workspaceId, input, actor = SYSTEM) => {
     assertEvidence(input);
     return withWorkspace(
