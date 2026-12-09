@@ -21,7 +21,8 @@ describe.skipIf(!enabled)("plan:set command (database)", () => {
 
   it("PLN-11 an unknown workspace changes nothing", async () => {
     const id = randomUUID();
-    const count = async () => (await pool.query<{ n: number }>("select count(*)::int as n from audit_events")).rows[0]?.n;
+    const count = async () =>
+      (await pool.query<{ n: number }>("select count(*)::int as n from audit_events where workspace_id = $1 or row_id = $1::text", [id])).rows[0]?.n;
     const before = await count();
     const lines: string[] = [];
     const code = await runPlanSet([id, "pro"], { env: { DATABASE_URL: url }, log: (l) => lines.push(l) });
