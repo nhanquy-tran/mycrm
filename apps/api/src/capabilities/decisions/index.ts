@@ -2,6 +2,8 @@ export { admit } from "./admit";
 export type { AdmitRequest, AgentTokenActor } from "./admit";
 export { listProposals, parseProposalQuery } from "./proposal-list";
 export type { ProposalPage, ProposalQuery, ProposalQueryResult } from "./proposal-list";
+export { rejectProposal } from "./reject";
+export type { RejectOutcome } from "./reject";
 export { decisionsRoutes } from "./routes";
 export { createProposal, registerHandler, StaleProposalError } from "./proposals";
 export type { ProposalInput, ProposalHandler, StoredProposal } from "./proposals";

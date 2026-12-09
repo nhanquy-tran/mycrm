@@ -12,8 +12,14 @@ import { listSentStyle, mailboxDataImpact, purgeMailboxData } from "./capabiliti
 import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
-import { proposeSendMail, registerHandler, sendMailHandler, type SendMailDeps, type SendMailInput } from "./capabilities/decisions";
-import { createDealFromProposal, existingContactEmails } from "./capabilities/records";
+import {
+  registerHandler,
+  sendMailHandler,
+  proposeSendMail,
+  type SendMailDeps,
+  type SendMailInput,
+} from "./capabilities/decisions";
+import { createDealFromProposal, existingContactEmails, moveStageFromProposal } from "./capabilities/records";
 import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
@@ -60,10 +66,12 @@ const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
 const ask = { pool, ai };
+const mcp = { pool, session, ai };
 const memory = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("record_create", createDealFromProposal);
+registerHandler("stage_move", moveStageFromProposal);
 const sendMailDeps: SendMailDeps = {
   hasScope: connectionHasScope,
   contactEmails: existingContactEmails,
@@ -94,6 +102,7 @@ serve({
     connections,
     agentTokens,
     apiV1,
+    mcp,
     aiSettings,
     onboarding,
     briefs,

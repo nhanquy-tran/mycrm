@@ -6,7 +6,7 @@ import { createGmailSender, runDeliveryTick } from "@mycrm/api/decisions";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, NotAdmittedError, resolveReleasedItem } from "@mycrm/api/entity-resolution";
 import { runPlaybookReviewTick } from "@mycrm/api/memory";
 import { runBackfillTick } from "@mycrm/api/onboarding";
-import { existingContactEmails, runDealProposeTick } from "@mycrm/api/records";
+import { existingContactEmails, runDealProposeTick, runStageProposeTick } from "@mycrm/api/records";
 import { loadWorkerConfig } from "./config";
 import { createTick } from "./tick";
 import type { Job } from "./worker";
@@ -44,6 +44,7 @@ const releaseStore = pgCaptureStore(
 jobs.push({ name: "capture-release", run: () => runReleaseTick({ pool, store: releaseStore }) });
 jobs.push({ name: "capture-resolve", run: () => runResolveTick({ pool, store: releaseStore }) });
 jobs.push({ name: "deal-propose", run: () => runDealProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
+jobs.push({ name: "stage-propose", run: () => runStageProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
 jobs.push({ name: "memory-review", run: () => runPlaybookReviewTick(pool, ai, { report: (line) => console.warn(line) }) });
 
 const refusalPool = createPool(config.databaseUrl, { max: 2, connectionTimeoutMillis: 2000 });
