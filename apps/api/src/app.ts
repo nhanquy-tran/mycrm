@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
-import { workspaceRoutes, type SessionConfig } from "./capabilities/workspaces";
+import { googleRoutes, workspaceRoutes, type GoogleDeps, type SessionConfig } from "./capabilities/workspaces";
 
 export type Deps = {
   dbReady: () => Promise<boolean>;
   workspaces?: { pool: pg.Pool; session: SessionConfig };
+  google?: GoogleDeps;
 };
 
 export function createApp(deps: Deps): Hono {
@@ -16,6 +17,9 @@ export function createApp(deps: Deps): Hono {
     const body: HealthStatus = { status: overallStatus(checks), checks };
     return c.json(body, body.status === "ok" ? 200 : 503);
   });
-  if (deps.workspaces) app.route("/", workspaceRoutes(deps.workspaces.pool, deps.workspaces.session));
+  if (deps.workspaces) {
+    app.route("/", workspaceRoutes(deps.workspaces.pool, deps.workspaces.session));
+    if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google));
+  }
   return app;
 }
