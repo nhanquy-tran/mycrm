@@ -1,5 +1,5 @@
 Depends on: none
-Touches: capture, evidence, decisions, apps/api/src/main.ts, apps/api/src/capabilities/capture/purge.ts, apps/api/src/capabilities/capture/exclusion-store.ts, apps/api/src/capabilities/evidence/field-evidence.ts, apps/api/src/capabilities/decisions/proposal-list.ts, apps/web/src/SourcePopover.tsx, apps/web/src/InboxPage.tsx
+Touches: capture, evidence, decisions, apps/api/src/main.ts, apps/api/src/capabilities/capture/purge.ts, apps/api/src/capabilities/capture/search.ts, apps/api/src/capabilities/capture/exclusion-store.ts, apps/api/src/capabilities/evidence/field-evidence.ts, apps/api/src/capabilities/decisions/proposal-list.ts, apps/web/src/SourcePopover.tsx, apps/web/src/InboxPage.tsx
 
 # A mailbox purge or sender exclusion deletes the quotes taken from that mail
 
@@ -15,14 +15,14 @@ Owner decision (10 Dec): quotes are deleted, not redacted. Disconnecting and pur
 
 - Migration `packages/db/migrations/NNNN_source_removed_quotes.sql` (`NNNN` = next free number on main): `field_values.quote`, `review_items.quote` and `proposals.evidence_quote` become nullable, each with a new `quote_removed_at timestamptz`; a null quote is allowed only with `quote_removed_at` set. No drop, no retype, existing rows untouched.
 - Evidence exports `removeQuotesForSources`; decisions exports `removeProposalQuotes`. Both take the caller's client and a list of mail item ids.
-- `purgeMailboxData` and `addExclusion` call both removers (injected as `QuoteRemovers`, wired in `main.ts`) in the same transaction as the purge or the exclusion insert.
+- `purgeMailboxData` and `addExclusion` call both removers (injected as `QuoteRemovers`, wired in `main.ts`) in the same transaction as the purge or the exclusion insert. This covers disconnect, reconnect with another account, and a new sender or domain exclusion.
 - A pending proposal whose source mail is removed is rejected with reason `source_removed`.
 - The why? popover and the inbox show "Source removed" where the quote was.
 - MODIFIED: EVD-02 and DEC-30 (a quote is non-null unless removed).
 
 ## Out of scope
 
-- `memory_facts` quotes and proposal payload text (see NOTES.md).
+- `memory_facts` quotes and mail text in `proposals.payload`: follow-up issue #314 (same owner decision; it reuses this change's functions and matching).
 - Label exclusions (no label is stored on captured mail, so none match).
 - Deleting released mail rows on purge; only quotes are in scope.
 - A new ADR; the ADR-0004 amendment is stated in `design.md`.

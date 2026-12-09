@@ -3,4 +3,4 @@
 - `docs/product/feature-map.yml`: US-0302 row once built (not edited in the spec PR).
 
 ## Open points for the owner
-- `memory_facts` and `proposals.payload` can also hold mail text; not covered here.
+- `memory_facts` quotes and mail text in `proposals.payload` are covered by follow-up issue #314 (named in proposal.md Out of scope).
