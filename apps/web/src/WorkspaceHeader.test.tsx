@@ -50,6 +50,9 @@ describe("WorkspaceHeader", () => {
         decidedBy: null,
         decidedAt: null,
         rejectReason: null,
+        undoable: false,
+        undoneBy: null,
+        undoneAt: null,
       }));
     const list = vi
       .fn<ProposalsApi["list"]>()

@@ -512,6 +512,9 @@ describe("Root pipeline route", () => {
       decidedBy: null,
       decidedAt: null,
       rejectReason: null,
+      undoable: false,
+      undoneBy: null,
+      undoneAt: null,
     });
     const asMember = () => fakeApi({ me: async () => ({ kind: "ok", me: { ...acme, role: "member" as const } }) });
 

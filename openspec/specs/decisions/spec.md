@@ -282,6 +282,11 @@ The web proposals client SHALL call `GET /api/proposals?status=pending` with an 
 - **WHEN** the page loads, and the member approves the only loaded row
 - **THEN** the next page loads by itself without "Nothing waiting for you.", and after the approval empties the list the following page loads by itself with the cursor; "Nothing waiting for you." shows only when no cursor is left (test: `apps/web/src/InboxPage.test.tsx`)
 
+#### Scenario: DEC-41 a page loaded during a batch does not bring back decided rows
+- **GIVEN** a member, a first page of two proposals with a cursor, and a second page that answers late with one of them and a new one
+- **WHEN** the member clicks Load more, approves the first row before the second page answers, and then it answers
+- **THEN** the approved row stays gone and the new row shows (test: `apps/web/src/InboxPage.test.tsx`)
+
 ### Requirement: DEC-42 The class filter narrows the loaded rows and their selection
 The page SHALL filter the loaded rows by action class in the browser, and changing the filter MUST clear the selection of every row it hides.
 

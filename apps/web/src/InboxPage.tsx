@@ -47,6 +47,7 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
   const inFlight = useRef(false);
 
   const generation = useRef(0);
+  const decidedIds = useRef(new Set<string>());
 
   const load = useCallback(async () => {
     const run = ++generation.current;
@@ -78,7 +79,7 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
       }
       setRows((cur) => {
         const have = new Set(cur.map((x) => x.id));
-        return [...cur, ...r.rows.filter((x) => !have.has(x.id))];
+        return [...cur, ...r.rows.filter((x) => !have.has(x.id) && !decidedIds.current.has(x.id))];
       });
       setNext(r.next);
     },
@@ -141,6 +142,7 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
         stale = true;
       } else messages[id] = KEPT_MESSAGES[outcome] ?? FAILED_MESSAGE;
     }
+    for (const id of remove) decidedIds.current.add(id);
     setRows((cur) => cur.filter((x) => !remove.has(x.id)));
     setSelected((cur) => new Set([...cur].filter((id) => !remove.has(id))));
     setRowMessages((cur) => {

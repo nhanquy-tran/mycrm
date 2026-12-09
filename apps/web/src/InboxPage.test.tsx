@@ -21,6 +21,9 @@ const proposal = (
   decidedBy: null,
   decidedAt: null,
   rejectReason: null,
+  undoable: false,
+  undoneBy: null,
+  undoneAt: null,
   ...over,
 });
 
@@ -111,6 +114,31 @@ describe("InboxPage", () => {
     fireEvent.click(button("Approve selected"));
     await screen.findByText("Nothing waiting for you.");
     expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it("DEC-41 a page loaded during a batch does not bring back decided rows", async () => {
+    let release: (r: ProposalsListResult) => void = () => {};
+    const list = vi
+      .fn<ProposalsApi["list"]>()
+      .mockResolvedValueOnce(ok([proposal("d1"), proposal("d2")], "c1"))
+      .mockImplementationOnce(
+        () =>
+          new Promise<ProposalsListResult>((resolve) => {
+            release = resolve;
+          }),
+      );
+    const decide = vi.fn(async () => decided(["d1", "done"]));
+    page(client({ list, decide }));
+    await screen.findByText("Summary d1");
+    fireEvent.click(button("Load more"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Summary d1" }));
+    fireEvent.click(button("Approve selected"));
+    await waitFor(() => expect(screen.queryByText("Summary d1")).toBeNull());
+
+    release(ok([proposal("d1"), proposal("d3")]));
+    await screen.findByText("Summary d3");
+    expect(screen.queryByText("Summary d1")).toBeNull();
+    expect(screen.getByText("Summary d2")).toBeTruthy();
   });
 
   it("DEC-42 filtering hides rows and drops their selection", async () => {
