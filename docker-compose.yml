@@ -14,15 +14,19 @@ services:
       retries: 30
   migrate:
     build: { context: ., target: migrate }
-    environment: { DATABASE_URL: postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm }
+    environment:
+      DATABASE_URL: "postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm"
     depends_on: { db: { condition: service_healthy } }
   api:
     build: { context: ., target: api }
-    environment: { DATABASE_URL: postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm, PORT: "8080" }
+    environment:
+      DATABASE_URL: "postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm"
+      PORT: "8080"
     depends_on: { migrate: { condition: service_completed_successfully } }
   worker:
     build: { context: ., target: worker }
-    environment: { DATABASE_URL: postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm }
+    environment:
+      DATABASE_URL: "postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm"
     depends_on: { migrate: { condition: service_completed_successfully } }
   web:
     build: { context: ., target: web }
