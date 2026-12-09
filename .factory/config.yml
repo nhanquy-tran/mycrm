@@ -37,4 +37,4 @@ features:
   spec_in_actions: true   # day 2 on: issues labelled needs-spec (or autopilot) get their spec written in Actions
   watchdog: true          # revives missed cron slots so the queue never idles
   auto_land: true         # factory-land.yml lands green factory/* build PRs (decision 0015); spec PRs stay with the lead
-land: { require: [security] }
+land: { require: [security], specs: true }
