@@ -4,7 +4,7 @@ import type pg from "pg";
 import type { ContactView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { memoryTx } from "../memory";
-import { recordsReader,recordsWriter } from "../records";
+import { recordsReader, recordsWriter } from "../records";
 import { withWorkspace } from "../workspaces";
 import { suggestMerges } from "./merge-scan";
 
