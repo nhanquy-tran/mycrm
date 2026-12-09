@@ -7,5 +7,6 @@ export { searchRecords } from "./search";
 export type { BriefDealSignal, BriefSignals } from "./brief-signals";
 export { applyAiValue, NotAdmittedError } from "./ai-value";
 export type { ApplyAiValueOptions, ApplyAiValueResult } from "./ai-value";
+export { existingContactEmails } from "./contact-emails";
 export { recordsReader, recordsWriter, CONTACT_LINKS } from "./entities";
 export type { ContactMatch, CompanyMatch, NewContact, DuplicatePair, DuplicateContact } from "./entities";
