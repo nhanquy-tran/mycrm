@@ -72,5 +72,18 @@ describe("record field allow-list", () => {
     await goodStore.recordPersonEdit(ws, edit("firstName"), user);
     expect(good.inserts().filter((s) => s.includes("field_values"))).toHaveLength(1);
     expect(good.inserts().filter((s) => s.includes("person_edits"))).toHaveLength(1);
+
+    const custom = fakePool();
+    const customStore = pgEvidenceStore(custom.pool);
+    const named = /contacts.*custom\.|custom\..*contacts/;
+    await customStore.recordPersonEdit(ws, edit("custom.renewal_date"), user);
+    expect(custom.inserts().filter((s) => s.includes("person_edits"))).toHaveLength(1);
+    const connects = custom.connect.mock.calls.length;
+    await expect(customStore.recordPersonEdit(ws, edit("custom.Bad Key"), user)).rejects.toThrow(named);
+    await expect(customStore.insertValue(ws, ai("custom.renewal_date"))).rejects.toThrow(named);
+    expect(custom.connect.mock.calls.length).toBe(connects);
+    expect(custom.inserts()).toHaveLength(1);
+    const winner = await customStore.getWinningValue(ws, { recordTable: "contacts", recordId, field: "custom.renewal_date" });
+    expect(winner?.source).toBe("person");
   });
 });
