@@ -51,6 +51,9 @@ function stubSources(data: {
       if (data.mailError) throw data.mailError;
       return page(data.mail ?? [], before, limit);
     },
+    async meetings() {
+      return [];
+    },
     async notes(_ws, _kind, _id, before, limit) {
       calls.notes += 1;
       return page(data.notes ?? [], before, limit);

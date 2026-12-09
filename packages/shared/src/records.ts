@@ -72,6 +72,7 @@ export type NoteView = {
 
 export type TimelineEntryView =
   | { kind: "mail"; id: string; at: string; sender: string; subject: string | null; snippet: string | null }
+  | { kind: "meeting"; id: string; at: string; summary: string | null; startsAt: string; endsAt: string; allDay: boolean }
   | { kind: "note"; id: string; at: string; body: string }
   | {
       kind: "change";

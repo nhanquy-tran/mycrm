@@ -3,7 +3,7 @@ import type pg from "pg";
 import type { TimelineEntryView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { listRowChanges } from "../audit";
-import { listReleasedMail } from "../capture";
+import { listMeetings, listReleasedMail } from "../capture";
 import { withWorkspace } from "../workspaces";
 
 export type TimelineRecordKind = "contacts" | "companies" | "deals";
@@ -11,8 +11,14 @@ export type TimelineCursor = { at: string; kind: TimelineEntryView["kind"]; id: 
 
 // each read returns up to `limit` entries strictly older than `before` by (at, kind, id), newest first
 export type TimelineSources = {
-  loadRecord(workspaceId: string, kind: TimelineRecordKind, id: string): Promise<{ emails: string[] } | null>;
+  loadRecord(workspaceId: string, kind: TimelineRecordKind, id: string): Promise<{ emails: string[]; domain?: string | null } | null>;
   mail(workspaceId: string, addresses: string[], before: TimelineCursor | null, limit: number): Promise<TimelineEntryView[]>;
+  meetings(
+    workspaceId: string,
+    match: { addresses: string[]; domains: string[] },
+    before: TimelineCursor | null,
+    limit: number,
+  ): Promise<TimelineEntryView[]>;
   notes(workspaceId: string, kind: TimelineRecordKind, id: string, before: TimelineCursor | null, limit: number): Promise<TimelineEntryView[]>;
   changes(workspaceId: string, kind: TimelineRecordKind, id: string, before: TimelineCursor | null, limit: number): Promise<TimelineEntryView[]>;
 };
@@ -109,6 +115,7 @@ export function pgTimelineSources(pool: pg.Pool): TimelineSources {
       });
     },
     mail: (ws, addresses, before, limit) => listReleasedMail(pool, ws, addresses, before, limit),
+    meetings: (ws, match, before, limit) => listMeetings(pool, ws, match, before, limit),
     async notes(ws, kind, id, before, limit) {
       const params: unknown[] = [ws, id];
       let keyset = "";
