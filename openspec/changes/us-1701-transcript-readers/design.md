@@ -1,0 +1,14 @@
+## Decisions
+- Pure functions, no I/O: `readTranscript(input: { bytes: Uint8Array })` returns `TranscriptResult` = `{ ok: true, format, segments, skipped }` or `{ ok: false, error: "unsupported_format" | "file_too_large" | "empty" }`. Readers: `readVtt`, `readFireflies`, `readGranola`; `detectFormat` picks one.
+- Size check comes first, on byte length (limit 5 * 1024 * 1024; exactly 5 MB is accepted), before decoding.
+- Detection by content, not file name: leading `WEBVTT` (after optional BOM) is VTT; JSON that parses and has a `sentences` array is Fireflies; text with at least one line starting with a `[hh:mm:ss]`, `[mm:ss]` or `hh:mm:ss` timestamp is Granola; anything else is `unsupported_format`. Whitespace-only input is `empty`.
+- Never throws: invalid UTF-8 is decoded with replacement; bad JSON is `unsupported_format`.
+- Transcript text is data only (rule 6): readers never interpret it; text is kept verbatim, trimmed.
+- VTT: cue timing `hh:mm:ss.mmm --> ...` or `mm:ss.mmm`; start becomes whole seconds (floored). Speaker from a `<v Name>` tag or a `Name: ` prefix, otherwise `Unknown`. Cue ids, `NOTE` and `STYLE` blocks are ignored, not counted. A cue with a bad timing line or no text is skipped and counted.
+- Fireflies: `sentences[]` with `speaker_name`, `start_time` (seconds) and `text`. An entry that is not an object, lacks a finite non-negative `start_time` or has empty text is skipped and counted; a missing `speaker_name` becomes `Unknown`.
+- Granola: line `[00:12:03] Name: text` or `00:12:03 Name: text`; an untimed non-empty line right after a timed one continues its text. A non-empty line before the first timestamp that does not parse is skipped and counted.
+- Segments keep file order; zero valid segments from a recognised format is `empty`.
+- No HTTP surface here, so no route statuses. The later upload route maps `unsupported_format` and `empty` to 400 and `file_too_large` to 413.
+- No stored or logged data, nothing is logged, no new ADR.
+- Exported only through `apps/api/src/capabilities/meetings/index.ts`: `readTranscript`, `TranscriptSegment`, `TranscriptResult`. Not in `packages/shared` yet, since nothing else consumes them.
+- `Depends on: none`: no other issue's code is called.
