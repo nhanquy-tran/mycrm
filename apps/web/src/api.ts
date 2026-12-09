@@ -123,13 +123,11 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     createCompany: (input) => one<CompanyView>(url("companies"), send("POST", input), [201]),
     updateCompany: (id, input) => one<CompanyView>(url("companies", id), send("PATCH", input), [200]),
     listPipelineStages: () => list<PipelineStageView>("pipeline-stages", null, 100),
-    listDeals: (cursor) => list<DealView>("deals", cursor),
+    listDeals: (cursor) => list<DealView>("deals", cursor, 100),
     getDeal: (id) => one<DealView>(url("deals", id), {}, [200]),
     createDeal: (input) => one<DealView>(url("deals"), send("POST", input), [201]),
     updateDeal: (id, input) => one<DealView>(url("deals", id), send("PATCH", input), [200]),
-    moveDeal: () => {
-      throw new Error("not implemented");
-    },
+    moveDeal: (id, stageId) => one<DealView>(url("deals", id), send("PATCH", { stageId }), [200]),
     listTasks: (cursor) => list<TaskView>("tasks", cursor),
     getTask: (id) => one<TaskView>(url("tasks", id), {}, [200]),
     createTask: (input) => one<TaskView>(url("tasks"), send("POST", input), [201]),

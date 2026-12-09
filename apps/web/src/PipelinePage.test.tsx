@@ -154,9 +154,9 @@ describe("PipelinePage", () => {
     open(records([deal()], { moveDeal }));
 
     await screen.findByText("Expansion");
-    const select = await chooseStage("Won");
+    await chooseStage("Won");
     await waitFor(() => expect(within(column("Won")).getByText("Expansion")).toBeTruthy());
-    expect(select.disabled).toBe(true);
+    expect((within(column("Won")).getByRole("combobox", { name: /move to/i }) as HTMLSelectElement).disabled).toBe(true);
     expect(moveDeal).toHaveBeenCalledTimes(1);
     expect(moveDeal).toHaveBeenCalledWith(did(1), WON_ID);
 

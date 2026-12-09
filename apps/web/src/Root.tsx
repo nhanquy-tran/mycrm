@@ -14,6 +14,7 @@ import { CompaniesPage } from "./CompaniesPage";
 import { ContactsPage } from "./ContactsPage";
 import { DealsPage } from "./DealsPage";
 import { MembersPage } from "./MembersPage";
+import { PipelinePage } from "./PipelinePage";
 import { SignInPage } from "./SignInPage";
 import { TasksPage } from "./TasksPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
@@ -147,6 +148,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <DealsPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/pipeline\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <PipelinePage role={me.role} records={records} />}
       </Shell>
     );
   }
