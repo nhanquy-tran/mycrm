@@ -8,7 +8,7 @@
 
 ## 2. Database
 
-- [ ] 2.1 `packages/db/migrations/NNNN_outbound_mail_delivery.sql` (next free number): listing function, redaction function, `create or replace` of `proposals_guard_transition`. No drop, truncate or rename.
+- [ ] 2.1 `packages/db/migrations/NNNN_outbound_mail_delivery.sql` (next free number): listing function and redaction function (each with the owner bypass check raising 42501), `create or replace` of `proposals_guard_transition` copied from `0035_proposal_undo.sql` plus the two relaxations, and a comment naming the planned partial index. No drop, truncate or rename.
 
 ## 3. Decisions
 
@@ -17,4 +17,4 @@
 ## 4. Worker
 
 - [ ] 4.1 `apps/api/package.json`: add `./decisions` and `./connections` exports.
-- [ ] 4.2 `apps/worker/src/main.ts`: add the `outbound-mail` job (only when Google config is set), composing the token lookup and `connectionHasScope`.
+- [ ] 4.2 `apps/worker/src/main.ts`: always add the `outbound-mail` job; build the sender (token lookup and `connectionHasScope`) only when Google config is set, otherwise pass no sender and log the delivery-disabled warning.

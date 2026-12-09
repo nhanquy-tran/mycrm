@@ -9,20 +9,20 @@
 - **THEN** the sender is called once with the row's recipients, subject and body, and the row is `sent` with `sent_at` and `finished_at` set (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
 
 ### Requirement: DEC-71 A pass sends at most 20 rows per workspace and survives a failing workspace
-`runDeliveryTick` SHALL take workspaces from `list_outbound_mail_workspaces()`, and `deliverQueued` SHALL send at most 20 rows per workspace per pass in `(queued_at, id)` order. An error in one workspace MUST NOT stop the others and MUST NOT log mail text.
+`runDeliveryTick` SHALL take workspaces from `list_outbound_mail_workspaces()`, and `deliverQueued` SHALL send at most 20 rows per workspace per pass in `(queued_at, id)` order. An error in one workspace MUST NOT stop the others and MUST NOT log mail text. With no sender configured, `runDeliveryTick` SHALL still run `maintainOutbox` for every listed workspace and send nothing.
 
 #### Scenario: DEC-71 the cap holds and one workspace's error does not stop the others
 - **GIVEN** 25 queued rows in workspace A, one queued row in workspace B, and a pass for A that throws unexpectedly
-- **WHEN** `runDeliveryTick` runs, and then `deliverQueued` runs for A alone with a working sender
-- **THEN** B's row is sent, the logged error holds the workspace id but no subject or body, and the A-only pass handles exactly 20 rows in `(queued_at, id)` order and leaves 5 `queued` (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
+- **WHEN** `runDeliveryTick` runs, then `deliverQueued` runs for A alone with a working sender, then `runDeliveryTick` runs with no sender
+- **THEN** B's row is sent, the logged error holds the workspace id but no subject or body, the A-only pass handles exactly 20 rows in `(queued_at, id)` order and leaves 5 `queued`, and the no-sender tick runs `maintainOutbox` for each listed workspace and sends nothing (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
 
 ### Requirement: DEC-72 The send scope is checked again and fails closed
-`deliverQueued` MUST re-check the sender's `gmail.send` scope before claiming a row. A false answer SHALL mark the row `failed` with `scope-missing` and send nothing; a thrown check MUST leave the row `queued` and send nothing.
+`deliverQueued` MUST re-check the sender's `gmail.send` scope before claiming a row. A false answer, or a row whose `from_user_id` is null, SHALL mark the row `failed` with `scope-missing` and send nothing; a thrown check MUST leave the row `queued` and send nothing.
 
 #### Scenario: DEC-72 a lost scope fails the row and a broken check holds it
-- **GIVEN** a queued row whose scope check returns false and another whose check throws
+- **GIVEN** a queued row whose scope check returns false, another whose check throws, and a third with a null `from_user_id`
 - **WHEN** `deliverQueued` runs
-- **THEN** the first is `failed` with `scope-missing`, the second is still `queued`, and the sender is never called (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
+- **THEN** the first and third are `failed` with `scope-missing` (the third without a scope check), the second is still `queued`, and the sender is never called (test: `apps/api/src/capabilities/decisions/delivery.test.ts`)
 
 ### Requirement: DEC-73 Delivery is at most once and failures carry a code
 A sender failure SHALL mark the row `failed` with the sender's kebab-case code (`token-failed`, `send-rejected`, `send-unavailable`, `invalid-message`) and never be retried. A row left in `sending` MUST NOT be sent again, and two concurrent passes MUST send a row at most once.
@@ -49,12 +49,12 @@ The Gmail `GmailSender` SHALL send plain-text UTF-8 mail with the subject RFC 20
 - **THEN** the first three are `failed` with `not-approved`, `abandoned` and `abandoned`, the last stays `queued`, and the second run changes nothing (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
 
 ### Requirement: DEC-76 Undecided send proposals expire after 30 days
-`maintainOutbox` SHALL reject every `pending` `send-mail` proposal older than 30 days with `reject_reason = 'expired'` and no `decided_by`, guarded by `status = 'pending'`; it MUST NOT touch younger send proposals or other action classes, and the app role MUST NOT be able to reject without `decided_by` for any other reason.
+`maintainOutbox` SHALL reject every `pending` `send-mail` proposal older than 30 days with `reject_reason = 'expired'` and no `decided_by`, guarded by `status = 'pending'`; it MUST NOT touch younger send proposals or other action classes. The app role MUST NOT be able to decide a proposal without `decided_by` unless it is a `send-mail` proposal older than 30 days rejected with `expired` and `decided_at` set.
 
 #### Scenario: DEC-76 old pending send proposals expire
 - **GIVEN** pending send-mail proposals created 31 and 5 days ago, an old pending `stage_move` proposal and an approved old send proposal
-- **WHEN** `maintainOutbox` runs twice, and the app role then rejects a pending proposal with reason `no` and no `decided_by`
-- **THEN** only the 31-day send proposal is `rejected` with `expired`, the others are unchanged, the second run changes nothing, and the last update is refused (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
+- **WHEN** `maintainOutbox` runs twice, and the app role then rejects with no `decided_by`: an old pending send proposal with reason `no`, the 5-day send proposal with `expired`, and the old `stage_move` proposal with `expired`
+- **THEN** only the 31-day send proposal is `rejected` with `expired`, the others are unchanged, the second run changes nothing, and all three direct updates are refused with 23514 (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
 
 ### Requirement: DEC-77 Decided send summaries are redacted after 30 days
 `redact_decided_send_proposals(interval)` SHALL replace the `summary` of decided `send-mail` proposals decided longer ago than the interval with the fixed text `Send email (text removed after 30 days)`, only in the current workspace, and MUST leave other proposals alone. The app role MUST NOT be able to change a `summary` directly.
@@ -73,9 +73,9 @@ The Gmail `GmailSender` SHALL send plain-text UTF-8 mail with the subject RFC 20
 - **THEN** the lone purge clears nothing and the workspace is listed, `maintainOutbox` redacts the summary before clearing subject and body, and afterwards the workspace is no longer listed while the idle workspace never was (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
 
 ### Requirement: DEC-79 Every send is audited and tenant-isolated
-Every status change of an `outbound_mail` row made by delivery SHALL be audited (ADR-0010) with the system actor and without subject or body values. The listing and redaction functions MUST act only on the current workspace, and with no workspace set `maintainOutbox` and `deliverQueued` see no rows.
+Every status change of an `outbound_mail` row made by delivery SHALL be audited (ADR-0010) with the system actor and without subject or body values. The redaction function MUST act only on the current workspace and the listing function MUST return workspace ids only; with no workspace set `maintainOutbox` and `deliverQueued` see no rows. Both definer functions MUST raise 42501 when their owner cannot bypass RLS, never returning an empty result.
 
 #### Scenario: DEC-79 audit and isolation
 - **GIVEN** queued rows in workspaces A and B
-- **WHEN** `deliverQueued` runs as A, then with no workspace set
-- **THEN** A's row is `sent` with audit rows for the claim and the mark naming the system actor and no mail text, B's row is untouched, and the run with no workspace changes nothing (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
+- **WHEN** `deliverQueued` runs as A, then with no workspace set, then both definer functions are called after their owner is switched to a role without bypassrls (in a rolled-back transaction)
+- **THEN** A's row is `sent` with audit rows for the claim and the mark naming the system actor and no mail text, B's row is untouched, the run with no workspace changes nothing, and both function calls raise 42501 (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
