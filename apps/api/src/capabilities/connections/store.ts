@@ -146,7 +146,18 @@ export async function readMailboxImpact(
   });
 }
 
-export type SyncTargetRow = { workspaceId: string; userId: string; accountEmail: string };
+export async function activeConnection(pool: pg.Pool, who: Who): Promise<{ id: string; accountEmail: string } | null> {
+  const r = await inUser(pool, who, person(who), (c) =>
+    c.query<{ id: string; account_email: string }>(
+      "select id, account_email from mailbox_connections where workspace_id = $1 and user_id = $2 and provider = 'google' and status = 'active'",
+      [who.workspaceId, who.userId],
+    ),
+  );
+  const row = r.rows[0];
+  return row ? { id: row.id, accountEmail: row.account_email } : null;
+}
+
+export type SyncTargetRow ={ workspaceId: string; userId: string; accountEmail: string };
 
 export async function listSyncTargets(pool: pg.Pool): Promise<SyncTargetRow[]> {
   const r = await withAppRole(pool, (c) =>

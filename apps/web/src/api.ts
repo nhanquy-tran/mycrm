@@ -385,6 +385,24 @@ export type BackfillApi = {
   get: () => Promise<BackfillResult>;
 };
 
+export function createBackfillApi(fetchFn: typeof fetch = (...args) => fetch(...args)): BackfillApi {
+  const call = async (method: "GET" | "POST"): Promise<BackfillResult> => {
+    try {
+      const res = await fetchFn("/api/onboarding/backfill", { method, credentials: "same-origin" });
+      if (res.status === 401) return { kind: "unauthenticated" };
+      if (res.status === 404) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return { kind: body?.error === "not_connected" ? "not_connected" : "no_backfill" };
+      }
+      if (!res.ok) return { kind: "unavailable" };
+      return { kind: "ok", value: (await res.json()) as BackfillProgress };
+    } catch {
+      return { kind: "unavailable" };
+    }
+  };
+  return { start: () => call("POST"), get: () => call("GET") };
+}
+
 const CONNECTIONS_UNAVAILABLE ="mycrm is unavailable right now. Please try again shortly.";
 const CONNECTIONS_MESSAGES: Record<number, string> = {
   400: "Disconnecting needs your confirmation. Please try again.",

@@ -109,10 +109,15 @@ export function connectionRoutes(deps: ConnectionDeps) {
       return fail("unavailable");
     }
     if (previous !== null && previous !== refreshToken) await revokeToken(deps.google.fetch, previous);
+    try {
+      await deps.afterConnect?.(who);
+    } catch {
+      console.error("backfill start failed");
+    }
     return c.redirect(`${base}/settings/connections?connected=google`, 302);
   });
 
-  app.get("/connections", async (c) => {
+  app.get("/connections",async (c) => {
     const s = c.get("session");
     const rows = await store.list({ workspaceId: s.workspaceId, userId: s.userId });
     const views: MailboxConnectionView[] = rows.map((r) => ({

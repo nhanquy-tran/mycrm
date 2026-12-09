@@ -1,5 +1,6 @@
 import { createPool, ping } from "@mycrm/db";
 import { createCaptureRouter, pgCaptureStore, runReleaseTick, runSyncTick } from "@mycrm/api/capture";
+import { runBackfillTick } from "@mycrm/api/onboarding";
 import { loadWorkerConfig } from "./config";
 import { createTick } from "./tick";
 import type { Job } from "./worker";
@@ -13,6 +14,10 @@ if (google) {
   jobs.push({
     name: "capture-sync",
     run: () => runSyncTick({ pool, encryptionKey: config.encryptionKey, google, fetch }),
+  });
+  jobs.push({
+    name: "onboarding-backfill",
+    run: () => runBackfillTick({ pool, encryptionKey: config.encryptionKey, google, fetch }),
   });
 } else {
   console.warn("capture sync disabled: GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not set");

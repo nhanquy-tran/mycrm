@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MailboxConnectionView } from "@mycrm/shared";
 import type { BackfillApi, ConnectionImpact, ConnectionsApi, ConnectionsResult, DisconnectResult } from "./api";
 
+import { BackfillPanel } from "./BackfillPanel";
+
 const ERROR_TEXTS: Record<string, string> = {
   cancelled: "The connection was cancelled at Google and nothing was connected.",
   invalid_request: "The connection request was not valid. Please try again.",
@@ -26,6 +28,7 @@ function describe(r: DisconnectResult): string {
 export function ConnectionsPage({
   connections,
   navigate,
+  backfill,
 }: {
   connections: ConnectionsApi;
   navigate: (path: string) => void;
@@ -158,6 +161,7 @@ export function ConnectionsPage({
               ))}
             </tbody>
           </table>
+          {backfill && <BackfillPanel client={backfill} />}
         </>
       )}
       {dialog && (
