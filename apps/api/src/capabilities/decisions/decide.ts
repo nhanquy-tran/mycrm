@@ -1,6 +1,7 @@
 import type pg from "pg";
 import type { ActionClass, ProposalStatus } from "@mycrm/shared";
 import { admit } from "./admit";
+import { rejectProposal } from "./reject";
 import { handlerFor, StaleProposalError, toStored } from "./proposals";
 
 export type Outcome =
@@ -18,6 +19,7 @@ export async function decide(
   id: string,
   mode: "approve" | "reject",
 ): Promise<Outcome> {
+  if (mode === "reject") return { outcome: await rejectProposal(client, id, userId) };
   const locked = (
     await client.query<Locked>(
       "select id, workspace_id, action_class, payload, status from proposals where id = $1 for update",
@@ -26,11 +28,6 @@ export async function decide(
   ).rows[0];
   if (!locked) return { outcome: "not_found" };
   if (locked.status !== "pending") return { outcome: "not_pending" };
-
-  if (mode === "reject") {
-    await client.query(DECIDE, [id, "rejected", userId, null]);
-    return { outcome: "rejected" };
-  }
 
   const admission = await admit(client, {
     workspaceId: locked.workspace_id,

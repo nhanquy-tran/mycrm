@@ -9,3 +9,5 @@ export type {
   WinningValue,
 } from "./store";
 export { evidenceRoutes } from "./routes";
+export { listFieldEvidence } from "./field-evidence";
+export type { FieldEvidence } from "./field-evidence";

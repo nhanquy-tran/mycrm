@@ -88,8 +88,8 @@ describe.skipIf(!enabled)("MCP tools (database)", () => {
   const addMessage = async (ws: string, status: "held" | "released") =>
     (
       await owner(
-        `insert into capture_items (workspace_id, source_id, sender, subject, snippet, status, released_at)
-         values ($1, $2, 'ada@example.com', 'Hello', 'Please send the quote', $3, case when $3 = 'released' then now() end) returning id`,
+        `insert into capture_items (workspace_id, source_id, sender, subject, snippet, status, released_at, kind)
+         values ($1, $2, 'ada@example.com', 'Hello', 'Please send the quote', $3, case when $3 = 'released' then now() end, case when $3 = 'released' then 'business' end) returning id`,
         [ws, `src-${randomUUID()}`, status],
       )
     ).rows[0].id as string;

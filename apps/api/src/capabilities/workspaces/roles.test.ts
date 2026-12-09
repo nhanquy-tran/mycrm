@@ -116,6 +116,8 @@ describe("role checks (unit)", () => {
         "GET /auth/google/start",
         "GET /auth/google/callback",
         "POST /auth/sign-out",
+        "POST /mcp",
+        "GET /mcp",
       ].sort(),
     );
   });
