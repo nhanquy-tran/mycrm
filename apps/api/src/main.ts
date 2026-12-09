@@ -4,6 +4,7 @@ import { createPool, ping } from "@mycrm/db";
 import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
+import { mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
 
 const mode = readMode(process.env);
@@ -25,7 +26,14 @@ const aiUsage = {
   defaultCapMicroUsd: parseDefaultCap(process.env.AI_DEFAULT_MONTHLY_CAP_USD),
 };
 const aiEgress = { inWorkspace: aiUsage.inWorkspace };
-const connections = { pool, session, encryptionKey, google: { config: googleConfig, fetch: globalThis.fetch } };
+const connections = {
+  pool,
+  session,
+  encryptionKey,
+  google: { config: googleConfig, fetch: globalThis.fetch },
+  purgeMailboxData,
+  mailboxDataImpact,
+};
 const aiSettings = { inWorkspace: aiUsage.inWorkspace, encryptionKey, env: process.env };
 const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process.env, fetch: globalThis.fetch, encryptionKey });
 const onboarding = { pool, ai };

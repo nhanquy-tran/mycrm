@@ -1,7 +1,5 @@
 import type pg from "pg";
-import type { AiRouter } from "@mycrm/ai";
 import { listSyncTargets, readRefreshToken } from "../connections";
-import { pgCaptureStore, type CaptureStore } from "./store";
 import { captureSyncStore, type CalendarEventInput, type CaptureSyncStore } from "./sync-store";
 
 export type SyncTarget = { workspaceId: string; accountEmail: string };
@@ -79,7 +77,7 @@ async function collectPages(
 }
 
 async function enqueue(
-  deps: { queue: Pick<CaptureStore, "insertHeldItem">; fetch: typeof fetch },
+  deps: { store: Pick<CaptureSyncStore, "insertHeldItem">; fetch: typeof fetch },
   target: SyncTarget,
   accessToken: string,
   ids: Iterable<string>,
@@ -101,7 +99,7 @@ async function enqueue(
     const from = header("from");
     const sender = from ? (/<([^>]+)>/.exec(from)?.[1] ?? from).trim() : null;
     if (!sender) continue;
-    await deps.queue.insertHeldItem(target.workspaceId, {
+    await deps.store.insertHeldItem(target.workspaceId, target.accountEmail, {
       sourceId: `${target.accountEmail}:${id}`,
       sender,
       subject: header("subject"),
@@ -111,7 +109,7 @@ async function enqueue(
 }
 
 export async function syncGmail(
-  deps: { store: CaptureSyncStore; queue: Pick<CaptureStore, "insertHeldItem">; fetch: typeof fetch },
+  deps: { store: CaptureSyncStore; fetch: typeof fetch },
   target: SyncTarget,
   accessToken: string,
 ): Promise<void> {
@@ -243,9 +241,6 @@ export async function syncCalendar(
   await deps.store.setCursor(workspaceId, accountEmail, "calendar", next);
 }
 
-// Any model call from the sync is a bug: fail closed so the item stays held.
-const rejectingAi = { run: () => Promise.reject(new Error("the sync makes no model call")) } as unknown as AiRouter;
-
 export async function runSyncTick(deps: {
   pool: pg.Pool;
   encryptionKey: Buffer;
@@ -260,7 +255,6 @@ export async function runSyncTick(deps: {
     return;
   }
   const store = captureSyncStore(deps.pool);
-  const queue = pgCaptureStore(deps.pool, rejectingAi);
 
   for (const t of targets) {
     try {
@@ -271,7 +265,7 @@ export async function runSyncTick(deps: {
       const accessToken = await refreshAccessToken({ fetch: deps.fetch, ...deps.google }, refreshToken);
       const target = { workspaceId: t.workspaceId, accountEmail: t.accountEmail };
       for (const channel of [
-        () => syncGmail({ store, queue, fetch: deps.fetch }, target, accessToken),
+        () => syncGmail({ store, fetch: deps.fetch }, target, accessToken),
         () => syncCalendar({ store, fetch: deps.fetch }, target, accessToken),
       ]) {
         try {

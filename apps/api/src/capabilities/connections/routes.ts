@@ -19,8 +19,10 @@ import {
   signTransient,
   type ConnectError,
 } from "./google";
-import { createConnectionStore, tokenAad } from "./store";
-import type { ConnectionDeps } from "./types";
+import { createConnectionStore, readMailboxImpact, tokenAad } from "./store";
+import type { ConnectionDeps, PurgeCounts } from "./types";
+
+const NO_COUNTS: PurgeCounts = { calendarEvents: 0, heldMail: 0, syncCursors: 0 };
 
 export function connectionRoutes(deps: ConnectionDeps) {
   const app = new Hono<{ Variables: { session: SessionContext } }>();
@@ -93,11 +95,15 @@ export function connectionRoutes(deps: ConnectionDeps) {
           previous = null;
         }
       }
-      await store.upsert(who, {
-        accountEmail: email,
-        scopes,
-        refreshTokenCiphertext: encryptSecret(deps.encryptionKey, refreshToken, tokenAad(who)),
-      });
+      await store.upsert(
+        who,
+        {
+          accountEmail: email,
+          scopes,
+          refreshTokenCiphertext: encryptSecret(deps.encryptionKey, refreshToken, tokenAad(who)),
+        },
+        deps.purgeMailboxData,
+      );
     } catch {
       await revokeToken(deps.google.fetch, refreshToken);
       return fail("unavailable");
@@ -119,20 +125,48 @@ export function connectionRoutes(deps: ConnectionDeps) {
     return c.json(views);
   });
 
-  app.delete("/connections/google", async (c) => {
+  app.get("/connections/google/impact", async (c) => {
     const s = c.get("session");
     const who = { workspaceId: s.workspaceId, userId: s.userId };
-    const existing = await store.get(who);
-    if (!existing) return c.json({ error: "not_connected" }, 404);
-    let token: string | null;
     try {
-      token = decryptSecret(deps.encryptionKey, existing.refreshTokenCiphertext, tokenAad(who));
+      const found = await readMailboxImpact(deps.pool, who, deps.mailboxDataImpact ?? (async () => NO_COUNTS));
+      if (!found) return c.json({ error: "not_connected" }, 404);
+      return c.json({ accountEmail: found.accountEmail, ...found.counts, shared: found.shared });
     } catch {
-      token = null;
+      return c.json({ error: "unavailable" }, 503);
     }
+  });
+
+  app.delete("/connections/google", async (c) => {
+    if (c.req.query("confirm") !== "true") return c.json({ error: "confirmation_required" }, 400);
+    const s = c.get("session");
+    const who = { workspaceId: s.workspaceId, userId: s.userId };
+    let token: string | null;
+    let purged: PurgeCounts = NO_COUNTS;
+    let email: string | null;
+    try {
+      const existing = await store.get(who);
+      if (!existing) return c.json({ error: "not_connected" }, 404);
+      try {
+        token = decryptSecret(deps.encryptionKey, existing.refreshTokenCiphertext, tokenAad(who));
+      } catch {
+        token = null;
+      }
+      const purge = deps.purgeMailboxData;
+      email = await store.remove(
+        who,
+        purge &&
+          (async (client, workspaceId, accountEmail) => {
+            purged = await purge(client, workspaceId, accountEmail);
+            return purged;
+          }),
+      );
+    } catch {
+      return c.json({ error: "unavailable" }, 503);
+    }
+    if (email === null) return c.json({ error: "not_connected" }, 404);
     const revoked = token !== null && (await revokeToken(deps.google.fetch, token));
-    await store.remove(who);
-    return c.json({ revoked });
+    return c.json({ revoked, purged });
   });
 
   return app;

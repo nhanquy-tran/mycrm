@@ -13,12 +13,17 @@ Capture holds every incoming mail item in a per-workspace queue until its sender
 - **THEN** A's cursor, event and held item are gone, A's released item and all of B's rows remain, and the unset deletes remove 0 rows
 
 ### Requirement: CAP-41 Disconnecting purges that account's sync state, calendar events and held mail
-Disconnecting a Google mailbox SHALL, in the same transaction that deletes the connection, delete the workspace's `capture_sync_state` and `capture_calendar_events` rows for that account email and its held `capture_items` whose source id starts with `<account_email>:`. Released items, other accounts' rows and other workspaces' rows MUST remain.
+Disconnecting a Google mailbox SHALL, in the same transaction that deletes the connection, delete the workspace's `capture_sync_state` and `capture_calendar_events` rows for that account email and its held `capture_items` whose source id starts with `<account_email>:`. Released items, other accounts' rows and other workspaces' rows MUST remain. A sync that read its targets before the disconnect committed MUST NOT write cursors, events or held mail for that account afterwards: sync writes take the same per-mailbox lock as the purge and write nothing once no connection uses the email.
 
 #### Scenario: CAP-41 disconnect deletes only that account's cursors, events and held mail
 - **GIVEN** member U connected as `a_x@x.com` in workspace A with a gmail and a calendar cursor, two events, two held mails (one with null subject and snippet) and one released mail for `a_x@x.com`, a held mail `abx@x.com:m2` in A, plus the same kinds of rows for `b@x.com` in A and for `a_x@x.com` in workspace B
 - **WHEN** U disconnects with `confirm=true`
 - **THEN** the answer is 200 with purged counts 2 events, 2 held mails and 2 cursors, the connection is gone, and the released `a_x@x.com` mail, `abx@x.com:m2`, all `b@x.com` rows and all workspace B rows remain
+
+#### Scenario: CAP-41 a sync that read its targets before the disconnect writes nothing back
+- **GIVEN** U connected as `race@x.com` with cursors, events and held mail, and a sync for it that has listed its targets
+- **WHEN** U disconnects with `confirm=true` before the sync fetches from Google, and the sync then writes a new mail, event and cursors
+- **THEN** no connection, cursor, event or held mail for `race@x.com` remains
 
 ### Requirement: CAP-42 The purge and the connection change succeed or fail together
 If any purge statement or the in-use check fails, the transaction SHALL roll back and the connection and all its data MUST remain. A disconnect SHALL answer 503 `unavailable` and MUST NOT revoke the token; a reconnect SHALL redirect with `error=unavailable` and revoke only the new token.
