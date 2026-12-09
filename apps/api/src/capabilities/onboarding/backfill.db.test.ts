@@ -94,6 +94,7 @@ type JobRow = {
 describe.skipIf(!enabled)("90-day backfill (database)", () => {
   let pool: pg.Pool;
   let brokenPool: pg.Pool;
+  let sweepLock: pg.PoolClient | undefined;
   const key = randomBytes(32);
   const workspaces: string[] = [];
   const users: string[] = [];
@@ -245,16 +246,24 @@ describe.skipIf(!enabled)("90-day backfill (database)", () => {
     app.request("/onboarding/backfill", { method, headers: cookie ? { cookie } : {} });
   const ownerOf = (c: Call, rt: string) => c.auth === `Bearer at-${rt}`;
 
-  beforeAll(() => {
+  // runSyncTick sweeps every active connection in the shared CI database and marks one it cannot decrypt (another
+  // file's key) as 'error'; this file and sync.db.test.ts hold one lock so a sweep never runs during the other file.
+  beforeAll(async () => {
     if (!url) throw new Error("DATABASE_URL is required in CI");
     pool = createPool(url);
     brokenPool = createPool("postgres://nobody:none@127.0.0.1:1/none");
-  });
+    sweepLock = await pool.connect();
+    await sweepLock.query("select pg_advisory_lock(hashtext('mycrm-test:connection-sweep'))");
+  }, 120_000);
 
   afterAll(async () => {
     if (!pool) return;
     await pool.query("delete from workspaces where id = any($1)", [workspaces]);
     await pool.query("delete from users where id = any($1)", [users]);
+    if (sweepLock) {
+      await sweepLock.query("select pg_advisory_unlock(hashtext('mycrm-test:connection-sweep'))");
+      sweepLock.release();
+    }
     await pool.end();
     await brokenPool.end();
   });

@@ -157,7 +157,7 @@ export async function activeConnection(pool: pg.Pool, who: Who): Promise<{ id: s
   return row ? { id: row.id, accountEmail: row.account_email } : null;
 }
 
-export type SyncTargetRow ={ workspaceId: string; userId: string; accountEmail: string };
+export type SyncTargetRow = { workspaceId: string; userId: string; accountEmail: string };
 
 export async function listSyncTargets(pool: pg.Pool): Promise<SyncTargetRow[]> {
   const r = await withAppRole(pool, (c) =>

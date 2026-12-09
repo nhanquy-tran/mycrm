@@ -117,7 +117,7 @@ export function connectionRoutes(deps: ConnectionDeps) {
     return c.redirect(`${base}/settings/connections?connected=google`, 302);
   });
 
-  app.get("/connections",async (c) => {
+  app.get("/connections", async (c) => {
     const s = c.get("session");
     const rows = await store.list({ workspaceId: s.workspaceId, userId: s.userId });
     const views: MailboxConnectionView[] = rows.map((r) => ({
