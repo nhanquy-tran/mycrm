@@ -21,7 +21,7 @@ US-0704: an admin wants nothing to leave the company without a person. `external
 
 ## Out of scope
 
-- UI, composing mail, a route to create a proposal, cc or bcc, attachments, replies in a thread.
+- UI, composing mail, a full-body view in the inbox (the summary shows the subject and the first 500 characters), a route to create a proposal, cc or bcc, attachments, replies in a thread.
 - Asking for the `gmail.send` scope in the connect flow: the owner must add it to the OAuth app first (build-plan restricted-scope risk); until then every proposal answers `scope_missing`.
 - Retry of a failed send, bounce handling, send quotas.
 - Microsoft or IMAP senders.

@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: DEC-60 A send-mail proposal is stored with evidence and no mail is sent
-`proposeSendMail` SHALL call `admit` for class `external_send` and, when it answers `propose`, store one `pending` proposal with payload kind `send-mail`, a summary that names only the recipients, and the caller's evidence; it MUST NOT call a `MailSender`. When `admit` refuses it MUST store nothing and return `refused`.
+`proposeSendMail` SHALL call `admit` for class `external_send` and, when it answers `propose`, store one `pending` proposal with payload kind `send-mail`, a summary that shows the recipients, the subject and the body's first 500 characters (with `…` when longer) so the approver reads what they approve, and the caller's evidence; it MUST NOT call a `MailSender`. When `admit` refuses it MUST store nothing and return `refused`.
 
 #### Scenario: DEC-60 a proposal is stored and nothing is sent
 - **GIVEN** a connection with the send scope, a contact `ann@x.com` and the default `external_send` level
 - **WHEN** `proposeSendMail` runs for `ann@x.com` with evidence
-- **THEN** one pending proposal exists with the evidence quote, its summary holds the address but not the subject or body, and the fake sender was not called; with the level `off` it returns `refused` and no row is stored (test: `apps/api/src/capabilities/decisions/send-mail.test.ts`)
+- **THEN** one pending proposal exists with the evidence quote, its summary holds the address, the subject and the first 500 characters of a 600-character body followed by `…`, and the fake sender was not called; with the level `off` it returns `refused` and no row is stored (test: `apps/api/src/capabilities/decisions/send-mail.test.ts`)
 
 ### Requirement: DEC-61 Recipients must be existing contacts
 `proposeSendMail` MUST return `recipient_not_contact` and store nothing when any recipient address is not the email of a contact in the workspace, compared trimmed and case-insensitively. It SHALL return `invalid_request` for zero or more than 5 recipients, a subject or address with a line break, a blank subject or body, or a person caller whose `fromUserId` is not their own user id.

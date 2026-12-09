@@ -8,7 +8,8 @@ Status: proposed (spec-writer, #172)
 - Recipients are limited to addresses of existing contacts of the workspace, checked when proposed and again when approved. No cc, no bcc, at most 5 recipients.
 - Gmail sends only when the sender's connection holds the `gmail.send` scope; otherwise nothing is stored for sending. The scope is checked through a security-definer function that returns a boolean only, so an approver's transaction never reads another member's connection row.
 - Delivery is at most once: a row is claimed (`queued` to `sending`) before the call, and a row left in `sending` is never retried by code. The worker finds work through a security-definer function that returns workspace ids only, and sends at most 20 rows per workspace per pass.
-- Subject and body are personal data: they are never logged, never put in errors or the egress log.
+- The approver reads what they approve: the proposal summary shows the recipients, the subject and the body's first 500 characters.
+- Subject and body (and the summary that previews them) are personal data: they are never logged, never put in errors or the egress log.
 
 ## Retention
 - Subject and body are set to null 30 days after the row finished (`finished_at`, set on `sent` and `failed`).
