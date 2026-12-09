@@ -35,7 +35,20 @@ export type WinningValue = {
   evidence?: EvidenceView;
 };
 
+export const DEFAULT_CONFIDENCE_THRESHOLD = 0.75;
+
+export type ReviewItemView = EvidenceInput & { id: string; createdAt: string };
+
 export type EvidenceStore = {
+  recordValue(
+    workspaceId: string,
+    input: EvidenceInput,
+    options?: { threshold?: number; actor?: Actor },
+  ): Promise<{ outcome: "written" | "queued"; duplicate: boolean }>;
+  listReviewItems(
+    workspaceId: string,
+    page: { limit?: number; cursor?: string },
+  ): Promise<{ items: ReviewItemView[]; nextCursor: string | null }>;
   recordPersonEdit(workspaceId: string, input: PersonEditInput, actor: Actor): Promise<void>;
   getWinningValue(
     workspaceId: string,
@@ -120,6 +133,23 @@ function assertEvidence(input: EvidenceInput): void {
   if (typeof c !== "number" || !Number.isFinite(c) || c < 0 || c > 1) {
     throw new Error("evidence confidence must be between 0 and 1");
   }
+}
+
+const encodeCursor = (at: string, id: string): string => Buffer.from(JSON.stringify([at, id])).toString("base64url");
+
+function decodeCursor(cursor: unknown): { at: string; id: string } {
+  const bad = new Error("cursor is malformed");
+  if (typeof cursor !== "string" || cursor.length === 0 || cursor.length > 200) throw bad;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+  } catch {
+    throw bad;
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 2) throw bad;
+  const [at, id] = parsed as unknown[];
+  if (typeof at !== "string" || typeof id !== "string" || !UUID.test(id) || Number.isNaN(Date.parse(at))) throw bad;
+  return { at, id };
 }
 
 function assertEdit(workspaceId: string, input: PersonEditInput, actor: Actor): string {
@@ -207,6 +237,74 @@ export const evidenceTx = (client: pg.PoolClient): EvidenceTx => ({
 });
 
 export const pgEvidenceStore = (pool: pg.Pool): EvidenceStore => ({
+  recordValue: async (workspaceId, input, options = {}) => {
+    assertEvidence(input);
+    if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
+    const threshold = options.threshold ?? DEFAULT_CONFIDENCE_THRESHOLD;
+    if (typeof threshold !== "number" || !Number.isFinite(threshold) || threshold < DEFAULT_CONFIDENCE_THRESHOLD || threshold > 1) {
+      throw new Error("threshold must be between 0.75 and 1");
+    }
+    const actor = options.actor ?? SYSTEM;
+    if (input.confidence >= threshold) {
+      await withWorkspace(pool, workspaceId, (client) => insertEvidence(client, input), actor);
+      return { outcome: "written" as const, duplicate: false };
+    }
+    const inserted = await withWorkspace(
+      pool,
+      workspaceId,
+      async (client) => {
+        const r = await client.query(
+          `insert into review_items (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
+           values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           on conflict (workspace_id, record_table, record_id, field, source_type, source_id, task) do nothing
+           returning id`,
+          [
+            input.recordTable,
+            input.recordId,
+            input.field,
+            input.value,
+            input.sourceType,
+            input.sourceId,
+            input.quote,
+            input.model,
+            input.task,
+            input.confidence,
+          ],
+        );
+        return r.rows.length > 0;
+      },
+      actor,
+    );
+    return { outcome: "queued" as const, duplicate: !inserted };
+  },
+  listReviewItems: async (workspaceId, page) => {
+    if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
+    const limit = page.limit ?? 50;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("limit must be between 1 and 100");
+    const after = page.cursor === undefined ? null : decodeCursor(page.cursor);
+    return withWorkspace(pool, workspaceId, async (client) => {
+      const args: unknown[] = [limit + 1];
+      let where = "";
+      if (after) {
+        args.push(after.at, after.id);
+        where = "where (created_at, id) < ($2::timestamptz, $3::uuid)";
+      }
+      const r = await client.query<Row & { created_raw: string; confidence: number }>(
+        `select id, record_table, record_id, field, value, source_type, source_id, quote, model, task,
+                confidence::float8 as confidence, created_at, created_at::text as created_raw
+         from review_items ${where}
+         order by created_at desc, id desc limit $1`,
+        args,
+      );
+      const rows = r.rows.slice(0, limit);
+      const last = rows[rows.length - 1];
+      const more = r.rows.length > limit && last !== undefined;
+      return {
+        items: rows.map((row): ReviewItemView => toView(row)),
+        nextCursor: more ? encodeCursor(last.created_raw, last.id) : null,
+      };
+    });
+  },
   recordPersonEdit: async (workspaceId, input, actor) => {
     const editor = assertEdit(workspaceId, input, actor);
     await withWorkspace(pool, workspaceId, (client) => insertEdit(client, input, editor), actor);
