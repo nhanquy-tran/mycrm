@@ -55,11 +55,11 @@ If the drafted key already exists on the object, the route MUST answer 409 `dupl
 - Test: `apps/api/src/capabilities/customisation/describe.db.test.ts`
 
 ### Requirement: CUS-26 Router, admission and store failures answer without storing
-A router `provider_error`, `cap_reached` or `record_failed`, a missing router, an admission refuse with reason `unavailable` or a failing store MUST answer 503 `unavailable`, and an admission refuse for role or workspace MUST answer 403 `admission_refused`; none stores a proposal and no body names a model, database or the sentence.
+Any router error other than `invalid_output`, a missing router, an admission refuse with reason `unavailable` or a failing store MUST answer 503 `unavailable`, and an admission refuse for role or workspace MUST answer 403 `admission_refused`; none stores a proposal and no body names a model, database or the sentence.
 
 #### Scenario: CUS-26 each failure answers 503 or 403 and stores nothing
 - **GIVEN** an admin and fakes for the router, admission and store
-- **WHEN** the router returns `provider_error`, `cap_reached` and `record_failed`; no router is configured; admission refuses with `unavailable` and with `workspace_mismatch`; and the proposal insert rejects
+- **WHEN** the router returns `provider_error`, `cap_reached`, `record_failed`, `input_invalid` and `budget_unavailable`; no router is configured; admission refuses with `unavailable` and with `workspace_mismatch`; and the proposal insert rejects
 - **THEN** the router, missing-router, `unavailable` and store cases answer 503 `unavailable`, `workspace_mismatch` answers 403 `admission_refused`, no proposal was stored, and no body contains the sentence or an error message
 - Test: `apps/api/src/capabilities/customisation/describe.test.ts`
 
