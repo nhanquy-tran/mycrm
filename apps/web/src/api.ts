@@ -4,6 +4,7 @@ import type {
   CompanyView,
   ContactView,
   DealView,
+  FieldEvidenceView,
   InvitationView,
   MeResponse,
   PipelineStageView,
@@ -236,4 +237,14 @@ export function createApiClient(fetchFn: typeof fetch = (...args) => fetch(...ar
       }
     },
   };
+}
+
+export type EvidenceResult = { kind: "ok"; value: FieldEvidenceView | null } | { kind: "error"; message: string };
+export type EvidenceApi = {
+  value: (recordTable: "contacts" | "companies", recordId: string, field: string) => Promise<EvidenceResult>;
+};
+
+export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...args)): EvidenceApi {
+  void fetchFn;
+  return { value: () => Promise.reject(new Error("not implemented")) };
 }

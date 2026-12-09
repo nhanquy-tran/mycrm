@@ -5,6 +5,7 @@ import {
   createInvitationsApi,
   createRecordsApi,
   type ApiClient,
+  type EvidenceApi,
   type InvitationsApi,
   type RecordsApi,
 } from "./api";
@@ -23,6 +24,7 @@ export type RootProps = {
   api?: ApiClient;
   invitations?: InvitationsApi;
   records?: RecordsApi;
+  evidence?: EvidenceApi;
   navigate?: (path: string) => void;
 };
 

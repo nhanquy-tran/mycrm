@@ -43,3 +43,13 @@ export type AuditEventView = {
   rowId: string;
   changedColumns: string[];
 };
+
+export type FieldEvidenceView = {
+  value: string | null;
+  quote: string;
+  model: string;
+  task: string;
+  sourceType: "message" | "event" | "transcript" | "note";
+  confidence: number;
+  createdAt: string;
+};
