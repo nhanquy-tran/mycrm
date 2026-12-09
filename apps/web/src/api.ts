@@ -4,6 +4,7 @@ import type {
   CompanyView,
   ContactView,
   DealView,
+  FieldEvidenceView,
   InvitationView,
   MeResponse,
   PipelineStageView,
@@ -233,6 +234,27 @@ export function createApiClient(fetchFn: typeof fetch = (...args) => fetch(...ar
         return res.status === 204;
       } catch {
         return false;
+      }
+    },
+  };
+}
+
+export type EvidenceResult = { kind: "ok"; value: FieldEvidenceView | null } | { kind: "error"; message: string };
+export type EvidenceApi = {
+  value: (recordTable: "contacts" | "companies", recordId: string, field: string) => Promise<EvidenceResult>;
+};
+
+export function createEvidenceApi(fetchFn: typeof fetch = (...args) => fetch(...args)): EvidenceApi {
+  return {
+    async value(recordTable, recordId, field) {
+      const p = new URLSearchParams({ recordTable, recordId, field });
+      try {
+        const res = await fetchFn(`/api/evidence/value?${p.toString()}`, { credentials: "same-origin" });
+        if (res.status !== 200) return { kind: "error", message: `status ${res.status}` };
+        const body = (await res.json()) as { value?: FieldEvidenceView | null };
+        return { kind: "ok", value: body.value ?? null };
+      } catch {
+        return { kind: "error", message: "network" };
       }
     },
   };
