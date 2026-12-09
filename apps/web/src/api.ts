@@ -20,6 +20,7 @@ import type {
   MailboxConnectionView,
   MeResponse,
   PipelineStageView,
+  ProposalView,
   SavedViewView,
   TaskView,
   WorkspaceRole,
@@ -652,6 +653,67 @@ export function createFactsApi(fetchFn: typeof fetch = (...args) => fetch(...arg
         return { kind: "ok", value: (await res.json()) as FactsPage };
       } catch {
         return { kind: "error", message: "network" };
+      }
+    },
+  };
+}
+
+export type ProposalsListResult = { kind: "ok"; rows: ProposalView[]; next: string | null } | { kind: "error" };
+export type ProposalsDecideResult = { kind: "ok"; results: { id: string; outcome: string }[] } | { kind: "error" };
+export type ProposalsApi = {
+  list: (opts?: { cursor?: string | null; limit?: number }) => Promise<ProposalsListResult>;
+  decide: (decision: "approve" | "reject", ids: string[]) => Promise<ProposalsDecideResult>;
+};
+
+export function createProposalsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ProposalsApi {
+  const wellFormedRow = (r: unknown): r is ProposalView => {
+    if (typeof r !== "object" || r === null) return false;
+    const o = r as Record<string, unknown>;
+    return (
+      typeof o.id === "string" &&
+      typeof o.actionClass === "string" &&
+      typeof o.summary === "string" &&
+      typeof o.sourceType === "string" &&
+      typeof o.evidenceQuote === "string" &&
+      o.evidenceQuote.trim() !== ""
+    );
+  };
+  const wellFormedResult = (r: unknown): r is { id: string; outcome: string } =>
+    typeof r === "object" &&
+    r !== null &&
+    typeof (r as { id?: unknown }).id === "string" &&
+    typeof (r as { outcome?: unknown }).outcome === "string";
+  return {
+    list: async (opts) => {
+      try {
+        const params = new URLSearchParams({ status: "pending", limit: String(opts?.limit ?? 50) });
+        if (opts?.cursor) params.set("cursor", opts.cursor);
+        const res = await fetchFn(`/api/proposals?${params.toString()}`);
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { proposals?: unknown; nextCursor?: unknown };
+        if (!Array.isArray(body.proposals) || !body.proposals.every(wellFormedRow)) return { kind: "error" };
+        return {
+          kind: "ok",
+          rows: body.proposals,
+          next: typeof body.nextCursor === "string" ? body.nextCursor : null,
+        };
+      } catch {
+        return { kind: "error" };
+      }
+    },
+    decide: async (decision, ids) => {
+      try {
+        const res = await fetchFn(`/api/proposals/${decision}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { results?: unknown };
+        if (!Array.isArray(body.results) || !body.results.every(wellFormedResult)) return { kind: "error" };
+        return { kind: "ok", results: body.results };
+      } catch {
+        return { kind: "error" };
       }
     },
   };

@@ -8,8 +8,64 @@ import {
   createEvidenceApi,
   createFactsApi,
   createMergeSuggestionsApi,
+  createProposalsApi,
   createRecordsApi,
 } from "./api";
+
+describe("proposals client", () => {
+  it("DEC-40 the client maps answers and fails safe", async () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    const row = (id: string, quote: string) => ({
+      id,
+      actionClass: "merge",
+      summary: "Merge Ana and Anna",
+      sourceType: "message",
+      sourceId: "m1",
+      evidenceQuote: quote,
+      status: "pending",
+      createdAt: "2026-12-09T08:00:00.000Z",
+      decidedBy: null,
+      decidedAt: null,
+      rejectReason: null,
+    });
+    const rows = [row("a", "Please merge us"), row("b", "Same person")];
+    const results = [
+      { id: "a", outcome: "done" },
+      { id: "b", outcome: "stale" },
+    ];
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ proposals: rows, nextCursor: "c2" }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(json({ proposals: [row("c", "   ")], nextCursor: null }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(json({ results }))
+      .mockResolvedValueOnce(json({ error: "invalid_request" }, 400))
+      .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createProposalsApi(fetchFn);
+    expect(await api.list({ cursor: "c1", limit: 50 })).toEqual({ kind: "ok", rows, next: "c2" });
+    expect(await api.list()).toEqual({ kind: "error" });
+    expect(await api.list()).toEqual({ kind: "error" });
+    expect(await api.list()).toEqual({ kind: "error" });
+    expect(await api.decide("approve", ["a", "b"])).toEqual({ kind: "ok", results });
+    expect(await api.decide("reject", ["a"])).toEqual({ kind: "error" });
+    expect(await api.decide("reject", ["a"])).toEqual({ kind: "error" });
+    expect(await api.decide("reject", ["a"])).toEqual({ kind: "error" });
+
+    const calls = fetchFn.mock.calls;
+    const url = new URL(String(calls[0]?.[0]), "http://x.test");
+    expect(url.pathname).toBe("/api/proposals");
+    expect(url.searchParams.get("status")).toBe("pending");
+    expect(url.searchParams.get("limit")).toBe("50");
+    expect(url.searchParams.get("cursor")).toBe("c1");
+    expect(String(calls[4]?.[0])).toBe("/api/proposals/approve");
+    expect(calls[4]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(calls[4]?.[1]?.body))).toEqual({ ids: ["a", "b"] });
+    expect(String(calls[5]?.[0])).toBe("/api/proposals/reject");
+    expect(JSON.parse(String(calls[5]?.[1]?.body))).toEqual({ ids: ["a"] });
+  });
+});
 
 describe("brief client", () => {
   it("BRF-13 statuses map to results", async () => {

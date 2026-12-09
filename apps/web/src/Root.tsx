@@ -12,6 +12,7 @@ import {
   createFirstValueApi,
   createInvitationsApi,
   createMergeSuggestionsApi,
+  createProposalsApi,
   createRecordsApi,
   createViewsApi,
   type ApiClient,
@@ -25,6 +26,7 @@ import {
   type FirstValueApi,
   type InvitationsApi,
   type MergeSuggestionsApi,
+  type ProposalsApi,
   type RecordsApi,
   type ViewsApi,
 } from "./api";
@@ -39,6 +41,7 @@ import { DealsPage } from "./DealsPage";
 import { createCustomisationApi, type CustomisationApi } from "./customisationApi";
 import { ExclusionsPage } from "./ExclusionsPage";
 import { FieldsSettingsPage } from "./FieldsSettingsPage";
+import { InboxPage } from "./InboxPage";
 import { MembersPage } from "./MembersPage";
 import { MergeSuggestionsPage } from "./MergeSuggestionsPage";
 import { PipelineInterviewPage } from "./PipelineInterviewPage";
@@ -65,6 +68,7 @@ export type RootProps = {
   mergeSuggestions?: MergeSuggestionsApi;
   autonomy?: AutonomyApi;
   customisation?: CustomisationApi;
+  proposals?: ProposalsApi;
   navigate?: (path: string) => void;
 };
 
@@ -85,18 +89,23 @@ const defaultExclusions = createExclusionsApi();
 const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultCustomisation = createCustomisationApi();
+const defaultProposals = createProposalsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
   api,
   navigate,
+  proposals,
   children,
 }: {
   api: ApiClient;
   navigate: (path: string) => void;
-  children: (me: MeResponse) => ReactNode;
+  proposals: ProposalsApi;
+  children: (me: MeResponse, onInboxDecided: () => void) => ReactNode;
 }) {
   const [state, setState] = useState<ShellState>({ kind: "loading" });
+  const [inboxVersion, setInboxVersion] = useState(0);
+  const onInboxDecided = useCallback(() => setInboxVersion((n) => n + 1), []);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -142,8 +151,8 @@ function Shell({
   };
   return (
     <div>
-      <WorkspaceHeader me={state.me} onSignOut={signOut} />
-      {children(state.me)}
+      <WorkspaceHeader me={state.me} onSignOut={signOut} proposals={proposals} inboxVersion={inboxVersion} />
+      {children(state.me, onInboxDecided)}
     </div>
   );
 }
@@ -164,6 +173,7 @@ export function Root({
   mergeSuggestions = defaultMergeSuggestions,
   autonomy = defaultAutonomy,
   customisation = defaultCustomisation,
+  proposals = defaultProposals,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -173,110 +183,117 @@ export function Root({
   if (location.path === "/sign-in") return <SignInPage error={location.error} />;
   if (location.path === "/") {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {() => <BriefPage brief={brief} navigate={navigate} />}
       </Shell>
     );
   }
   if (location.path === "/members") {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <MembersPage role={me.role} invitations={invitations} />}
       </Shell>
     );
   }
   if (location.path === "/audit") {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <AuditPage role={me.role} api={api} />}
       </Shell>
     );
   }
   if (/^\/contacts(\/|$)/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <ContactsPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} customisation={customisation} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/companies(\/|$)/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <CompaniesPage path={location.path} role={me.role} records={records} evidence={evidence} facts={facts} customisation={customisation} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/deals(\/|$)/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <DealsPage path={location.path} role={me.role} records={records} customisation={customisation} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/settings\/fields\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <FieldsSettingsPage role={me.role} customisation={customisation} />}
       </Shell>
     );
   }
   if (/^\/pipeline\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <PipelinePage role={me.role} records={records} />}
       </Shell>
     );
   }
   if (/^\/setup\/pipeline\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <PipelineInterviewPage role={me.role} onboarding={onboarding} />}
       </Shell>
     );
   }
   if (/^\/tasks(\/|$)/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <TasksPage path={location.path} role={me.role} records={records} navigate={navigate} />}
       </Shell>
     );
   }
   if (/^\/views\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <ViewsPage role={me.role} views={views} />}
       </Shell>
     );
   }
   if (/^\/settings\/connections\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {() => <ConnectionsPage connections={connections} navigate={navigate} backfill={backfill} firstValue={firstValue} />}
       </Shell>
     );
   }
   if (/^\/settings\/autonomy\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <AutonomyPage role={me.role} autonomy={autonomy} />}
       </Shell>
     );
   }
   if (/^\/exclusions\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <ExclusionsPage role={me.role} exclusions={exclusions} />}
       </Shell>
     );
   }
   if (/^\/merge-suggestions\/?$/.test(location.path)) {
     return (
-      <Shell api={api} navigate={navigate}>
+      <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <MergeSuggestionsPage role={me.role} suggestions={mergeSuggestions} />}
       </Shell>
     );
   }
-  const invite =/^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
+  if (/^\/inbox\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {(me, onInboxDecided) => <InboxPage role={me.role} proposals={proposals} onDecided={onInboxDecided} />}
+      </Shell>
+    );
+  }
+  const invite = /^\/invite\/([^/]+)\/([^/]+)$/.exec(location.path);
   const [, rawWorkspace, rawToken] = invite ?? [];
   if (rawWorkspace !== undefined && rawToken !== undefined) {
     try {
