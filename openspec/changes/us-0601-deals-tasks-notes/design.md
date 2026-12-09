@@ -1,0 +1,128 @@
+# Design: deals, pipeline stages, tasks and notes
+
+## Decisions a builder could get wrong
+
+- **Every record link is a database rule.** `deals.stage_id`, `deals.company_id` and `deals.contact_id`, and each task/note link, use one composite foreign key to the same workspace's row (for example `(company_id, workspace_id) references companies(id, workspace_id)`). A record can only point at a row in its own workspace; a code-level select-then-insert check is not enough. Tasks and notes carry `check (num_nonnulls(deal_id, contact_id, company_id) = 1)` so every task and note has exactly one link, and their links use `on delete cascade`.
+- **`workspace_id` never comes from a request body** (as in #57): writes take it from the session context, `id` is generated in SQL, and each of the four tables enables and forces RLS with one policy per command for `mycrm_app` and attaches `audit_row_change('id', 'workspace_id')`.
+- **Validation is inline and strict.** Required strings (a stage or deal `name`, a task `title`, a note `body`) must be non-empty and are trimmed; `position` is an integer; `amount` is a decimal string or null; the three link ids are uuids or null; a task or note must name exactly one link. Anything else answers 400 before any query. On PATCH an absent field is left unchanged and `null` clears an optional field.
+- **Errors map by SQLSTATE.** 23503 (a link names a missing or foreign row) answers 400 `{"error":"link_not_found"}`; 23505 (a duplicate stage name) answers 409 `{"error":"conflict"}`; the 23514 backstop (zero or two links) answers 400. Any other database error answers 503 `{"error":"unavailable"}`.
+- **Lists use the same value keyset as #57.** Order by `(created_at, id) desc`, `limit` 1..100 default 50, cursor base64url of `<created_at text>|<id>`; a malformed cursor or out-of-range `limit` answers 400 before any query. `pg` returns `numeric` as a string, so `amount` stays a string in the view.
+
+## Data model
+
+`packages/db/migrations/NNNN_deals.sql` (`NNNN` = the next free number on main; the tenant column is `workspace_id`, the app role is `mycrm_app`):
+
+```sql
+-- owner: records
+create table pipeline_stages (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  name text not null check (length(btrim(name)) > 0),
+  position integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint pipeline_stages_id_workspace_key unique (id, workspace_id)
+);
+create unique index pipeline_stages_workspace_name_key on pipeline_stages (workspace_id, lower(name));
+
+-- owner: records
+create table deals (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  name text not null check (length(btrim(name)) > 0),
+  stage_id uuid,
+  company_id uuid,
+  contact_id uuid,
+  amount numeric,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint deals_id_workspace_key unique (id, workspace_id),
+  constraint deals_stage_workspace_fk foreign key (stage_id, workspace_id)
+    references pipeline_stages(id, workspace_id) on delete set null (stage_id),
+  constraint deals_company_workspace_fk foreign key (company_id, workspace_id)
+    references companies(id, workspace_id) on delete set null (company_id),
+  constraint deals_contact_workspace_fk foreign key (contact_id, workspace_id)
+    references contacts(id, workspace_id) on delete set null (contact_id)
+);
+
+-- owner: records
+create table tasks (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  title text not null check (length(btrim(title)) > 0),
+  deal_id uuid,
+  contact_id uuid,
+  company_id uuid,
+  due_at timestamptz,
+  completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint tasks_id_workspace_key unique (id, workspace_id),
+  constraint tasks_exactly_one_link check (num_nonnulls(deal_id, contact_id, company_id) = 1),
+  constraint tasks_deal_workspace_fk foreign key (deal_id, workspace_id)
+    references deals(id, workspace_id) on delete cascade,
+  constraint tasks_contact_workspace_fk foreign key (contact_id, workspace_id)
+    references contacts(id, workspace_id) on delete cascade,
+  constraint tasks_company_workspace_fk foreign key (company_id, workspace_id)
+    references companies(id, workspace_id) on delete cascade
+);
+
+-- owner: records
+create table notes (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  body text not null check (length(btrim(body)) > 0),
+  deal_id uuid,
+  contact_id uuid,
+  company_id uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint notes_id_workspace_key unique (id, workspace_id),
+  constraint notes_exactly_one_link check (num_nonnulls(deal_id, contact_id, company_id) = 1),
+  constraint notes_deal_workspace_fk foreign key (deal_id, workspace_id)
+    references deals(id, workspace_id) on delete cascade,
+  constraint notes_contact_workspace_fk foreign key (contact_id, workspace_id)
+    references contacts(id, workspace_id) on delete cascade,
+  constraint notes_company_workspace_fk foreign key (company_id, workspace_id)
+    references companies(id, workspace_id) on delete cascade
+);
+```
+
+- Each table enables and forces RLS with one policy per command for `mycrm_app`, `using`/`with check` on `workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid`, and `grant select, insert, update, delete on ... to mycrm_app`. Each attaches `audit_row_change('id', 'workspace_id')` (#10); #10's coverage test fails the build without it.
+- `updated_at` is set to `now()` by the PATCH statement; no trigger.
+- Retention: rows live with the workspace (`on delete cascade` on `workspaces`). A deal, contact or company delete cascades to its tasks and notes (REC-17); a stage delete sets `deals.stage_id` to null and keeps the deal. The append-only audit log keeps every delete event, so the cascade is not silent. Existing rows: none (new tables).
+
+## Access
+
+- Read: any workspace member through the GET routes; the RLS select policy limits rows to `app.workspace_id`.
+- Write: members through the POST/PATCH/DELETE routes (viewers refused by WSP-50); RLS policies and the composite FKs keep writes inside the caller's workspace.
+- Filter: `workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid` in every policy; list routes add only the keyset cursor.
+- Volume: a workspace can hold more than 1000 rows of any of the four; every list is limited to 100 rows on the `(created_at, id)` order, with no aggregate and no `offset`.
+- Access columns: `workspace_id` (from the request context, never from the body and not changeable); `id` generated in SQL; the record link ids are set by the caller but validated to the same workspace by the composite FKs.
+
+## Contracts
+
+- `packages/shared/src/records.ts` gains `PipelineStageView`, `DealView`, `TaskView` and `NoteView` (camelCase fields, no `workspace_id`), re-exported through the existing index line from #57.
+- HTTP (browser paths; the proxy strips `/api`): `GET/POST /records/pipeline-stages`, `GET/POST /records/deals`, `GET/POST /records/tasks`, `GET/POST /records/notes`, each with `GET/PATCH/DELETE .../:id`. Lists answer `{ stages, next }`, `{ deals, next }`, `{ tasks, next }`, `{ notes, next }`; create 201; update 200; delete 204; a missing or foreign id 404.
+- No device or extension contract; the worker does not write these tables in this change.
+
+## Failure modes
+
+- Foreign-key violation (SQLSTATE 23503) because a link names a missing or foreign row: 400 `{"error":"link_not_found"}`, no row and no audit event.
+- Unique violation (SQLSTATE 23505) creating or renaming a stage onto an existing name: 409 `{"error":"conflict"}`, the row is unchanged.
+- Check violation (SQLSTATE 23514) from zero or two task/note links: 400 before it can reach the store, no row.
+- Any other database error: 503 `{"error":"unavailable"}`; each request is one transaction, so nothing is left half-written.
+- Invalid body: 400 before any query; no row and no audit event.
+- Deleting a record cascades its tasks and notes in the same transaction; a failure rolls the whole delete back. The cascaded task/note deletes and their audit inserts run as the table owner, as in #57's REC-05, so they work only while the owner bypasses RLS (hosting gate #30); the REC-17 test asserts those audit events so a hosting change that breaks this fails the build.
+- Missing audit actor (a bug): the insert fails and the whole request rolls back (ADR-0010).
+
+## Alternatives
+
+- Polymorphic `record_id`/`record_type` links for tasks and notes: fewer columns, but no foreign key, so nothing stops a link crossing workspaces; the three composite FKs make it a database invariant.
+- `on delete restrict` for task/note links: keeps the data, but then a record cannot be deleted until its tasks and notes are removed first; cascade plus the audit log keeps deletion one step and not silent.
+- A unique `position` for stages: rejected; renumbering stages on every insert is churn with no correctness benefit, and `order by position, name` is enough.
+
+## ADR impact
+
+- Follows ADR-0010 (every write audited with its actor) and the WSP tenancy rules (forced RLS, `app.workspace_id`).
+- New stored data: stage, deal, task and note rows (names, titles, bodies, an optional deal amount). No token or secret is stored, so the keyed-HMAC rule does not apply; the content stays cleartext because it is displayed and searched. Retention is the workspace's lifetime; no new ADR is proposed (a data-classification or retention ADR is a product decision, named in the PR body, not edited in this spec PR).
