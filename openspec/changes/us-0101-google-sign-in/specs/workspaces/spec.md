@@ -50,12 +50,12 @@ Sign-in MUST be refused when the ID token's `email_verified` is not `true`.
 - **THEN** the response is 302 to `/sign-in?error=email_unverified` and no user is created
 
 ### Requirement: WSP-15 First sign-in creates user and workspace
-A first sign-in SHALL create the user, the Google identity, a new workspace and an `admin` membership; the app role MUST NOT read or write identities directly.
+A first sign-in SHALL create the user, the Google identity, a new workspace and an `admin` membership; the app role MUST NOT read or write identities directly. The workspace SHALL be named after the trimmed display name, or the email's local part when the trimmed name is empty.
 
 #### Scenario: WSP-15 first sign-in creates the user, a workspace and an admin membership
-- **GIVEN** a Google subject never seen before, with name `Ana Lee`
-- **WHEN** `sign_in_with_identity` runs as `mycrm_app`
-- **THEN** one user, one identity, a workspace named `Ana Lee's workspace` and an `admin` membership exist, and the returned ids match them
+- **GIVEN** a Google subject never seen before, with name `Ana Lee`, and a second new subject with name `"   "` and email `bo@example.com`
+- **WHEN** `sign_in_with_identity` runs as `mycrm_app` for each
+- **THEN** one user, one identity, a workspace named `Ana Lee's workspace` and an `admin` membership exist for the first, and the returned ids match them; the second gets a workspace named `bo's workspace` and a null display name
 
 #### Scenario: WSP-15 the app role cannot read or write identities
 - **GIVEN** an identity for a member of workspace A

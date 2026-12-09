@@ -53,12 +53,17 @@ Connecting again for the same user and workspace SHALL replace the stored token 
 - **THEN** there is one row for U and Google, it decrypts to a token from the latest exchange, and the stub received a revoke request for `rt-old`
 
 ### Requirement: ONB-07 Connections are listed without secrets and disconnect deletes the token
-`GET /connections` SHALL list only the session user's connections without any token or ciphertext. `DELETE /connections/google` SHALL revoke the token at Google and delete the row, also when the revoke fails.
+`GET /connections` SHALL list only the session user's connections without any token or ciphertext. `DELETE /connections/google` SHALL revoke the token at Google and delete the row, also when the revoke fails. The connection routes SHALL be served by the running API.
 
 #### Scenario: ONB-07 list hides tokens and disconnect deletes even if revoke fails
 - **GIVEN** user U connected, and a stub revoke endpoint answering 500
 - **WHEN** U lists connections and then disconnects
 - **THEN** the list has one item with provider, account email, scopes, status and connected time and no token field, the delete answers `{ revoked: false }`, and no row remains for U
+
+#### Scenario: ONB-07 the connection routes answer through createApp with the connections deps
+- **GIVEN** an app built by `createApp` with the `workspaces` deps and the `connections` deps that `main.ts` passes, and a signed-in member of workspace A with no connection
+- **WHEN** the member sends `GET /connections`
+- **THEN** the response is 200 with an empty list, and an app built without the `connections` deps answers 404
 
 ### Requirement: ONB-08 Connections are isolated per workspace and per user
 Rows in `mailbox_connections` SHALL be visible and writable only for the context workspace and user under row-level security, as the app role `mycrm_app`.
@@ -71,7 +76,12 @@ Rows in `mailbox_connections` SHALL be visible and writable only for the context
 ### Requirement: ONB-09 The encryption key is required
 The API SHALL refuse to start when `TOKEN_ENCRYPTION_KEY` is missing or not 32 bytes after base64 decoding. A ciphertext that does not decrypt with the current key MUST NOT yield a token, and the connection SHALL be marked `error`.
 
-#### Scenario: ONB-09 missing key stops startup and a wrong key marks the connection
-- **GIVEN** `TOKEN_ENCRYPTION_KEY` unset, and separately a row encrypted with another key
-- **WHEN** the key is loaded, and the refresh token is read for that row
-- **THEN** loading throws, reading throws without returning a token, and the row's status is `error`
+#### Scenario: ONB-09 the API refuses to start without a valid TOKEN_ENCRYPTION_KEY
+- **GIVEN** `TOKEN_ENCRYPTION_KEY` unset, and separately set to the base64 of 31 bytes
+- **WHEN** `loadEncryptionKey(process.env)` runs as `main.ts` runs it before `serve`
+- **THEN** both calls throw an error that names `TOKEN_ENCRYPTION_KEY` and does not contain the value
+
+#### Scenario: ONB-09 a wrong key marks the connection
+- **GIVEN** a row encrypted with another key
+- **WHEN** the refresh token is read for that row
+- **THEN** reading throws without returning a token, and the row's status is `error`

@@ -16,13 +16,19 @@
 - **Spend recorder** (`createSpendRecorder({ inWorkspace })`, a #12 call recorder): `start` does nothing; `finish` adds the outcome's cost when it is a number above 0, with one statement: `insert into ai_spend_months (workspace_id, month, spent_micro_usd, calls) values ($1, <month>, $2, 1) on conflict (workspace_id, month) do update set spent_micro_usd = ai_spend_months.spent_micro_usd + excluded.spent_micro_usd, calls = ai_spend_months.calls + 1`. Two concurrent calls both count; no read-then-write in code. A `null` cost (unknown price) adds nothing. A store error throws, and the router discards the output (`record_failed`, #12).
 - **Overshoot.** The gate checks before the call and the spend is added after it, so calls already in flight when the cap is crossed still finish. The overshoot is bounded by the in-flight calls of one workspace; this is accepted and stated in the meter as `spent` above `cap`.
 - **Default cap.** `AI_DEFAULT_MONTHLY_CAP_USD` parsed as a positive number; unset, empty, zero, negative or not a number means 25 USD. It is read once at startup and logged once.
-- **Platform composition.** This change creates `packages/ai/src/platform.ts`: `createPlatformRouter({ inWorkspace, env, fetch })` builds the router (#12) with the platform Anthropic provider (#13, key from `ANTHROPIC_API_KEY`) as the resolver, this gate, and `recorders: [spendRecorder]`, one entry per line. #16 adds its recorder as one line; #14 swaps the resolver line. The API and worker do not call it yet: the first feature that runs a task wires it (no caller exists in this wave).
+- **Platform composition.** This change creates `packages/ai/src/platform.ts`: `createPlatformRouter({ inWorkspace, env, fetch })` builds the router (#12) with the platform Anthropic provider (#13, key from `ANTHROPIC_API_KEY`) as the resolver, this gate, and `recorders: [spendRecorder]`, one entry per line. #16 adds its recorder as one line; #32 swaps the resolver line. The API and worker do not call it yet: the first feature that runs a task wires it (no caller exists in this wave).
 - **Open question for the owner:** essential tasks keep running at `small` after 100% with no ceiling. A hard stop (for example at 150%) would be one more row in the table above; not built until the owner decides.
 - **Routes** (`apps/api/src/capabilities/ai-usage/`), behind the #7 admin role check:
   - `GET /api/ai/usage` → `{ month: "2026-12", spentUsd, capUsd, percent, state }` with `state` `normal`, `step_down` or `stopped` from the table above; dollars as numbers rounded to cents for display.
   - `PUT /api/ai/budget` `{ monthlyCapUsd }`, a number from 1 to 10000 → the `GET` shape; 400 otherwise. Upsert on `workspace_id`.
 
-- **Database access.** `withWorkspace` lives in `apps/api/src/capabilities/workspaces` (#2), which `packages/ai` must not import (a package never depends on an app; the worker needs the same stores; #2's WSP-03 forbids pool access outside the context helpers). Every store function here takes the port `inWorkspace: <T>(workspaceId: string, fn: (client: PoolClient) => Promise<T>) => Promise<T>`; the API passes `(id, fn) => withWorkspace(pool, id, fn)`. No `pool.query` or `pool.connect` in `packages/ai`; tests pass a stub `inWorkspace` or one built on `withWorkspace`.
+- **Database access.** `withWorkspace` lives in `apps/api/src/capabilities/workspaces` (#2), which `packages/ai` must not import (a package never depends on an app; the worker needs the same stores; #2's WSP-03 forbids pool access outside the context helpers). Every store function here takes the port `inWorkspace: <T>(workspaceId: string, fn: (client: PoolClient) => Promise<T>, actor?: Actor) => Promise<T>` (the actor type from `@mycrm/shared`, #10); the API passes `(id, fn, actor) => withWorkspace(pool, id, fn, actor)`. No `pool.query` or `pool.connect` in `packages/ai`; tests pass a stub `inWorkspace` or one built on `withWorkspace`.
+
+## Audit
+
+- `ai_budgets` and `ai_spend_months` are workspace tables, so the migration attaches the ADR-0010 trigger `audit_row_change` (#10) to both, with arguments `'workspace_id', 'workspace_id'` for `ai_budgets` and `'month', 'workspace_id'` for `ai_spend_months`. #10's coverage test fails the build without them.
+- Actor: the spend recorder passes `{ kind: "person", id: actorUserId }` when the run context (#12) names a user, otherwise `{ kind: "system", id: null }` (jobs). `PUT /api/ai/budget` passes `{ kind: "person", id: session.userId }`. The gate only reads and passes no actor. A write without an actor fails and rolls back (ADR-0010), which the recorder turns into `record_failed`.
+- Order: this change depends on #10, so the trigger function and the actor argument of `withWorkspace` exist when it is built.
 
 ## Data model
 
@@ -33,7 +39,7 @@
 create table ai_budgets (
   workspace_id uuid primary key references workspaces(id) on delete cascade,
   monthly_cap_micro_usd bigint not null check (monthly_cap_micro_usd between 1000000 and 10000000000),
-  updated_by uuid not null references users(id),
+  updated_by uuid references users(id) on delete set null,
   updated_at timestamptz not null default now()
 );
 
@@ -49,6 +55,7 @@ create table ai_spend_months (
 
 - Both tables: `enable` and `force row level security`; select, insert and update policies with `using` and `with check` = `workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid`; `ai_budgets` also has a delete policy.
 - Grants to the app role `mycrm_app` from #2: `ai_budgets` select, insert, update, delete; `ai_spend_months` select, insert, update (no delete: spend history is not erased by the app).
+- Audit triggers on both tables (Audit above).
 - Retention: spend rows are kept for the workspace's life (one small row per month); removed only by the workspace cascade. Existing rows: none.
 
 ## Access
@@ -70,6 +77,7 @@ create table ai_spend_months (
 ## Hot files (merge-friendly)
 
 - `apps/api/src/app.ts`: one optional deps key (`aiUsage?: AiUsageDeps`) and one line `if (deps.aiUsage) app.route("/", aiUsageRoutes(deps.aiUsage));` appended after the last capability mount. Nothing else in the file changes.
+- `apps/api/src/main.ts`: one line adding `aiUsage: { inWorkspace: (id, fn, actor) => withWorkspace(pool, id, fn, actor), defaultCapMicroUsd }` to the app deps, with the default cap parsed from `AI_DEFAULT_MONTHLY_CAP_USD` in the same line. Nothing else in the file changes.
 - `packages/shared/src/index.ts`: one line `export * from "./ai-usage.js";`; the types live in `packages/shared/src/ai-usage.ts`.
 - `packages/ai/src/index.ts`: one line `export * from "./cost/index.js";`.
 - `packages/ai/src/platform.ts`: created here (Decisions, Platform composition).
@@ -77,7 +85,7 @@ create table ai_spend_months (
 ## Failure modes
 
 - Gate query fails: `budget_unavailable`, no provider call (fail closed: no store, no spending).
-- Spend upsert fails: `record_failed`, output discarded; the next run's gate query fails too while the store is down, so spending stops.
+- Spend upsert or its audit event fails (including a missing actor): `record_failed`, output discarded; the next run's gate query fails too while the store is down, so spending stops.
 - `PUT` fails: 503, cap unchanged.
 - Default cap misconfigured: falls back to 25 USD, never to "no cap".
 
@@ -97,3 +105,5 @@ create table ai_spend_months (
 - `createPlatformRouter` starts without `ANTHROPIC_API_KEY` (self-hosting with only Ollama or a workspace key). A task with no usable provider fails with the coded error `no_provider`; it never fabricates output.
 - Essential tasks above 100% of the cap keep running on the small tier with no ceiling for now; revisit after the build with real costs.
 - Stores in `packages/ai` take the injected `inWorkspace` port; `withWorkspace` stays in apps/api.
+
+Deleting a user: `updated_by` becomes null (`on delete set null`); the audit trigger keeps the person id in `audit_events`.

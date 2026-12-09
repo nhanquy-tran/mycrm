@@ -8,7 +8,7 @@
 
 ## 2. Database
 
-- [ ] 2.1 `packages/db/migrations/NNNN_invitations.sql` (next free number on main at build time): table, partial unique index, forced RLS and policies, column grants, `accept_invitation` (security definer, `search_path = ''`, execute for `mycrm_app` only). Check it with `node .factory/core/packs/node-postgres/rls-check.mjs packages/db/migrations`.
+- [ ] 2.1 `packages/db/migrations/NNNN_invitations.sql` (next free number on main at build time): table (`invited_by` and `accepted_by` `on delete set null`), partial unique index, forced RLS and policies, column grants, `accept_invitation` (security definer, `search_path = ''`, `#variable_conflict use_column` and every column qualified, execute for `mycrm_app` only; design). Check it with `node .factory/core/packs/node-postgres/rls-check.mjs packages/db/migrations`.
 
 ## 3. API (`apps/api/src/capabilities/workspaces/`)
 

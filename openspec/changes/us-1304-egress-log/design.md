@@ -12,7 +12,13 @@
 - **Recorder** `createEgressRecorder({ inWorkspace })`; `start` runs in its own `inWorkspace` call, so the row is committed before the provider is called. Added to `packages/ai/src/platform.ts` (#15) as one line in `recorders`.
 - **Route** (`apps/api/src/capabilities/ai-egress/`), behind the #7 admin role check: `GET /api/ai/egress?from&to&task&limit&before` → `{ rows: AiEgressRowView[], next: string | null }`.
 
-- **Database access.** `withWorkspace` lives in `apps/api/src/capabilities/workspaces` (#2), which `packages/ai` must not import (a package never depends on an app; the worker needs the same stores; #2's WSP-03 forbids pool access outside the context helpers). Every store function here takes the port `inWorkspace: <T>(workspaceId: string, fn: (client: PoolClient) => Promise<T>) => Promise<T>`; the API passes `(id, fn) => withWorkspace(pool, id, fn)`. No `pool.query` or `pool.connect` in `packages/ai`; tests pass a stub `inWorkspace` or one built on `withWorkspace`.
+- **Database access.** `withWorkspace` lives in `apps/api/src/capabilities/workspaces` (#2), which `packages/ai` must not import (a package never depends on an app; the worker needs the same stores; #2's WSP-03 forbids pool access outside the context helpers). Every store function here takes the port `inWorkspace: <T>(workspaceId: string, fn: (client: PoolClient) => Promise<T>, actor?: Actor) => Promise<T>` (the actor type from `@mycrm/shared`, #10); the API passes `(id, fn, actor) => withWorkspace(pool, id, fn, actor)`. No `pool.query` or `pool.connect` in `packages/ai`; tests pass a stub `inWorkspace` or one built on `withWorkspace`.
+
+## Audit
+
+- `ai_egress_log` is a workspace table, so the migration attaches the ADR-0010 trigger `audit_row_change('id', 'workspace_id')` (#10). #10's coverage test fails the build without it. The trigger records column names only, so the audit log holds no more than the egress row does.
+- Actor: `start` and `finish` pass `{ kind: "person", id: <the run's user id> }` when the run context (#12) names a user, otherwise `{ kind: "system", id: null }` (jobs), the same choice as the row's `actor_kind` and `actor_user_id`. The list route only reads and passes no actor. A write without an actor fails and rolls back (ADR-0010): on `start` the provider is never called, on `finish` the output is discarded (`record_failed`).
+- Order: this change depends on #10, so the trigger function and the actor argument of `withWorkspace` exist when it is built.
 
 ## Data model
 
@@ -47,6 +53,7 @@ create index ai_egress_log_ws_time on ai_egress_log (workspace_id, started_at de
 
 - `enable` and `force row level security`; select, insert and update policies with `using` and `with check` = `workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid`. No delete policy.
 - Grants to the app role `mycrm_app` from #2: `select, insert`, and `update (outcome, error_code, finished_at, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_micro_usd)`.
+- Audit trigger as in Audit above. A future purge job deletes as the table owner, so its deletes are audited as `system`.
 - Retention: 13 months (purge job later); existing rows: none.
 
 ## Access
@@ -68,13 +75,14 @@ create index ai_egress_log_ws_time on ai_egress_log (workspace_id, started_at de
 ## Hot files (merge-friendly)
 
 - `apps/api/src/app.ts`: one optional deps key (`aiEgress?: AiEgressDeps`) and one line `if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));` appended after the last capability mount. Nothing else in the file changes.
+- `apps/api/src/main.ts`: one line adding `aiEgress: { inWorkspace: (id, fn, actor) => withWorkspace(pool, id, fn, actor) }` to the app deps. Nothing else in the file changes.
 - `packages/shared/src/index.ts`: one line `export * from "./ai-egress.js";`; the types live in `packages/shared/src/ai-egress.ts`.
 - `packages/ai/src/index.ts`: one line `export * from "./egress/index.js";`.
 - `packages/ai/src/platform.ts`: one line `createEgressRecorder({ inWorkspace }),` added to the `recorders` list created by #15.
 
 ## Failure modes
 
-- Insert fails: `record_failed`, provider never called (no unlogged egress).
+- Insert or its audit event fails (including a missing actor): `record_failed`, provider never called (no unlogged egress).
 - Update fails: `record_failed`, output discarded; the row stays `started`.
 - List query fails: 503.
 - Clock skew between API and database: `started_at` uses the database `now()`, so ordering is consistent per database.
