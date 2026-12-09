@@ -1,10 +1,25 @@
+import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import type pg from "pg";
-import type { ActorKind, AuditEventView } from "@mycrm/shared";
+import type { Actor, ActorKind, AuditEventView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { requireRole, withAppRole, withWorkspace, type SessionConfig } from "../workspaces";
 
 export { listRowChanges } from "./row-changes";
+
+export async function recordRefusedSend(pool: pg.Pool, workspaceId: string, actor: Actor, reason: string): Promise<void> {
+  await withWorkspace(
+    pool,
+    workspaceId,
+    (c) =>
+      c.query(
+        `insert into audit_events (workspace_id, actor_kind, actor_id, operation, table_name, row_id, changed_columns)
+         values ($1, $2, $3, 'insert', 'send_guard', $4, $5)`,
+        [workspaceId, actor.kind, actor.id, randomUUID(), [reason]],
+      ),
+    actor,
+  );
+}
 
 export type AuditQuery = {
   actorKind?: ActorKind;
