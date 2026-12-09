@@ -10,5 +10,5 @@ import "./tasks";
 export { extractMailFacts, ExtractionUnavailableError } from "./extract";
 export type { ExtractInput, ExtractResult, ExtractOptions } from "./extract";
 export { registerFactHandler } from "./handler";
-export { readPlaybook, seedStagesEntry, playbookRoutes } from "./playbook";
+export { readPlaybook, savePlaybookSection, seedStagesEntry, playbookRoutes } from "./playbook";
 export type { PlaybookDeps, PlaybookEntries, PlaybookEntry, PlaybookSection } from "./playbook";
