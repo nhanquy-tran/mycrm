@@ -13,9 +13,9 @@ US-0401: a member should never clean up the CRM. When mail names a sender or rec
 ## What changes
 
 - New capability `entity-resolution` with migration `NNNN_entity_identities.sql` (`NNNN` = next free number on main): table `entity_identities` (owner: entity-resolution) mapping a normalised email address to a contact and a normalised domain to a company, unique per workspace, forced RLS, ADR-0010 audit trigger.
-- `pgEntityResolver(pool).resolveParticipant({ address, displayName, signature })` returns `{ contactId, companyId }`, creating the contact and company when absent, in one transaction, under a per-key lock.
+- `pgEntityResolver(pool).resolveParticipant({ workspaceId, address, displayName, signature })` returns `{ contactId, companyId }`: it reuses an identity, else a contact or company a member already created (matched by `contacts.email` or `companies.domain`), else creates them with `email` and `domain` set, in one transaction, under per-address, per-domain and per-company-name locks.
 - `parseSignature(text)` (pure, deterministic, no model) reads a company name and a title from a signature; `isFreeMailDomain(domain)` keeps gmail.com-style domains from becoming companies.
-- `recordsWriter(client)` added to `apps/api/src/capabilities/records/index.ts` so entity-resolution never writes `contacts` or `companies` directly (rule 9).
+- `recordsReader(client)` and `recordsWriter(client)` added to `apps/api/src/capabilities/records/index.ts` so entity-resolution never reads or writes `contacts` or `companies` directly (rule 9).
 
 ## Out of scope
 
@@ -27,4 +27,4 @@ US-0401: a member should never clean up the CRM. When mail names a sender or rec
 ## Impact
 
 - New: `packages/db/migrations/NNNN_entity_identities.sql`, `apps/api/src/capabilities/entity-resolution/`.
-- Changed: `apps/api/src/capabilities/records/index.ts` (export `recordsWriter`). No `app.ts`, `main.ts` or shared-index edit.
+- Changed: `apps/api/src/capabilities/records/index.ts` (export `recordsReader` and `recordsWriter`). No `app.ts`, `main.ts` or shared-index edit.
