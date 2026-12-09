@@ -12,7 +12,7 @@ paths:
   migrations: packages/db/migrations
   web_root: apps/web/src
   protected: [docs/, .github/, .factory/, .env, LICENSE]
-  append_only: []
+  append_only: [apps/web/src/Root.tsx, apps/web/src/WorkspaceHeader.tsx, apps/web/src/api.ts, apps/api/src/app.ts, packages/shared/src/index.ts, apps/api/src/capabilities/ai-egress/index.ts, apps/api/src/capabilities/ai-settings/index.ts, apps/api/src/capabilities/ai-usage/index.ts, apps/api/src/capabilities/audit/index.ts, apps/api/src/capabilities/capture/index.ts, apps/api/src/capabilities/connections/index.ts, apps/api/src/capabilities/entity-resolution/index.ts, apps/api/src/capabilities/evidence/index.ts, apps/api/src/capabilities/onboarding/index.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/workspaces/index.ts]
   sources: [packages, apps]
 tests:
   run: npx vitest run
