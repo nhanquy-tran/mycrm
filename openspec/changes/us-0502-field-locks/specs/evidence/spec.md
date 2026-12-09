@@ -90,6 +90,6 @@ When two person edits of one field commit concurrently, both SHALL be stored and
 When a record row with the `evidence_delete_for_record()` trigger from #96 is deleted (`contacts`, `companies`, `deals`, `tasks`, `notes`), the same transaction SHALL delete that record's `person_edits` rows through `evidence_delete_for_record()`, each delete SHALL be audited, the function MUST keep its existing `field_values` delete, rows of other records or workspaces MUST stay, and `mycrm_app` MUST still have no delete grant on `person_edits`.
 
 #### Scenario: EVD-29 deleting a contact deletes its person edits with an audit event
-- **GIVEN** contact R in workspace A with a person edit and an AI value, contact S in A with a person edit, and a `person_edits` row in workspace B with `record_id` R
-- **WHEN** a member of A deletes contact R as `mycrm_app` under `withWorkspace`
-- **THEN** R's `person_edits` and `field_values` rows are gone, one `person_edits` delete audit event per removed edit exists with actor kind `person`, S's and B's rows remain, `has_table_privilege('mycrm_app', 'person_edits', 'delete')` is false, and `pg_get_functiondef` of `evidence_delete_for_record` still contains the `field_values` delete
+- **GIVEN** contact R in workspace A with a person edit and an AI value, contact S and company C in A each with a person edit, and a `person_edits` row in workspace B with `record_id` R
+- **WHEN** a member of A deletes contact R as `mycrm_app` under `withWorkspace`, and then deletes company C
+- **THEN** R's `person_edits` and `field_values` rows are gone, one `person_edits` delete audit event per removed edit exists with actor kind `person`, C's `person_edits` rows are gone too, S's and B's rows remain, `has_table_privilege('mycrm_app', 'person_edits', 'delete')` is false, and `pg_get_functiondef` of `evidence_delete_for_record` still contains the `field_values` delete

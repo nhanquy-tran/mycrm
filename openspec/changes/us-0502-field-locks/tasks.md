@@ -2,7 +2,7 @@
 
 ## 1. Tests first (titles start with the requirement ID)
 
-- [ ] 1.1 `apps/api/src/capabilities/evidence/person-edits.db.test.ts` (real Postgres, as `mycrm_app`): EVD-20 (table, forced RLS, grants, audit trigger), EVD-26 (isolation), EVD-27 (append-only), EVD-29 (record delete removes edits), EVD-21 user-delete scenario (editor set null, edit kept; delete the user with no `mycrm_app` actor so the audit trigger takes the `system` branch).
+- [ ] 1.1 `apps/api/src/capabilities/evidence/person-edits.db.test.ts` (real Postgres, as `mycrm_app`): EVD-20 (table, forced RLS, grants, audit trigger), EVD-26 (isolation), EVD-27 (append-only), EVD-29 (record delete removes edits, asserted on both `contacts` and `companies`; also re-run #96's EVD-65 owner-bypass test against the replaced function), EVD-21 user-delete scenario (editor set null, edit kept; delete the user with no `mycrm_app` actor so the audit trigger takes the `system` branch).
 - [ ] 1.2 `apps/api/src/capabilities/evidence/field-locks.test.ts`: EVD-21 (edit stored and audited), EVD-22 (winner rules), EVD-23 (later edit replaces; AI still appended), EVD-24 (clearing locks empty), EVD-25 (input and failure rejects), EVD-28 (concurrent edits: two separate `mycrm_app` connections each insert in an open transaction, then both commit, so the race is deterministic and not timing-based; assert the winner from the stored `(created_at, id)` pair, not from the commit order).
 
 ## 2. Database

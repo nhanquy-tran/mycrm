@@ -19,13 +19,12 @@ US-0502: when a member fixes a value, the AI must never overwrite it, even when 
 
 ## Out of scope
 
-- Routes or pages for editing, and the role check (viewer cannot edit) that guards them: the route item that calls `recordPersonEdit` does it.
+- Wiring the lock into records: making the record edit routes (#57 and #58 APIs) call `recordPersonEdit` and the record reads use `getWinningValue`, with the role check (viewer cannot edit). No open issue covers this yet; it needs a follow-up issue that depends on this one. That issue must land before any item writes AI values to record columns, or a later AI write can still overwrite a person's value. Until then this change is a store with no caller.
 - Full history view (US-0503) and the low-confidence review inbox (US-0504).
 - Unlocking: a person edit is replaced only by another person edit; there is no "release lock" action.
-- Writing the winning value into record columns: records (US-0601) read it later.
 
 ## Impact
 
 - New: `packages/db/migrations/NNNN_person_edits.sql`.
 - Changed: `apps/api/src/capabilities/evidence/` (store, index exports); `evidence_delete_for_record()` (replaced, not a new function). No `app.ts` or shared index edit.
-- Order: builds after #64 (ledger) and #96 (record-delete trigger), so this migration can replace #96's function. #67 (review queue) also replaces that function: this change and #67 build one after the other, never in parallel, and whichever builds second rebases on the first's migration and keeps its delete.
+- Order: builds after #64 (ledger) and #96 (record-delete trigger), so this migration can replace #96's function. #67 (review queue) also replaces that function and depends on #65, so #65 builds first; #67 then rebuilds `evidence_delete_for_record()` keeping this change's `person_edits` delete.
