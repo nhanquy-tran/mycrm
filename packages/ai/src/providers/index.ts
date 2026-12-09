@@ -8,5 +8,6 @@ export {
   saveAiProviderSetting,
   readAiProviderSetting,
   deleteAiProviderSetting,
+  SettingsError,
 } from "./settings.ts";
 export type { SettingsDeps, WorkspaceResolverOptions } from "./settings.ts";
