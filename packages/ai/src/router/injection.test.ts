@@ -42,6 +42,19 @@ const throwing = defineTask({
   },
 });
 
+const plain = defineTask<In, Out>({
+  name: "air03-plain",
+  tier: base.tier,
+  essential: base.essential,
+  autonomy: base.autonomy,
+  egress: base.egress,
+  system: base.system,
+  input: base.input,
+  render: base.render,
+  output: base.output,
+  maxOutputTokens: base.maxOutputTokens,
+});
+
 const out = (over: Partial<Out> = {}) => JSON.stringify({ label: "deal", ids: ["m1"], acts: [], ...over });
 
 // returns the given tokens in order, then repeats the last one
@@ -124,6 +137,15 @@ describe("SAF untrusted text delimiters", () => {
 });
 
 describe("SAF output guard", () => {
+  it("AIR-03 output that misses a required field returns invalid_output", async () => {
+    const input = { body: "x", id: "m1" };
+    const { ai, rec } = setup(plain, [{ input, text: '{"label":"deal"}' }]);
+    const result = await ai.run(plain, input, ctx);
+    expect(result).toMatchObject({ ok: false, error: "invalid_output" });
+    expect(result).not.toHaveProperty("output");
+    expect(rec.finishes.map((f) => f.outcome.result)).toEqual(["invalid_output"]);
+  });
+
   it("SAF-03 schema failure on an untrusted task is refused as injection", async () => {
     const input = { body: "x", id: "m1" };
     const { ai, rec } = setup(main, [{ input, text: '{"label":"deal"}' }]);
