@@ -82,10 +82,16 @@ The timeline routes SHALL admit viewers and members and answer 401 without a ses
 - Test: `apps/api/src/capabilities/records/timeline.test.ts`
 
 ### Requirement: REC-67 A failing source fails the whole timeline
-If any source or the record lookup fails, the route SHALL answer 503 `{"error":"unavailable"}` with no entries, and MUST NOT return a partial timeline or log mail text.
+If any source or the record lookup fails, or a company has more than 500 distinct contact emails, the route SHALL answer 503 `{"error":"unavailable"}` with no entries, and MUST NOT return a partial timeline, drop addresses or log mail text.
 
 #### Scenario: REC-67 one failing source answers 503 with no entries
 - **GIVEN** a member and sources where the mail source throws
 - **WHEN** the member gets a contact's timeline
 - **THEN** it answers 503 `{"error":"unavailable"}`, the body has no `entries`, and the error log holds no subject or snippet
+- Test: `apps/api/src/capabilities/records/timeline.test.ts`
+
+#### Scenario: REC-67 a company with more than 500 contact emails answers 503
+- **GIVEN** a member and a company whose contact-email read returns 501 distinct addresses, with sources that record their calls
+- **WHEN** the member gets the company's timeline
+- **THEN** it answers 503 `{"error":"unavailable"}` with no `entries`, and no mail, note or audit source was called
 - Test: `apps/api/src/capabilities/records/timeline.test.ts`
