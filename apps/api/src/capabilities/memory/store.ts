@@ -200,6 +200,74 @@ async function assertInTx(
   return { outcome: retire ? "retired_previous" : "created", fact: toView(row) };
 }
 
+const readFact = async (client: pg.PoolClient, workspaceId: string, factId: string): Promise<FactRow | undefined> =>
+  (await client.query<FactRow>(`select ${COLUMNS} from facts where id = $1 and workspace_id = $2`, [factId, workspaceId]))
+    .rows[0];
+
+// finds the fact, takes the subject+predicate lock, then re-reads the same row by id: it never re-targets another fact
+async function lockActiveFact(client: pg.PoolClient, workspaceId: string, factId: string): Promise<FactRow> {
+  if (!UUID.test(factId)) throw new MemoryError("fact_not_found");
+  const first = await readFact(client, workspaceId, factId);
+  if (!first) throw new MemoryError("fact_not_found");
+  if (first.retired_at) throw new MemoryError("fact_not_active");
+  await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    `${workspaceId}:${first.subject_type}:${first.subject_id}:${first.predicate}`,
+  ]);
+  const table = SUBJECT_TABLES[first.subject_type];
+  if (!table) throw new MemoryError("subject_not_found");
+  const subject = await client.query(`select 1 from ${table} where id = $1 and workspace_id = $2 for share`, [
+    first.subject_id,
+    workspaceId,
+  ]);
+  if (subject.rowCount === 0) throw new MemoryError("subject_not_found");
+  const again = await readFact(client, workspaceId, factId);
+  if (!again) throw new MemoryError("fact_not_found");
+  if (again.retired_at) throw new MemoryError("fact_not_active");
+  return again;
+}
+
+async function correctInTx(
+  client: pg.PoolClient,
+  workspaceId: string,
+  factId: string,
+  rawObject: string,
+  actor: Actor,
+): Promise<{ outcome: AssertOutcome; fact: FactView }> {
+  if (!actor) throw new MemoryError("memory_unavailable");
+  const object = typeof rawObject === "string" ? rawObject.trim() : "";
+  if (!object) throw new MemoryError("invalid_fact");
+  const active = await lockActiveFact(client, workspaceId, factId);
+  if (active.object === object) return { outcome: "unchanged", fact: toView(active) };
+  const retired = await client.query<{ valid_to: Date }>(
+    `update facts set valid_to = greatest(clock_timestamp(), valid_from), retired_at = now()
+     where id = $1 and retired_at is null returning valid_to`,
+    [active.id],
+  );
+  const validFrom = retired.rows[0]?.valid_to;
+  if (!validFrom) throw new MemoryError("fact_not_active");
+  const inserted = await client.query<FactRow>(
+    `insert into facts (workspace_id, subject_type, subject_id, predicate, object, valid_from, source, evidence_id, actor_id)
+     values ($1, $2, $3, $4, $5, $6, 'person', null, $7) returning ${COLUMNS}`,
+    [workspaceId, active.subject_type, active.subject_id, active.predicate, object, validFrom, actor.id],
+  );
+  const row = inserted.rows[0];
+  if (!row) throw new MemoryError("memory_unavailable");
+  return { outcome: "retired_previous", fact: toView(row) };
+}
+
+async function retireInTx(client: pg.PoolClient, workspaceId: string, factId: string, actor: Actor): Promise<FactView> {
+  if (!actor) throw new MemoryError("memory_unavailable");
+  const active = await lockActiveFact(client, workspaceId, factId);
+  const res = await client.query<FactRow>(
+    `update facts set valid_to = greatest(clock_timestamp(), valid_from), retired_at = now()
+     where id = $1 and retired_at is null returning ${COLUMNS}`,
+    [active.id],
+  );
+  const row = res.rows[0];
+  if (!row) throw new MemoryError("fact_not_active");
+  return toView(row);
+}
+
 async function listInTx(
   client: pg.PoolClient,
   workspaceId: string,
@@ -227,8 +295,8 @@ export const memoryTx = (client: pg.PoolClient): MemoryTxStore => ({
   assertFact: (workspaceId, input, actor) => wrap(() => assertInTx(client, workspaceId, input, actor)),
   listFactsAsOf: (workspaceId, query) => wrap(() => listInTx(client, workspaceId, query)),
   moveContactFacts: (fromId, toId) => wrap(() => moveContactFactsInTx(client, fromId, toId)),
-  correctFact: () => Promise.reject(new Error("not implemented")),
-  retireFact: () => Promise.reject(new Error("not implemented")),
+  correctFact: (workspaceId, factId, object, actor) => wrap(() => correctInTx(client, workspaceId, factId, object, actor)),
+  retireFact: (workspaceId, factId, actor) => wrap(() => retireInTx(client, workspaceId, factId, actor)),
 });
 
 export const pgMemoryStore = (pool: pg.Pool): MemoryStore => ({
@@ -236,6 +304,8 @@ export const pgMemoryStore = (pool: pg.Pool): MemoryStore => ({
     wrap(() => withWorkspace(pool, workspaceId, (client) => assertInTx(client, workspaceId, input, actor), actor)),
   listFactsAsOf: (workspaceId, query) =>
     wrap(() => withWorkspace(pool, workspaceId, (client) => listInTx(client, workspaceId, query))),
-  correctFact: () => Promise.reject(new Error("not implemented")),
-  retireFact: () => Promise.reject(new Error("not implemented")),
+  correctFact: (workspaceId, factId, object, actor) =>
+    wrap(() => withWorkspace(pool, workspaceId, (client) => correctInTx(client, workspaceId, factId, object, actor), actor)),
+  retireFact: (workspaceId, factId, actor) =>
+    wrap(() => withWorkspace(pool, workspaceId, (client) => retireInTx(client, workspaceId, factId, actor), actor)),
 });
