@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MeResponse, WorkspaceRole } from "@mycrm/shared";
 import type { ProposalsApi } from "./api";
 
@@ -7,6 +7,8 @@ const ROLE_LABELS: Record<WorkspaceRole, string> = { admin: "Admin", member: "Me
 export function WorkspaceHeader({
   me,
   onSignOut,
+  proposals,
+  inboxVersion = 0,
 }: {
   me: MeResponse;
   onSignOut: () => Promise<void>;
@@ -14,6 +16,19 @@ export function WorkspaceHeader({
   inboxVersion?: number;
 }) {
   const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
+  const canReview = me.role === "admin" || me.role === "member";
+  useEffect(() => {
+    if (!canReview || !proposals) return;
+    let live = true;
+    void proposals.list({ limit: 100 }).then((r) => {
+      if (live) setPending(r.kind === "ok" ? r.rows.length : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [canReview, proposals, inboxVersion]);
+  const inboxLabel = pending === null || pending === 0 ? "Inbox" : pending >= 100 ? "Inbox (99+)" : `Inbox (${pending})`;
   const signOut = async () => {
     setFailed(false);
     try {
@@ -38,6 +53,7 @@ export function WorkspaceHeader({
         <a href="/views">Views</a>
         <a href="/settings/connections">Connections</a>
         <a href="/settings/autonomy">Autonomy</a>
+        {canReview && <a href="/inbox">{inboxLabel}</a>}
         {(me.role === "admin" || me.role === "member") && <a href="/exclusions">Exclusions</a>}
         <a href="/merge-suggestions">Merge suggestions</a>
         {me.role === "admin" && <a href="/setup/pipeline">Pipeline setup</a>}

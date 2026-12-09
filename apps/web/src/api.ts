@@ -666,13 +666,55 @@ export type ProposalsApi = {
 };
 
 export function createProposalsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ProposalsApi {
-  void fetchFn;
+  const wellFormedRow = (r: unknown): r is ProposalView => {
+    if (typeof r !== "object" || r === null) return false;
+    const o = r as Record<string, unknown>;
+    return (
+      typeof o.id === "string" &&
+      typeof o.actionClass === "string" &&
+      typeof o.summary === "string" &&
+      typeof o.sourceType === "string" &&
+      typeof o.evidenceQuote === "string" &&
+      o.evidenceQuote.trim() !== ""
+    );
+  };
+  const wellFormedResult = (r: unknown): r is { id: string; outcome: string } =>
+    typeof r === "object" &&
+    r !== null &&
+    typeof (r as { id?: unknown }).id === "string" &&
+    typeof (r as { outcome?: unknown }).outcome === "string";
   return {
-    list: async () => {
-      throw new Error("not implemented");
+    list: async (opts) => {
+      try {
+        const params = new URLSearchParams({ status: "pending", limit: String(opts?.limit ?? 50) });
+        if (opts?.cursor) params.set("cursor", opts.cursor);
+        const res = await fetchFn(`/api/proposals?${params.toString()}`);
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { proposals?: unknown; nextCursor?: unknown };
+        if (!Array.isArray(body.proposals) || !body.proposals.every(wellFormedRow)) return { kind: "error" };
+        return {
+          kind: "ok",
+          rows: body.proposals,
+          next: typeof body.nextCursor === "string" ? body.nextCursor : null,
+        };
+      } catch {
+        return { kind: "error" };
+      }
     },
-    decide: async () => {
-      throw new Error("not implemented");
+    decide: async (decision, ids) => {
+      try {
+        const res = await fetchFn(`/api/proposals/${decision}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { results?: unknown };
+        if (!Array.isArray(body.results) || !body.results.every(wellFormedResult)) return { kind: "error" };
+        return { kind: "ok", results: body.results };
+      } catch {
+        return { kind: "error" };
+      }
     },
   };
 }
