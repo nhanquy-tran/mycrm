@@ -17,7 +17,7 @@ import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
-import { agentTokenRoutes, type AgentTokenDeps } from "./capabilities/agent-surface";
+import { agentTokenRoutes, type AgentTokenDeps, type ApiV1Deps } from "./capabilities/agent-surface";
 import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
 import { backfillRoutes, firstValueRoutes, onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
@@ -42,6 +42,7 @@ export type Deps = {
   aiEgress?: AiEgressDeps;
   connections?: ConnectionDeps;
   agentTokens?: AgentTokenDeps;
+  apiV1?: ApiV1Deps;
   aiSettings?: AiSettingsDeps;
   onboarding?: OnboardingDeps;
   briefs?: BriefDeps;
