@@ -17,6 +17,7 @@ import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
+import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-settings";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -28,6 +29,7 @@ export type Deps = {
   aiUsage?: AiUsageDeps;
   aiEgress?: AiEgressDeps;
   connections?: ConnectionDeps;
+  aiSettings?: AiSettingsDeps;
   routes?: (app: Hono<AppEnv>) => void;
 };
 
@@ -58,6 +60,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.aiUsage) app.route("/", aiUsageRoutes(deps.aiUsage));
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
+    if (deps.aiSettings) app.route("/", aiSettingsRoutes(deps.aiSettings));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);
