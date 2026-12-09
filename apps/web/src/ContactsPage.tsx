@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import type { CompanyView, ContactView, WorkspaceRole } from "@mycrm/shared";
-import type { ContactInput, RecordsApi } from "./api";
+import type { ContactInput, EvidenceApi, RecordsApi } from "./api";
+import { SourcePopover } from "./SourcePopover";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -122,7 +123,17 @@ function ContactList({ records, canWrite }: { records: RecordsApi; canWrite: boo
   );
 }
 
-function ContactDetail({ id, records, canWrite }: { id: string; records: RecordsApi; canWrite: boolean }) {
+function ContactDetail({
+  id,
+  records,
+  evidence,
+  canWrite,
+}: {
+  id: string;
+  records: RecordsApi;
+  evidence: EvidenceApi;
+  canWrite: boolean;
+}) {
   const companies = useCompanies(records);
   const [state, setState] = useState<
     { kind: "loading" } | { kind: "ok"; contact: ContactView } | { kind: "not_found" } | { kind: "error" }
@@ -180,12 +191,23 @@ function ContactDetail({ id, records, canWrite }: { id: string; records: Records
     <section className="page">
       <h1>{fullName(c)}</h1>
       <dl>
-        <dt>Email</dt>
-        <dd>{c.email ?? "—"}</dd>
-        <dt>Phone</dt>
-        <dd>{c.phone ?? "—"}</dd>
-        <dt>Title</dt>
-        <dd>{c.title ?? "—"}</dd>
+        {(
+          [
+            ["First name", "firstName", c.firstName],
+            ["Last name", "lastName", c.lastName],
+            ["Email", "email", c.email],
+            ["Phone", "phone", c.phone],
+            ["Title", "title", c.title],
+          ] as const
+        ).map(([label, field, value]) => (
+          <Fragment key={field}>
+            <dt>{label}</dt>
+            <dd>
+              {value ?? "—"}
+              <SourcePopover api={evidence} recordTable="contacts" recordId={c.id} field={field} displayed={value} />
+            </dd>
+          </Fragment>
+        ))}
         <dt>Company</dt>
         <dd>{companyName(companies, c.companyId)}</dd>
       </dl>
@@ -323,11 +345,13 @@ export function ContactsPage({
   path,
   role,
   records,
+  evidence,
   navigate,
 }: {
   path: string;
   role: WorkspaceRole;
   records: RecordsApi;
+  evidence: EvidenceApi;
   navigate: (path: string) => void;
 }) {
   const canWrite = role !== "viewer";
@@ -350,7 +374,7 @@ export function ContactsPage({
     );
     if (parts.length === 1 && first === "new") return canWrite ? <ContactForm id={null} records={records} navigate={navigate} /> : denied;
     if (parts.length > 2 || first === undefined || !UUID.test(first)) return notFound;
-    if (parts.length === 1) return <ContactDetail id={first} records={records} canWrite={canWrite} />;
+    if (parts.length === 1) return <ContactDetail id={first} records={records} evidence={evidence} canWrite={canWrite} />;
     if (second !== "edit") return notFound;
     return canWrite ? <ContactForm id={first} records={records} navigate={navigate} /> : denied;
   }

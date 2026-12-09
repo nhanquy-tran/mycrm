@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, createRecordsApi } from "./api";
+import { createApiClient, createEvidenceApi, createRecordsApi } from "./api";
 
 const me: MeResponse = {
   user: { id: "u1", email: "ana@acme.test", displayName: "Ana" },
@@ -190,5 +190,41 @@ describe("api client", () => {
     expect(first?.[1]?.method).toBe("PATCH");
     expect(JSON.parse(String(first?.[1]?.body))).toEqual({ stageId });
     expect(JSON.parse(String(fetchFn.mock.calls[1]?.[1]?.body))).toEqual({ stageId: null });
+  });
+});
+
+describe("evidence client", () => {
+  it("EVD-58 the client maps statuses to results", async () => {
+    const evidence = {
+      value: "ana@acme.test",
+      quote: "reach me at ana@acme.test",
+      model: "m1",
+      task: "extract-contact",
+      sourceType: "message",
+      confidence: 0.9,
+      createdAt: "2026-12-01T10:00:00.000Z",
+    };
+    const id = "11111111-1111-4111-8111-111111111111";
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ value: evidence }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ value: null }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "invalid_request" }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createEvidenceApi(fetchFn);
+
+    expect(await api.value("contacts", id, "email")).toEqual({ kind: "ok", value: evidence });
+    expect(await api.value("contacts", id, "phone")).toEqual({ kind: "ok", value: null });
+    for (let i = 0; i < 4; i++) expect((await api.value("companies", id, "name")).kind).toBe("error");
+
+    expect(fetchFn.mock.calls).toHaveLength(6);
+    for (const [, init] of fetchFn.mock.calls) expect(init?.credentials).toBe("same-origin");
+    const first = new URL(String(fetchFn.mock.calls[0]?.[0]), "http://localhost");
+    expect(first.pathname).toBe("/api/evidence/value");
+    expect(first.searchParams.get("recordTable")).toBe("contacts");
+    expect(first.searchParams.get("recordId")).toBe(id);
+    expect(first.searchParams.get("field")).toBe("email");
   });
 });
