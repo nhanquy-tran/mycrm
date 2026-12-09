@@ -5,12 +5,12 @@ The evidence ledger stores every AI-written field value with the evidence that b
 ## ADDED Requirements
 
 ### Requirement: EVD-30 A field's value history is returned newest first with evidence and person edits
-`GET /records/:table/:id/fields/:field/history` SHALL return the field's AI-written values (`field_values`) and person edits (`person_edits`) merged newest first, in keyset pages on `(created_at, id)` with a `next` cursor. An entry with `kind` `ai` SHALL have `value`, `sourceType`, `sourceId`, `quote`, `model`, `task`, `confidence` (a number) and `createdAt`; an entry with `kind` `person` SHALL have `value`, `editedBy` and `createdAt` and no quote, model or confidence.
+`GET /records/:table/:id/fields/:field/history` SHALL return the field's AI-written values (`field_values`) and person edits (`person_edits`) merged newest first, in keyset pages on `(created_at, id)` with a `next` cursor and `cache-control: no-store`. An entry with `kind` `ai` SHALL have `value`, `sourceType`, `sourceId`, `quote`, `model`, `task`, `confidence` (a number) and `createdAt`; an entry with `kind` `person` SHALL have `value`, `editedBy` and `createdAt` and no quote or model.
 
 #### Scenario: EVD-30 history merges AI values and person edits newest first
-- **GIVEN** a contact with, for `email` in time order, an AI value, a person edit, then a later AI value, and one AI value for `phone`
+- **GIVEN** a contact with, for `email` in time order, an AI value, a person edit (inserted directly into `person_edits`), then a later AI value, and one AI value for `phone`
 - **WHEN** a member requests the `email` history
-- **THEN** the response is 200 with three `email` entries newest first: `ai` with its evidence and a numeric `confidence`, `person` with `editedBy` and no `quote`, `model` or `confidence`, then `ai`; and `next` null
+- **THEN** the response is 200 with three `email` entries newest first: `ai` with its evidence and a numeric `confidence`, `person` with `editedBy` and no `quote`, `model` or `confidence`, then `ai`; `next` null; and the header `cache-control: no-store`
 
 #### Scenario: EVD-30 history pages across both tables without repeats and a bad cursor answers 400
 - **GIVEN** three AI values and two person edits for `email`, interleaved in time, and `limit=2`
@@ -84,7 +84,7 @@ The panel MUST render `quote` and `value` as plain text, never as HTML.
 - **THEN** the literal text is visible and the document contains no `img` or `b` element from it
 
 ### Requirement: EVD-38 A field is keyed by its record view property name
-`field_values.field` and `person_edits.field` SHALL hold the contact or company view property name (`firstName`, `lastName`, `email`, `phone`, `title`, `name`, `domain`), the key the history route and the source popover both request; the history route MUST answer 404 for a column name such as `first_name`.
+`field_values.field` and `person_edits.field` SHALL hold the contact or company view property name (`firstName`, `lastName`, `email`, `phone`, `title`, `name`, `domain`), the key the history route and the source popover both request; the history route MUST answer 404 for a column name such as `first_name`. Writes are enforced by #118's allow-list; until it lands only #68 and this route read these keys and nothing writes person edits.
 
 #### Scenario: EVD-38 a value stored under firstName is found by that key and not by the column name
 - **GIVEN** an AI value and a person edit stored for contact R with field `firstName`
