@@ -13,25 +13,25 @@ The database SHALL have a `person_edits` table with a `workspace_id` tenant colu
 - **THEN** the table has `relrowsecurity` and `relforcerowsecurity` true, `mycrm_app` has select and insert but not update or delete, and the table is not reported as missing its audit trigger
 
 ### Requirement: EVD-21 A person's edit is stored with its editor
-`recordPersonEdit` SHALL store one edit for a record field with the new value (null allowed) and `edited_by` set from the person actor, and each insert SHALL be audited with that actor.
+`recordPersonEdit` SHALL store one edit for a record field with the new value (null allowed) and `edited_by` set from the person actor, and each insert SHALL be audited with that actor. Deleting the editor's user MUST NOT be blocked and MUST NOT remove the edit; `edited_by` SHALL become null.
 
 #### Scenario: EVD-21 a person edit is stored with the editor and audited
 - **GIVEN** a workspace A, a user U who is a person actor, a record id R and field `phone`
 - **WHEN** `recordPersonEdit` stores the value `+49 30 1234` for `(contacts, R, phone)` as U
 - **THEN** one `person_edits` row exists with that value and `edited_by` U, and one `person_edits` audit event exists with actor kind `person` and id U
 
+#### Scenario: EVD-21 deleting the editor's user keeps the edit and its lock
+- **GIVEN** a person edit `+49 30 1234` for `(contacts, R, phone)` by user U, then a later AI value for the same field
+- **WHEN** user U's `users` row is deleted and `getWinningValue` reads the field
+- **THEN** the user delete succeeds, the `person_edits` row remains with `edited_by` null, and the result is `+49 30 1234` with `source` `person` and `editedBy` null
+
 ### Requirement: EVD-22 The winning value is the person's edit, else the newest AI value
 `getWinningValue` SHALL return the newest person edit for a field if one exists, however new or confident any AI value is, otherwise the newest AI value with `source` `ai`, otherwise `null`.
 
-#### Scenario: EVD-22 a person edit wins over a later and more confident AI value
-- **GIVEN** an AI value `a@old.example` for `(contacts, R, email)`, then a person edit `a@new.example`, then a later AI value `a@ai.example` with confidence 0.99 written by `insertValue`
-- **WHEN** `getWinningValue` reads `(contacts, R, email)`
-- **THEN** it returns `a@new.example` with `source` `person`, and the later AI value is still stored in `field_values`
-
-#### Scenario: EVD-22 without a person edit the newest AI value wins and an untouched field has none
-- **GIVEN** two AI values for `(contacts, R, email)` and no values for `(contacts, R, title)`
-- **WHEN** `getWinningValue` reads both fields
-- **THEN** `email` returns the newer AI value with `source` `ai`, and `title` returns `null`
+#### Scenario: EVD-22 a person edit beats a later confident AI value, else the newest AI value wins, else none
+- **GIVEN** for `(contacts, R, email)` an AI value `a@old.example`, then a person edit `a@new.example`, then a later AI value `a@ai.example` with confidence 0.99 written by `insertValue`; for `(contacts, R, phone)` two AI values and no person edit; and no values for `(contacts, R, title)`
+- **WHEN** `getWinningValue` reads `email`, `phone` and `title`
+- **THEN** `email` returns `a@new.example` with `source` `person` and `a@ai.example` is still stored in `field_values`, `phone` returns the newer AI value with `source` `ai`, and `title` returns `null`
 
 ### Requirement: EVD-23 Only a person can replace a person's edit
 A later person edit by the same or another person SHALL replace the earlier one as the winner; AI values written after it MUST NOT.
@@ -85,3 +85,11 @@ When two person edits of one field commit concurrently, both SHALL be stored and
 - **GIVEN** a workspace A and two person actors
 - **WHEN** both call `recordPersonEdit` for the same field at the same time, then `getWinningValue` is read twice
 - **THEN** two `person_edits` rows exist and both reads return the value of the row with the greater `(created_at, id)`
+
+### Requirement: EVD-29 Deleting a record deletes its person edits
+When a contact or company row is deleted, the same transaction SHALL delete that record's `person_edits` rows through `evidence_delete_for_record()`, each delete SHALL be audited, rows of other records or workspaces MUST stay, and `mycrm_app` MUST still have no delete grant on `person_edits`.
+
+#### Scenario: EVD-29 deleting a contact deletes its person edits with an audit event
+- **GIVEN** contact R in workspace A with a person edit and an AI value, contact S in A with a person edit, and a `person_edits` row in workspace B with `record_id` R
+- **WHEN** a member of A deletes contact R as `mycrm_app` under `withWorkspace`
+- **THEN** R's `person_edits` and `field_values` rows are gone, one `person_edits` delete audit event per removed edit exists with actor kind `person`, S's and B's rows remain, and `has_table_privilege('mycrm_app', 'person_edits', 'delete')` is false

@@ -2,16 +2,16 @@
 
 ## 1. Tests first (titles start with the requirement ID)
 
-- [ ] 1.1 `apps/api/src/capabilities/evidence/person-edits.db.test.ts` (real Postgres, as `mycrm_app`): EVD-20 (table, forced RLS, grants, audit trigger), EVD-26 (isolation), EVD-27 (append-only).
-- [ ] 1.2 `apps/api/src/capabilities/evidence/field-locks.test.ts`: EVD-21 (edit stored and audited), EVD-22 (winner rules), EVD-23 (later edit replaces; AI still appended), EVD-24 (clearing locks empty), EVD-25 (input and failure rejects), EVD-28 (concurrent edits).
+- [ ] 1.1 `apps/api/src/capabilities/evidence/person-edits.db.test.ts` (real Postgres, as `mycrm_app`): EVD-20 (table, forced RLS, grants, audit trigger), EVD-26 (isolation), EVD-27 (append-only), EVD-29 (record delete removes edits), EVD-21 user-delete scenario (editor set null, edit kept).
+- [ ] 1.2 `apps/api/src/capabilities/evidence/field-locks.test.ts`: EVD-21 (edit stored and audited), EVD-22 (winner rules), EVD-23 (later edit replaces; AI still appended), EVD-24 (clearing locks empty), EVD-25 (input and failure rejects), EVD-28 (concurrent edits: two separate `mycrm_app` connections each insert in an open transaction, then both commit, so the race is deterministic and not timing-based).
 
 ## 2. Database
 
-- [ ] 2.1 `packages/db/migrations/NNNN_person_edits.sql` (next free number on main): table, `-- owner: evidence`, RLS, grants, index, audit trigger; add the isolation-harness fixture.
+- [ ] 2.1 `packages/db/migrations/NNNN_person_edits.sql` (next free number on main): table, `-- owner: evidence`, RLS, grants, index, audit trigger (`after insert or update or delete`), `edited_by ... on delete set null`, `create or replace function evidence_delete_for_record()` adding the `person_edits` delete; add the isolation-harness fixture.
 
 ## 3. Evidence capability
 
-- [ ] 3.1 Add `recordPersonEdit` and `getWinningValue` to the store, with `PersonEditInput` and `WinningValue`; export the types from `index.ts`.
+- [ ] 3.1 Add `recordPersonEdit` and `getWinningValue` to the store, with `PersonEditInput` and `WinningValue` (`editedBy: string | null`), reusing the existing `RECORD_TABLES` export; AI winner ordered by `(created_at desc, id desc)`; export the types from `index.ts`.
 
 ## 4. Finish
 

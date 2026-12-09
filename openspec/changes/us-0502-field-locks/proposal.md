@@ -1,7 +1,7 @@
 Story: US-0502
 Feature: F-05
 Implements #65
-Depends on: #64
+Depends on: #64, #96
 Touches: evidence, packages/db/migrations
 
 # Field locks: a person's edit wins and stays over later AI writes
@@ -12,7 +12,8 @@ US-0502: when a member fixes a value, the AI must never overwrite it, even when 
 
 ## What changes
 
-- Migration `packages/db/migrations/NNNN_person_edits.sql`: table `person_edits` (owner: evidence), append-only, forced RLS, ADR-0010 audit trigger. One row per person edit of a record field `(record_table, record_id, field)`, with the new value (null clears the field), the editor and the time.
+- Migration `packages/db/migrations/NNNN_person_edits.sql`: table `person_edits` (owner: evidence), append-only, forced RLS, ADR-0010 audit trigger. One row per person edit of a record field `(record_table, record_id, field)`, with the new value (null clears the field), the editor (set to null if that user is later deleted; the edit and its lock stay) and the time.
+- The same migration extends `evidence_delete_for_record()` from #96 with `create or replace` so deleting a contact or company also deletes its `person_edits` rows, audited, in the same transaction.
 - `recordPersonEdit` on the evidence store (`pgEvidenceStore`) writes one person edit. `getWinningValue` returns the value that wins for a field: the latest person edit if any exists, else the latest AI value from `field_values`, else none. A field with a person edit is locked: later AI values are still appended by `insertValue` (history stays complete) but never win.
 - No HTTP routes, no UI, no change to `field_values`.
 
@@ -26,4 +27,5 @@ US-0502: when a member fixes a value, the AI must never overwrite it, even when 
 ## Impact
 
 - New: `packages/db/migrations/NNNN_person_edits.sql`.
-- Changed: `apps/api/src/capabilities/evidence/` (store, index exports). No `app.ts` or shared index edit.
+- Changed: `apps/api/src/capabilities/evidence/` (store, index exports); `evidence_delete_for_record()` (replaced, not a new function). No `app.ts` or shared index edit.
+- Order: builds after #64 (ledger) and #96 (record-delete trigger), so this migration can replace #96's function.
