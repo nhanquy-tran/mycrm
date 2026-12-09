@@ -5,7 +5,7 @@ The `onboarding_backfills` table SHALL carry `workspace_id` and `user_id`, have 
 
 #### Scenario: ONB-20 another workspace, another user and no workspace see no backfill
 - **GIVEN** jobs for user U1 in workspace A, user U2 in workspace A, and user U3 in workspace B, connected as `mycrm_app`
-- **WHEN** acting as U1 in A it selects all rows, updates U2's and U3's `processed`, inserts a row for B, and updates its own `workspace_id`, `user_id` and `window_start`; then with no workspace set it selects all rows
+- **WHEN** acting as U1 in A it selects all rows, updates U2's and U3's `processed`, inserts a row for B, and updates its own `workspace_id`, `user_id`, `connection_id` and `window_start`; then with no workspace set it selects all rows
 - **THEN** U1 sees only its own job, both updates change 0 rows, the insert fails with SQLSTATE `42501`, the access-column updates fail with `42501`, and the unset selection returns 0 rows
 
 ### Requirement: ONB-21 Starting a backfill needs an active connection and creates one 90-day job
@@ -17,7 +17,7 @@ The `onboarding_backfills` table SHALL carry `workspace_id` and `user_id`, have 
 - **THEN** U1 gets 202 with status `running`, `processed` 0 and `percent` 0 and one row exists with `window_start` exactly 90 days before the clock; U2 gets 404 `not_connected` and has no row; the anonymous call gets 401; the last call gets 503 `unavailable`
 
 ### Requirement: ONB-22 Starting twice yields one job
-A second or concurrent start SHALL return the existing job and MUST NOT create a second row or reset its progress or `window_start`.
+A second or concurrent start for the same connection SHALL return the existing job and MUST NOT create a second row or reset its progress or `window_start`.
 
 #### Scenario: ONB-22 two concurrent starts create one job and keep progress
 - **GIVEN** a job with `processed` 40 and an active connection, and separately a user with no job
@@ -25,12 +25,12 @@ A second or concurrent start SHALL return the existing job and MUST NOT create a
 - **THEN** the first response shows `processed` 40 with the original `window_start`, and exactly one row exists for the second user, both of its responses being 202 with the same job
 
 ### Requirement: ONB-23 The progress view reports status, percent and time remaining
-`GET /onboarding/backfill` SHALL return the caller's job as `BackfillProgress`: `percent` 100 when done, otherwise processed over estimate (floor, at most 99, 0 without an estimate); `secondsRemaining` from elapsed time and rate, null when nothing is processed or done; `stalled` when running and not updated for 10 minutes. It MUST answer 401 without a session, 404 `no_backfill` without a job, 503 on a database failure.
+`GET /onboarding/backfill` SHALL return the caller's job as `BackfillProgress`: `percent` 100 when done, otherwise processed over estimate (floor, at most 99, 0 without an estimate); `secondsRemaining` from elapsed time and rate, null when nothing is processed or done; `stalled` when running and last updated more than 10 minutes before the request clock. It MUST answer 401 without a session, 404 `no_backfill` without a job, 503 on a database failure.
 
 #### Scenario: ONB-23 progress reports percent, remaining time and stalled
-- **GIVEN** a clock and jobs for three users: running with `processed` 250, estimate 1000, started 100 seconds ago, updated now; running with `processed` 1200, estimate 1000, updated 11 minutes ago; done with `processed` 80
-- **WHEN** each user gets `/onboarding/backfill`
-- **THEN** the first shows `percent` 25, `secondsRemaining` 300 and `stalled` false; the second shows `estimate` 1200, `percent` 99 and `stalled` true; the third shows `percent` 100, `secondsRemaining` null and `stalled` false
+- **GIVEN** the request clock fixed at T = `2026-01-01T12:00:00Z` and jobs for four users: (1) running, `processed` 250, estimate 1000, `started_at` T-100 s, `updated_at` T; (2) running, `processed` 1200, estimate 1000, `started_at` T-1 h, `updated_at` T-11 min; (3) running, `processed` 10, estimate 100, `started_at` T-1 h, `updated_at` exactly T-10 min; (4) done, `processed` 80, `updated_at` T-1 day
+- **WHEN** each user gets `/onboarding/backfill` at T
+- **THEN** (1) shows `percent` 25, `secondsRemaining` 300 and `stalled` false; (2) shows `estimate` 1200, `percent` 99 and `stalled` true; (3) shows `stalled` false; (4) shows `percent` 100, `secondsRemaining` null and `stalled` false
 
 #### Scenario: ONB-23 no job, no session and a database failure are refused
 - **GIVEN** a user with an active connection but no job
@@ -65,14 +65,9 @@ The job SHALL become `done` with `finished_at` set only when a page without a ne
 A Gmail list or get failure, a malformed body, or a token read or exchange failure SHALL leave that job and the queue unchanged, and MUST NOT stop other accounts in the same tick. A failure to list accounts MUST end the tick without writes and without throwing.
 
 #### Scenario: ONB-27 one failing account does not stop the others
-- **GIVEN** running jobs in workspaces A and B, where A's token exchange fails and then, in a second run, A's Gmail list returns a malformed body
+- **GIVEN** running jobs in workspaces A and B, where in a first run A's token exchange fails, in a second run A's Gmail list returns a malformed body, and in a third run the account listing rejects
 - **WHEN** the tick runs each time
-- **THEN** A's job and `capture_items` are unchanged both times, B's job advances and its mail is held, and the tick resolves without throwing
-
-#### Scenario: ONB-27 a failure to list accounts writes nothing
-- **GIVEN** a running job and the account listing rejecting
-- **WHEN** the tick runs
-- **THEN** it resolves without throwing, no Gmail or token request was made, and no row changed
+- **THEN** in the first two runs A's job and `capture_items` are unchanged while B's job advances and its mail is held; in the third run no Gmail or token request is made and no row changes; every run resolves without throwing
 
 ### Requirement: ONB-28 Missing mail fields never wedge the backfill
 A message without a `From` header SHALL be counted and not enqueued, a null subject or snippet SHALL be enqueued as null, and a message deleted since listing (`messages.get` 404) SHALL be counted and skipped.
@@ -81,3 +76,16 @@ A message without a `From` header SHALL be counted and not enqueued, a null subj
 - **GIVEN** a page of four messages: complete, no subject and no snippet, no `From`, and one whose get returns 404
 - **WHEN** the tick runs
 - **THEN** two items are held (the second with null subject and snippet), `processed` is 4 and the job is `done`
+
+### Requirement: ONB-29 Connecting Google starts the backfill, disconnecting removes it, and the connections page shows progress
+A successful Google connect callback SHALL start the backfill for the new connection, and a failing start MUST NOT fail the connect. Deleting the connection MUST delete its job in the same transaction, so a later reconnect starts a new job from zero. The page at `/settings/connections` SHALL start or read the job, poll it while running, show percent, an approximate time left and a stalled notice, and offer Google connect when there is no connection.
+
+#### Scenario: ONB-29 connect starts a job, re-consent keeps it, disconnect and reconnect start a new one
+- **GIVEN** an app built by `createApp` with the connections deps and an `afterConnect` hook calling `startBackfill`, a stub Google token endpoint, real Postgres, and signed-in user U with no connection
+- **WHEN** U completes the callback; the job's `processed` is set to 40 and U completes the callback again; U disconnects and completes the callback again; then with a hook that throws, user V completes the callback
+- **THEN** after the first callback one `running` job exists for U's connection id with `processed` 0; after the second it is the same row with `processed` 40; after the disconnect U has no job row, and after the third callback one job exists with the new connection id and `processed` 0; V's callback still redirects to `/settings/connections?connected=google` and V's connection is stored
+
+#### Scenario: ONB-29 the connections page shows progress, connect and failure states
+- **GIVEN** `Root` at `/settings/connections` with a fake onboarding client: for U `start` returns running (`processed` 250, estimate 1000, `percent` 25, `secondsRemaining` 300) and the next `get` returns done (`processed` 1000); for V `start` returns `not_connected`; for W `start` returns `unavailable`
+- **WHEN** each user opens the page and the poll interval elapses
+- **THEN** U's page calls `start` once, shows 25%, "About 5 minutes left (estimate)" and the approximate-count note, then shows "Done: 1000 messages read" and stops polling; V's page shows a "Connect Google" link to `/api/connections/google/start`; W's page shows an alert with a Retry button, and Retry calls `start` again
