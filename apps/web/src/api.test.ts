@@ -3,12 +3,36 @@ import type { MeResponse } from "@mycrm/shared";
 import {
   createApiClient,
   createAutonomyApi,
+  createBriefApi,
   createConnectionsApi,
   createEvidenceApi,
   createFactsApi,
   createMergeSuggestionsApi,
   createRecordsApi,
 } from "./api";
+
+describe("brief client", () => {
+  it("BRF-13 statuses map to results", async () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    const good = { generatedAt: "2026-12-09T08:00:00.000Z", truncated: false, tasks: [], atRisk: [] };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(good))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(json({ generatedAt: good.generatedAt, truncated: false, tasks: [] }))
+      .mockResolvedValueOnce(json({ ...good, truncated: "yes" }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const api = createBriefApi(fetchFn);
+    expect(await api.get()).toEqual({ kind: "ok", value: good });
+    expect(await api.get()).toEqual({ kind: "unauthenticated" });
+    expect(await api.get()).toEqual({ kind: "unavailable" });
+    expect(await api.get()).toEqual({ kind: "unavailable" });
+    expect(await api.get()).toEqual({ kind: "unavailable" });
+    expect(await api.get()).toEqual({ kind: "unavailable" });
+    expect(fetchFn).toHaveBeenCalledWith("/api/briefs/today", expect.objectContaining({ credentials: "same-origin" }));
+  });
+});
 
 const me: MeResponse = {
   user: { id: "u1", email: "ana@acme.test", displayName: "Ana" },

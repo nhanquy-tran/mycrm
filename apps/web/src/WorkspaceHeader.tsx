@@ -20,6 +20,7 @@ export function WorkspaceHeader({ me, onSignOut }: { me: MeResponse; onSignOut: 
         <span className="muted">
           {me.user.displayName ?? me.user.email} · {ROLE_LABELS[me.role]}
         </span>
+        <a href="/">Brief</a>
         <a href="/contacts">Contacts</a>
         <a href="/companies">Companies</a>
         <a href="/deals">Deals</a>
