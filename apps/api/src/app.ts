@@ -26,6 +26,7 @@ import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
 import { decisionsRoutes } from "./capabilities/decisions";
 import { customisationRoutes } from "./capabilities/customisation";
+import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -39,6 +40,7 @@ export type Deps = {
   connections?: ConnectionDeps;
   aiSettings?: AiSettingsDeps;
   onboarding?: OnboardingDeps;
+  briefs?: BriefDeps;
   captureExclusions?: ExclusionStore;
   routes?: (app: Hono<AppEnv>) => void;
 };
@@ -76,6 +78,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
       app.route("/", backfillRoutes(deps.onboarding));
       app.route("/", firstValueRoutes(deps.onboarding));
     }
+    if (deps.briefs) app.route("/", briefRoutes(deps.briefs));
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
