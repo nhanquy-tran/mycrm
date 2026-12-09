@@ -22,6 +22,7 @@ import { aiSettingsRoutes, type AiSettingsDeps } from "./capabilities/ai-setting
 import { onboardingRoutes, type OnboardingDeps } from "./capabilities/onboarding";
 import { exclusionRoutes, pgExclusionStore, type ExclusionStore } from "./capabilities/capture";
 import { recordsRoutes } from "./capabilities/records";
+import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
 
 export type AppEnv = { Variables: { session: SessionContext } };
@@ -71,6 +72,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.onboarding) app.route("/", onboardingRoutes(deps.onboarding));
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool)));
     app.route("/", recordsRoutes(deps.workspaces.pool));
+    app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));
   }
   deps.routes?.(app);
