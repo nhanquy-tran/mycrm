@@ -8,6 +8,14 @@ export function overallStatus(checks: HealthStatus["checks"]): HealthStatus["sta
 
 export type WorkspaceRole = "admin" | "member" | "viewer";
 
+export type InvitationView = {
+  id: string;
+  email: string;
+  role: WorkspaceRole;
+  createdAt: string;
+  expiresAt: string;
+};
+
 export type MeResponse = {
   user: { id: string; email: string; displayName: string | null };
   workspace: { id: string; name: string };

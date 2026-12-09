@@ -35,6 +35,8 @@ export function verifySignedValue(signed: string, secret: string): string | null
 
 export const hashToken = (token: string, secret: string): string => mac(secret, "session", token).digest("hex");
 
+export const hashInviteToken = (token: string, secret: string): string => mac(secret, "invite", token).digest("hex");
+
 export function clearedCookie(config: SessionConfig): string {
   const parts = [`${SESSION_COOKIE}=`, "Path=/", "Max-Age=0", "HttpOnly", "SameSite=Lax"];
   if (config.secureCookie) parts.push("Secure");

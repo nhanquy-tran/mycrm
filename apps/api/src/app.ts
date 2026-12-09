@@ -5,6 +5,7 @@ import {
   assertRoleDeclarations,
   sessionAndRole,
   googleRoutes,
+  invitationRoutes,
   workspaceRoutes,
   type GoogleDeps,
   type SessionConfig,
@@ -34,6 +35,14 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   });
   if (deps.workspaces) {
     app.route("/", workspaceRoutes(deps.workspaces.pool, deps.workspaces.session));
+    app.route(
+      "/",
+      invitationRoutes(
+        deps.workspaces.pool,
+        deps.workspaces.session,
+        deps.google?.config?.publicUrl ?? process.env.PUBLIC_URL ?? "",
+      ),
+    );
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google));
   }
   deps.routes?.(app);
