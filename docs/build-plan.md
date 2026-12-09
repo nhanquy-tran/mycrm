@@ -51,7 +51,7 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 | # | Upgrade | Needed by | Owner of the work | Status |
 |---|---|---|---|---|
 | U1 | Per-risk build model (`models.build_high` for risk:high on Claude via `CLAUDE_CODE_OAUTH_TOKEN`, already supported since v1.4.0; DeepSeek for normal); `max_parallel` up to 10; re-queue after a subscription-limit failure | Day 1 | AI Factory session | waiting for owner OK to release |
-| U2 | `node-postgres` stack pack: SQL migration checks (numbered, applied never changed, destructive SQL needs `migration-approved`), workspace_id + RLS check within the same migration file with an explicit waiver comment, service Postgres in CI, platform notes | Day 1 (first) | AI Factory session | waiting for owner OK to release |
+| U2 | `node-postgres` stack pack: SQL migration checks (numbered, applied never changed, destructive SQL needs `migration-approved`), workspace_id + RLS check within the same migration file with an explicit waiver comment, service Postgres in CI, platform notes | Day 1 (first) | AI Factory session | done: ai-factory v1.9.0, adopted 2026-12-09 |
 | U3 | Module and contract gates: import boundaries with ESLint `no-restricted-imports` (no new dependency); one owner module per table; OpenAPI contract as the single API source; lane lock per capability; rebase and recheck once at the gate before merge (private personal repos have no GitHub merge queue) | Day 2 | AI Factory session | waiting for owner OK to release |
 | U4 | Spec waves from a product map, one wave (the next 1-2 days) at a time, never all items up front | Day 0 | Lead, by hand; factory later | in progress (manual) |
 | U5 | Product check: Docker Compose preview, Playwright smoke, screenshots on the PR; on risk:high and UI-touching PRs and nightly on main (5-10 min each) | Day 2 | AI Factory session | waiting for owner OK to release |
@@ -65,8 +65,8 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 | O1 | Decisions: private repo, TypeScript + Postgres, local Docker demo, BSL 1.1 | owner | done 2026-12-09 |
 | O1b | Tell the AI Factory session it may build and release U1-U6 in nhanquy-tran/ai-factory, and whether a personal Claude subscription token may run unattended in Actions for 5 days | owner | open |
 | O2 | `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R nhanquy-tran/mycrm` (value from `claude setup-token`) | owner | open |
-| O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | open |
-| O4 | `gh secret set CLAUDE_API_KEY -R nhanquy-tran/mycrm` as fallback (cap $80) | owner | open |
+| O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | done 2026-12-09 |
+| O4 | `gh secret set CLAUDE_API_KEY -R nhanquy-tran/mycrm` as fallback (cap $80) | owner | done 2026-12-09 |
 | O5 | `gh secret set FACTORY_TOKEN -R nhanquy-tran/mycrm` (PAT with repo and workflow scopes) so bot PRs run CI | owner | open |
 | O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only | owner | open, needed by day 1 afternoon |
 | O7 | A test mailbox with realistic sales mail for the day-5 walk-through | owner | open, needed by day 5 |
@@ -136,5 +136,6 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 
 ## 11. Log
 
+- 2026-12-09: U2 released (ai-factory v1.9.0, node-postgres pack plus the first-adoption fix); mycrm adopts `packs: [node-postgres]`. Wave-1 issues #2-#18 created.
 - 2026-12-09: AI Factory session reviewed U1-U6: agreed design changes above (U1 smaller since OAuth builds exist; no merge queue on personal repos; waves not bulk issues; U5 selective). It needs the owner's OK to cut releases in the public ai-factory repo.
 - 2026-12-09: Owner approved the build (private, TypeScript + Postgres, local Docker, BSL). Repo created; skeleton with health endpoints, migrations runner, CI and Docker stack; feature map, ADR-0001 to 0008, traceability model and this plan written. Upgrade brief sent to the AI Factory session.

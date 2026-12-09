@@ -1,7 +1,7 @@
 # AI factory settings for mycrm. Every key is optional; docs: https://github.com/nhanquy-tran/ai-factory/blob/main/docs/adopting.md
 factory: v1
 name: mycrm
-packs: []                        # node-postgres pack once upgrade U2 lands (docs/build-plan.md section 5)
+packs: [node-postgres]
 mode: light
 commands:
   check: "npm run check:ci"
@@ -28,3 +28,4 @@ models:
 # Off until the pilot build passes; then max_parallel rises with upgrade U1.
 scheduler: { enabled: false, max_parallel: 3, web_lanes: 2, min_queue: 5 }
 dashboard: { colour: "#0a2540" }
+postgres: { tenant_column: workspace_id }
