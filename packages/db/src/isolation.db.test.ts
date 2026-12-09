@@ -387,6 +387,28 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  transcripts: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into transcripts (workspace_id, title, format, skipped_count) values ($1, 'Isolation meeting', 'vtt', 0) returning id",
+      [workspaceId],
+    );
+    return r.rows[0]?.id;
+  },
+  transcript_segments: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const t = await c.query<{ id: string }>(
+      "insert into transcripts (workspace_id, title, format, skipped_count) values ($1, 'Isolation meeting', 'vtt', 0) returning id",
+      [workspaceId],
+    );
+    const r = await c.query<{ id: string }>(
+      "insert into transcript_segments (workspace_id, transcript_id, position, speaker, start_seconds, text) values ($1, $2, 0, 'Ana', 0, 'Hello') returning id",
+      [workspaceId, t.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   playbook_versions: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
