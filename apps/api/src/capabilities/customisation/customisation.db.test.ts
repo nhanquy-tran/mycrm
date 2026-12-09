@@ -101,7 +101,7 @@ describe.skipIf(!enabled)("customisation tables (database)", () => {
     const ids: Record<string, string[]> = { contacts: [], companies: [], deals: [] };
     const sql: Record<string, string> = {
       contacts: "insert into contacts (workspace_id, first_name) values ($1, 'Ada') returning id",
-      companies: "insert into companies (workspace_id, name) values ($1, 'Acme') returning id",
+      companies: "insert into companies (workspace_id, name) values ($1, 'Acme ' || gen_random_uuid()::text) returning id",
       deals: "insert into deals (workspace_id, name) values ($1, 'Big deal') returning id",
     };
     for (const object of Object.keys(ids)) {
@@ -114,9 +114,14 @@ describe.skipIf(!enabled)("customisation tables (database)", () => {
     }
     expect(await remaining(ws)).toHaveLength(6);
 
-    await withWorkspace(pool, ws, async (c) => {
-      for (const object of Object.keys(ids)) await c.query(`delete from ${object} where id = $1`, [ids[object]?.[0]]);
-    });
+    await withWorkspace(
+      pool,
+      ws,
+      async (c) => {
+        for (const object of Object.keys(ids)) await c.query(`delete from ${object} where id = $1`, [ids[object]?.[0]]);
+      },
+      { kind: "person", id: user },
+    );
 
     const left = (await remaining(ws)).sort();
     const kept = Object.values(ids).map((list) => list[1] ?? "").sort();

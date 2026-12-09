@@ -1,5 +1,6 @@
 import type pg from "pg";
 import type { ContactView } from "@mycrm/shared";
+import { moveCustomValues } from "../customisation";
 import { CONTACT_COLUMNS, contactView, type Row } from "./helpers";
 
 type Queryable = Pick<pg.PoolClient, "query">;
@@ -135,6 +136,7 @@ export function recordsWriter(client: Queryable) {
       for (const l of CONTACT_LINKS) {
         await client.query(`update ${l.table} set ${l.column} = $1 where ${l.column} = $2`, [keepId, dropId]);
       }
+      await moveCustomValues(client, "contacts", dropId, keepId);
       await client.query("delete from contacts where id = $1", [dropId]);
     },
     async fillCompanyDomain(id: string, domain: string): Promise<void> {

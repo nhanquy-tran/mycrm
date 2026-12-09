@@ -85,7 +85,7 @@ describe.skipIf(!enabled)("custom values on contact merge (database)", () => {
     await set(plan, drop, "basic");
     await set(seats, drop, "12");
 
-    await withWorkspace(pool, ws, (c) => recordsWriter(c).mergeContacts(keep, drop));
+    await withWorkspace(pool, ws, (c) => recordsWriter(c).mergeContacts(keep, drop), { kind: "person", id: member });
 
     expect(await values(keep)).toEqual({ plan: "pro", seats: "12" });
     const named = await pool.query("select 1 from custom_field_values where workspace_id = $1 and record_id = $2", [ws, drop]);
@@ -102,7 +102,9 @@ describe.skipIf(!enabled)("custom values on contact merge (database)", () => {
     await set(seats, drop2, "3");
     mocked.fail = true;
     try {
-      await expect(withWorkspace(pool, ws, (c) => recordsWriter(c).mergeContacts(keep2, drop2))).rejects.toThrow();
+      await expect(
+        withWorkspace(pool, ws, (c) => recordsWriter(c).mergeContacts(keep2, drop2), { kind: "person", id: member }),
+      ).rejects.toThrow();
     } finally {
       mocked.fail = false;
     }
