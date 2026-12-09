@@ -1,0 +1,18 @@
+# Tasks
+
+## 1. Tests first (titles start with the requirement ID)
+
+- [ ] 1.1 `apps/api/src/capabilities/evidence/person-edits.db.test.ts` (real Postgres, as `mycrm_app`): EVD-20 (table, forced RLS, grants, audit trigger), EVD-26 (isolation), EVD-27 (append-only).
+- [ ] 1.2 `apps/api/src/capabilities/evidence/field-locks.test.ts`: EVD-21 (edit stored and audited), EVD-22 (winner rules), EVD-23 (later edit replaces; AI still appended), EVD-24 (clearing locks empty), EVD-25 (input and failure rejects), EVD-28 (concurrent edits).
+
+## 2. Database
+
+- [ ] 2.1 `packages/db/migrations/NNNN_person_edits.sql` (next free number on main): table, `-- owner: evidence`, RLS, grants, index, audit trigger; add the isolation-harness fixture.
+
+## 3. Evidence capability
+
+- [ ] 3.1 Add `recordPersonEdit` and `getWinningValue` to the store, with `PersonEditInput` and `WinningValue`; export the types from `index.ts`.
+
+## 4. Finish
+
+- [ ] 4.1 Run `npm run check` and fix all failures.

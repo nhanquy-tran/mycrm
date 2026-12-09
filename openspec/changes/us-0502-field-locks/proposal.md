@@ -1,0 +1,29 @@
+Story: US-0502
+Feature: F-05
+Implements #65
+Depends on: #64
+Touches: evidence, packages/db/migrations
+
+# Field locks: a person's edit wins and stays over later AI writes
+
+## Why
+
+US-0502: when a member fixes a value, the AI must never overwrite it, even when new mail arrives (ADR-0004: a person's edit always wins until a person changes it). The ledger from #64 holds AI values only, so nothing records a person's edit or decides which value wins. This change adds the person-edit record and the winning-value read.
+
+## What changes
+
+- Migration `packages/db/migrations/NNNN_person_edits.sql`: table `person_edits` (owner: evidence), append-only, forced RLS, ADR-0010 audit trigger. One row per person edit of a record field `(record_table, record_id, field)`, with the new value (null clears the field), the editor and the time.
+- `recordPersonEdit` on the evidence store (`pgEvidenceStore`) writes one person edit. `getWinningValue` returns the value that wins for a field: the latest person edit if any exists, else the latest AI value from `field_values`, else none. A field with a person edit is locked: later AI values are still appended by `insertValue` (history stays complete) but never win.
+- No HTTP routes, no UI, no change to `field_values`.
+
+## Out of scope
+
+- Routes or pages for editing, and the role check (viewer cannot edit) that guards them: the route item that calls `recordPersonEdit` does it.
+- Full history view (US-0503) and the low-confidence review inbox (US-0504).
+- Unlocking: a person edit is replaced only by another person edit; there is no "release lock" action.
+- Writing the winning value into record columns: records (US-0601) read it later.
+
+## Impact
+
+- New: `packages/db/migrations/NNNN_person_edits.sql`.
+- Changed: `apps/api/src/capabilities/evidence/` (store, index exports). No `app.ts` or shared index edit.
