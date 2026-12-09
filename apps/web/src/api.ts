@@ -3,8 +3,11 @@ import type {
   AuditEventView,
   CompanyView,
   ContactView,
+  DealView,
   InvitationView,
   MeResponse,
+  PipelineStageView,
+  TaskView,
   WorkspaceRole,
 } from "@mycrm/shared";
 
@@ -19,6 +22,21 @@ export type ContactInput = {
   companyId?: string | null;
 };
 export type CompanyInput = { name?: string; domain?: string | null };
+export type DealInput = {
+  name?: string;
+  amount?: string | null;
+  stageId?: string | null;
+  companyId?: string | null;
+  contactId?: string | null;
+};
+export type TaskInput = {
+  title?: string;
+  dueAt?: string | null;
+  completedAt?: string | null;
+  dealId?: string | null;
+  contactId?: string | null;
+  companyId?: string | null;
+};
 
 export type RecordsApi = {
   listContacts: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<ContactView>>>;
@@ -29,12 +47,21 @@ export type RecordsApi = {
   getCompany: (id: string) => Promise<RecordsResult<CompanyView>>;
   createCompany: (input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
   updateCompany: (id: string, input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
+  listPipelineStages: () => Promise<RecordsResult<RecordsPage<PipelineStageView>>>;
+  listDeals: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<DealView>>>;
+  getDeal: (id: string) => Promise<RecordsResult<DealView>>;
+  createDeal: (input: DealInput) => Promise<RecordsResult<DealView>>;
+  updateDeal: (id: string, input: DealInput) => Promise<RecordsResult<DealView>>;
+  listTasks: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<TaskView>>>;
+  getTask: (id: string) => Promise<RecordsResult<TaskView>>;
+  createTask: (input: TaskInput) => Promise<RecordsResult<TaskView>>;
+  updateTask: (id: string, input: TaskInput) => Promise<RecordsResult<TaskView>>;
 };
 
 const RECORDS_ERRORS: Record<number, string> = {
   400: "Check the fields and try again.",
   403: "Your role can't change records.",
-  409: "A company with this name already exists.",
+  409: "A record with this name already exists.",
   503: "mycrm is unavailable right now. Please try again shortly.",
 };
 
@@ -61,19 +88,29 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const list = <T>(table: "contacts" | "companies", cursor: string | null | undefined) =>
-    call<RecordsPage<T>>(
-      `/api/records/${table}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+  const list = <T>(
+    table: "contacts" | "companies" | "deals" | "tasks" | "pipeline-stages",
+    cursor: string | null | undefined,
+    limit?: number,
+  ) => {
+    const key = table === "pipeline-stages" ? "stages" : table;
+    const query = [
+      limit === undefined ? null : `limit=${limit}`,
+      cursor ? `cursor=${encodeURIComponent(cursor)}` : null,
+    ].filter((q): q is string => q !== null);
+    return call<RecordsPage<T>>(
+      `/api/records/${table}${query.length > 0 ? `?${query.join("&")}` : ""}`,
       {},
       [200],
       (body) => {
         const b = body as Record<string, unknown>;
-        const items = b[table];
+        const items = b[key];
         if (!Array.isArray(items)) throw new Error("bad page");
         return { items: items as T[], next: typeof b.next === "string" ? b.next : null };
       },
     );
-  const one = <T>(path: string, init: RequestInit, ok: number[]) => call<T>(path, init, ok, (body) => body as T);
+  };
+  const one =<T>(path: string, init: RequestInit, ok: number[]) => call<T>(path, init, ok, (body) => body as T);
   const url = (table: string, id?: string) => `/api/records/${table}${id === undefined ? "" : `/${encodeURIComponent(id)}`}`;
   return {
     listContacts: (cursor) => list<ContactView>("contacts", cursor),
@@ -84,6 +121,15 @@ export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...a
     getCompany: (id) => one<CompanyView>(url("companies", id), {}, [200]),
     createCompany: (input) => one<CompanyView>(url("companies"), send("POST", input), [201]),
     updateCompany: (id, input) => one<CompanyView>(url("companies", id), send("PATCH", input), [200]),
+    listPipelineStages: () => list<PipelineStageView>("pipeline-stages", null, 100),
+    listDeals: (cursor) => list<DealView>("deals", cursor),
+    getDeal: (id) => one<DealView>(url("deals", id), {}, [200]),
+    createDeal: (input) => one<DealView>(url("deals"), send("POST", input), [201]),
+    updateDeal: (id, input) => one<DealView>(url("deals", id), send("PATCH", input), [200]),
+    listTasks: (cursor) => list<TaskView>("tasks", cursor),
+    getTask: (id) => one<TaskView>(url("tasks", id), {}, [200]),
+    createTask: (input) => one<TaskView>(url("tasks"), send("POST", input), [201]),
+    updateTask: (id, input) => one<TaskView>(url("tasks", id), send("PATCH", input), [200]),
   };
 }
 
