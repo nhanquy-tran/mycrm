@@ -21,6 +21,9 @@ export type Deps = {
 };
 
 export function createApp(deps: Deps): Hono<AppEnv> {
+  if (deps.routes && !deps.workspaces) {
+    throw new Error("createApp: routes need workspaces (session and role middleware)");
+  }
   const app = new Hono<AppEnv>();
   if (deps.workspaces) app.use("*", sessionAndRole(deps.workspaces.pool, deps.workspaces.session));
   app.get("/healthz", (c) => c.json({ status: "ok" }));

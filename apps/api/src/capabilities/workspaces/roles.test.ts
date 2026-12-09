@@ -100,6 +100,14 @@ describe("role checks (unit)", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it("WSP-53 createApp refuses routes without the session and role middleware", () => {
+    const handler = vi.fn((c) => c.json({ ok: true }));
+    expect(() => createApp({ dbReady: async () => true, routes: (a) => a.get("/widgets", handler) })).toThrow(
+      /routes need workspaces/,
+    );
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("WSP-54 the allowlist holds exactly the reviewed routes", () => {
     expect([...PUBLIC_ROUTES].sort()).toEqual(
       [
