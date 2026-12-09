@@ -1,4 +1,4 @@
-Depends on: #173, #168, #126, #199
+Depends on: #173, #168, #169, #126, #199
 Touches: memory, evidence, entity-resolution, capture, apps/api/src/capabilities/memory/index.ts, apps/api/src/capabilities/evidence/store.ts, apps/api/src/capabilities/entity-resolution/captured.ts, apps/api/src/capabilities/capture/reader.ts, apps/worker/src/main.ts
 
 Story: US-0801
@@ -14,18 +14,20 @@ US-0801 wants facts about people and deals kept with the time they were true. Th
 
 ## What changes
 
-- Router task `memory.extract` (small tier, non-essential, autonomy `internal_write`, data classes `mail_metadata` and `mail_body`), declared in `memory/tasks.ts` with its egress purpose. Input is subject and snippet only, wrapped as data by the router.
-- `extractMailFacts` (exported by `memory`): runs the task, validates and filters the output, writes each fact with `assertFact` (source `ai`), after `admit` for `internal_write`.
-- Evidence for a fact is a `field_values` row on the resolved contact with field `fact:<predicate>`; `insertValue` in `evidence` accepts that field form besides `RECORD_FIELDS` (EVD-71 modified).
+- Router task `memory.extract` (small tier, non-essential, autonomy `internal_write`, data classes `mail_metadata` and `mail_body`), declared in `memory/tasks.ts` with its egress purpose. Input is subject and snippet only, passed as the task's data input, which the router wraps as data (AIR-06).
+- `extractMailFacts` (exported by `memory`): runs the task, validates and filters the output, then in one transaction asks `admit` for `internal_write`: `run` writes each fact with `assertFact` (source `ai`) and its evidence, `propose` stores one proposal through the decisions proposal insert (#169) and writes no fact, `refuse` writes nothing.
+- Evidence for a fact is a `field_values` row on the resolved contact with field `fact:<predicate>`. In `evidence`, `insertValue` accepts that field form besides `RECORD_FIELDS`, and the transaction form gains `findValue` to reuse a row on retry (EVD-71 modified). Every other evidence method keeps rejecting it.
 - `resolveReleasedItem` calls `extractMailFacts` after `resolveParticipant` for the same item and passes the item's `received_at` as `valid_from`; the capture reader returns that time. The worker passes the router.
-- `ExtractionUnavailableError` (new, exported by `memory`) for transient failures, so the capture store's existing retry applies.
+- `ExtractionUnavailableError` (new, exported by `memory`) for transient failures, so the capture store's existing retry applies. A closed budget or a refused admission skips extraction and lets the item resolve, so neither causes a model call per item per sweep.
 - Tests use the recorded fake provider; no network.
 
 ## Out of scope
 
 - Facts about companies or deals (subject is the resolved sender contact only); calendar events and transcripts.
 - A review queue for low-confidence facts (they are dropped); a facts panel (US-0802); corrections as facts (US-0803).
-- Backfilling facts for already resolved items; re-extracting when a prompt changes.
+- The approval handler for fact proposals (see design, "Lead decisions"): until it exists, approving one answers #169's no-handler error and it stays pending.
+- The injection guard (#217): random delimiters, declared actions and `refused_injection` live in the router and come with that item.
+- Backfilling facts for already resolved or skipped items; re-extracting when a prompt changes.
 - Editing `docs/` (see `NOTES.md`).
 
 ## Impact
