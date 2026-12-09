@@ -11,6 +11,8 @@ export const PUBLIC_ROUTES: readonly string[] = [
   "GET /auth/google/start",
   "GET /auth/google/callback",
   "POST /auth/sign-out",
+  "POST /mcp",
+  "GET /mcp",
 ];
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

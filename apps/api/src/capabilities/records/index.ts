@@ -8,6 +8,8 @@ export { listBriefSignals } from "./brief-signals";
 export { getDealFollowUpContext } from "./followup-context";
 export type { DealFollowUpContext } from "./followup-context";
 export { searchRecords } from "./search";
+export { getRecord, hasSource } from "./get";
+export type { RecordType } from "./get";
 export { listTotalDeals } from "./total";
 export type { TotalDeals } from "./total";
 export type { BriefDealSignal, BriefSignals } from "./brief-signals";

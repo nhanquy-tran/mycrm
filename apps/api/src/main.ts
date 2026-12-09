@@ -66,6 +66,7 @@ const ai = createPlatformRouter({ inWorkspace: aiUsage.inWorkspace, env: process
 const onboarding = { pool, ai };
 const briefs = { pool, ai };
 const ask = { pool, ai };
+const mcp = { pool, session, ai };
 const memory = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
@@ -101,6 +102,7 @@ serve({
     connections,
     agentTokens,
     apiV1,
+    mcp,
     aiSettings,
     onboarding,
     briefs,

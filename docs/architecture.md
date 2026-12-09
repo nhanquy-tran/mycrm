@@ -69,6 +69,8 @@ Rules, enforced by the factory gates (node-postgres pack, `modules` in `.factory
 3. **One admission function** (ADR-0005, planned in F-07): every action by a person, the AI or an agent is checked for workspace, role, token scopes and autonomy level in one place.
 4. **One AI router** (ADR-0007): no model SDK or model host is called outside `packages/ai`; a lint rule enforces it.
 
+The MCP server (`agent-surface`, #192) is stateless JSON-RPC over streamable HTTP at `POST /mcp`; every tool call signs in with an agent token and goes through the admission function.
+
 ### Data and isolation
 
 ```mermaid
