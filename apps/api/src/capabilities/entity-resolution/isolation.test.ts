@@ -33,4 +33,13 @@ describe.skipIf(!enabled)("entity resolution isolation", () => {
     expect(seenByA.every((r) => r.workspace_id === a)).toBe(true);
     expect(await asApp(null)).toHaveLength(0);
   });
+
+  it("ENT-09 an identity cannot link to a contact in another workspace", async () => {
+    const a = await kit.newWorkspace();
+    const b = await kit.newWorkspace();
+    const rb = await pgEntityResolver(kit.pool()).resolveParticipant({ workspaceId: b, address: "ana@acme.com", displayName: null, signature: null });
+    await expect(
+      kit.pool().query("insert into entity_identities (workspace_id, kind, value, contact_id) values ($1, 'email', 'x@acme.com', $2)", [a, rb.contactId]),
+    ).rejects.toThrow(/foreign key/i);
+  });
 });
