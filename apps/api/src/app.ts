@@ -1,7 +1,12 @@
 import { Hono } from "hono";
+import type pg from "pg";
 import { overallStatus, type HealthStatus } from "@mycrm/shared";
+import { workspaceRoutes, type SessionConfig } from "./capabilities/workspaces";
 
-export type Deps = { dbReady: () => Promise<boolean> };
+export type Deps = {
+  dbReady: () => Promise<boolean>;
+  workspaces?: { pool: pg.Pool; session: SessionConfig };
+};
 
 export function createApp(deps: Deps): Hono {
   const app = new Hono();
@@ -11,5 +16,6 @@ export function createApp(deps: Deps): Hono {
     const body: HealthStatus = { status: overallStatus(checks), checks };
     return c.json(body, body.status === "ok" ? 200 : 503);
   });
+  if (deps.workspaces) app.route("/", workspaceRoutes(deps.workspaces.pool, deps.workspaces.session));
   return app;
 }
