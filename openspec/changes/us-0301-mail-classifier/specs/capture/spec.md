@@ -47,9 +47,25 @@ A held item whose `kind` is `personal` or `internal` SHALL be skipped by `proces
 ## MODIFIED Requirements
 
 ### Requirement: CAP-04 An item is released only when both checks pass
-`processHeldItem` SHALL run `check-sender`, `check-thread` and `classify-mail` for a held item and set its status to `released` with a `released_at`, both verdicts `allow` and `kind` `business` only when both checks return `allow` and `classify-mail` returns `business`.
+`processHeldItem` SHALL run `check-sender`, `check-thread` and `classify-mail` for a held item and set its status to `released` with a `released_at`, both verdicts `allow` and `kind` `business` only when both checks return `allow` and `classify-mail` returns `business`. The database MUST reject a `released` row whose `kind` is not `business`.
 
 #### Scenario: CAP-04 both checks allow releases the item
 - **GIVEN** a held item in workspace A and a router whose `check-sender` and `check-thread` return `allow` and whose `classify-mail` returns `business`
 - **WHEN** `processHeldItem` runs for the item
-- **THEN** the row has status `released`, `released_at` set, `sender_verdict` and `thread_verdict` both `allow`, `kind` `business`, and the provider received the sender call, then the thread call, then the classify call in order
+- **THEN** the row has status `released`, `released_at` set, `sender_verdict` and `thread_verdict` both `allow`, `kind` `business`, and the provider received the sender call, then the thread call, then the classify call in order; and an update setting another held item to `released` with `kind` null fails with SQLSTATE `23514`
+
+### Requirement: CAP-07 A held item can be retried later
+A held item whose `kind` is null SHALL stay eligible for `processHeldItem` and MUST be releasable on a later run when both checks return `allow` and `classify-mail` returns `business`, without creating a second queue row and without keeping a stale `held_reason`.
+
+#### Scenario: CAP-07 an item held by an outage is released when the provider recovers
+- **GIVEN** an item held by a `provider_error`, then a router that returns `allow` for both checks and `business` for `classify-mail`
+- **WHEN** `processHeldItem` runs again for the item
+- **THEN** the item becomes `released` with both verdicts `allow`, `kind` `business` and no `held_reason`, and there is still exactly one row for the source id
+
+### Requirement: CAP-09 A mail with no subject or snippet can still be released
+`processHeldItem` SHALL pass an empty string to `check-thread` and `classify-mail` for a null `subject` or `snippet`, and both input validators MUST accept empty strings, so a mail without a subject or snippet is classified rather than held forever.
+
+#### Scenario: CAP-09 a held item with null subject and snippet is released when both checks allow
+- **GIVEN** a held item in workspace A with `subject` and `snippet` both null, and a router whose `check-sender` and `check-thread` both return `allow` and whose `classify-mail` returns `business`
+- **WHEN** `processHeldItem` runs for the item
+- **THEN** the thread call and the classify call both received `subject` `""` and `snippet` `""`, and the row has status `released` with both verdicts `allow`, `kind` `business` and no `held_reason`
