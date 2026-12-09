@@ -15,6 +15,16 @@ export type CaptureStore = {
   insertHeldItem(workspaceId: string, item: CaptureItemInput): Promise<void>;
   processHeldItem(workspaceId: string, sourceId: string): Promise<void>;
   listHeldSourceIds(workspaceId: string, limit: number): Promise<string[]>;
+  resolveItem(workspaceId: string, sourceId: string): Promise<void>;
+  resolvePendingItems(workspaceId: string, limit: number): Promise<void>;
+};
+
+export type ItemResolver = (workspaceId: string, itemId: string) => Promise<void>;
+
+export type CaptureStoreOptions = {
+  resolver?: ItemResolver;
+  isPermanent?: (err: unknown) => boolean;
+  backoffMs?: number[];
 };
 
 const SYSTEM: Actor = { kind: "system", id: null };
@@ -27,7 +37,7 @@ export const insertHeldItemRow = (c: pg.PoolClient, workspaceId: string, item: C
     [workspaceId, item.sourceId, item.sender, item.subject, item.snippet],
   );
 
-export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
+export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, _options: CaptureStoreOptions = {}): CaptureStore {
   const hold = (workspaceId: string, sourceId: string, senderVerdict: string | null, threadVerdict: string | null, reason: string) =>
     withWorkspace(
       pool,
@@ -42,6 +52,14 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
     ).then(() => undefined);
 
   return {
+    resolveItem() {
+      return Promise.reject(new Error("not implemented"));
+    },
+
+    resolvePendingItems() {
+      return Promise.reject(new Error("not implemented"));
+    },
+
     async insertHeldItem(workspaceId, item) {
       await withWorkspace(pool, workspaceId, (c) => insertHeldItemRow(c, workspaceId, item), SYSTEM);
     },
