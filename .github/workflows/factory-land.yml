@@ -1,0 +1,30 @@
+name: "Factory 11: auto-land"
+
+# Opt-in (features.auto_land): merges factory build PRs whose checks and AI review are green and that carry no
+# hold label. Needs the FACTORY_TOKEN secret.
+on:
+  workflow_run:
+    workflows: ["Factory 4: AI review"]
+    types: [completed]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: factory-land
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+  actions: read
+
+jobs:
+  land:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    uses: nhanquy-tran/ai-factory/.github/workflows/land.yml@v1
+    with:
+      factory_ref: v1
+    secrets: inherit

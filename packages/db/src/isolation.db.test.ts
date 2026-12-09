@@ -50,6 +50,16 @@ const fixtures: IsolationFixtures = {
     );
     return workspaceId;
   },
+  ai_egress_log: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into ai_egress_log (workspace_id, call_id, task, purpose, autonomy_class, data_classes, provider, endpoint_host, model, tier_requested, tier_used, actor_kind)
+       values ($1, $2, 'summarize', 'isolation fixture', 'suggest', array['note'], 'provider-x', 'host.test', 'model-x', 'small', 'small', 'system') returning id`,
+      [workspaceId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(
