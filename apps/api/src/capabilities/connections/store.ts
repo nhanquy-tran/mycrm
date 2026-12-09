@@ -77,14 +77,8 @@ export function createConnectionStore(pool: pg.Pool): ConnectionStore {
       );
       return r.rows.map(toStored);
     },
-    async remove(who) {
-      const r = await inUser(pool, who, person(who), (c) =>
-        c.query("delete from mailbox_connections where workspace_id = $1 and user_id = $2 and provider = 'google'", [
-          who.workspaceId,
-          who.userId,
-        ]),
-      );
-      return (r.rowCount ?? 0) > 0;
+    async remove() {
+      throw new Error("not implemented");
     },
   };
 }

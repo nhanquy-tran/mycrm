@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { loadSessionConfig, signValue } from "../workspaces";
 import type { ConnectionStore, StoredConnection, Who } from "./index";
+import type { MailboxDataFn } from "./types";
 
 const SECRET = "t".repeat(40);
 const PUBLIC_URL = "http://localhost:8090";
@@ -39,7 +40,7 @@ const fakePool = {
   }),
 } as unknown as pg.Pool;
 
-function memoryStore(): ConnectionStore & { rows: Map<string, StoredConnection>; writes: number } {
+function memoryStore(): ConnectionStore & { rows: Map<string, StoredConnection>; writes: number; purged: string[] } {
   const rows = new Map<string, StoredConnection>();
   const k = (w: Who) => `${w.workspaceId}:${w.userId}`;
   const store = {
@@ -51,7 +52,14 @@ function memoryStore(): ConnectionStore & { rows: Map<string, StoredConnection>;
       store.writes += 1;
       rows.set(k(w), { provider: "google", status: "active", connectedAt: new Date(), ...r });
     },
-    remove: async (w: Who) => rows.delete(k(w)),
+    purged: [] as string[],
+    remove: async (w: Who, purge?: MailboxDataFn) => {
+      const row = rows.get(k(w));
+      if (!row) return null;
+      rows.delete(k(w));
+      if (purge) await purge({} as pg.PoolClient, w.workspaceId, row.accountEmail);
+      return row.accountEmail;
+    },
   };
   return store;
 }
@@ -86,12 +94,21 @@ function google(opts: { token?: () => Response | Promise<Response>; revoke?: num
   return { calls, fetch: f as typeof fetch, revoked: () => calls.filter((c) => c.url.endsWith("/revoke")).map((c) => c.body) };
 }
 
-function build(g: Google, store = memoryStore(), withConnections = true) {
+function build(g: Google, store = memoryStore(), withConnections = true, purgeMailboxData?: MailboxDataFn) {
   const app = createApp({
     dbReady: async () => true,
     workspaces: { pool: fakePool, session: sessionConfig },
     ...(withConnections
-      ? { connections: { pool: fakePool, session: sessionConfig, encryptionKey: key, google: { config, fetch: g.fetch }, store } }
+      ? {
+          connections: {
+            pool: fakePool,
+            session: sessionConfig,
+            encryptionKey: key,
+            google: { config, fetch: g.fetch },
+            store,
+            ...(purgeMailboxData ? { purgeMailboxData } : {}),
+          },
+        }
       : {}),
   });
   return { app, store };
@@ -199,7 +216,12 @@ describe("google connect", () => {
 
   it("ONB-07 list hides tokens and disconnect deletes even if revoke fails", async () => {
     const g = google({ revoke: 500 });
-    const { app, store } = build(g);
+    const purgeCalls: string[] = [];
+    // the purge runs inside the store's delete; the route reports its counts
+    const { app, store } = build(g, memoryStore(), true, async (_c, ws, email) => {
+      purgeCalls.push(`${ws}:${email}`);
+      return { calendarEvents: 2, heldMail: 1, syncCursors: 2 };
+    });
     const u = person();
     await store.upsert(u, { accountEmail: "owner@example.com", scopes: [GMAIL, CAL], refreshTokenCiphertext: encryptSecret(key, "1//rt-live", aad(u)) });
     const other = person();
@@ -214,13 +236,21 @@ describe("google connect", () => {
     expect(text).not.toContain("1//rt");
     expect(text).not.toMatch(/ciphertext|v1\./i);
 
-    const del = await app.request("/connections/google", { method: "DELETE", headers: { cookie: u.cookie } });
+    const bare = await app.request("/connections/google", { method: "DELETE", headers: { cookie: u.cookie } });
+    expect(bare.status).toBe(400);
+    expect(await bare.json()).toEqual({ error: "confirmation_required" });
+    expect(await store.get(u)).not.toBeNull();
+    expect(purgeCalls).toHaveLength(0);
+
+    const del = await app.request("/connections/google?confirm=true", { method: "DELETE", headers: { cookie: u.cookie } });
     expect(del.status).toBe(200);
-    expect(await del.json()).toEqual({ revoked: false });
+    expect(await del.json()).toEqual({ revoked: false, purged: { calendarEvents: 2, heldMail: 1, syncCursors: 2 } });
+    expect(purgeCalls).toEqual([`${u.workspaceId}:owner@example.com`]);
     expect(g.revoked()[0]).toContain(encodeURIComponent("1//rt-live"));
     expect(await store.get(u)).toBeNull();
     expect(await store.get(other)).not.toBeNull();
-    expect((await app.request("/connections/google", { method: "DELETE", headers: { cookie: u.cookie } })).status).toBe(404);
+    expect((await app.request("/connections/google?confirm=true", { method: "DELETE", headers: { cookie: u.cookie } })).status).toBe(404);
+    expect(purgeCalls).toHaveLength(1);
   });
 
   it("ONB-07 the connection routes answer through createApp with the connections deps", async () => {
