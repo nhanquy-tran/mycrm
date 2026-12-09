@@ -4,9 +4,9 @@
 The web proposals client SHALL call `GET /api/proposals?status=pending` with an optional `limit` and `cursor`, and `POST /api/proposals/approve` or `POST /api/proposals/reject` with `{ ids }`; it MUST answer ok only for a 200 with a well-formed body, where every row has a non-blank `evidenceQuote`, and MUST map every other status, a malformed body and a network error to an error result without throwing.
 
 #### Scenario: DEC-40 the client maps answers and fails safe
-- **GIVEN** a stub fetch answering in turn 200 with two rows and a next cursor, 503, a 200 with a row whose `evidenceQuote` is blank, a network error, then for a batch 200 with results, 400, 403 and a network error
+- **GIVEN** a stub fetch answering in turn 200 with two rows and a next cursor, 503, a 200 with a row whose `evidenceQuote` is blank, a network error, then for a batch 200 with results including a `stale` outcome, 400, 403 and a network error
 - **WHEN** the client lists four times (the first with a cursor and limit 50) and approves `[a, b]` once and rejects `[a]` three times
-- **THEN** the list URL carries `status=pending`, the limit and the cursor, the lists answer ok with the rows and cursor then three errors, the batch bodies are `{ "ids": [...] }` to the approve and reject paths, and the batches answer ok with the results then three errors, with no exception (test: `apps/web/src/api.test.ts`)
+- **THEN** the list URL carries `status=pending`, the limit and the cursor, the lists answer ok with the rows and cursor then three errors, the batch bodies are `{ "ids": [...] }` to the approve and reject paths, and the batches answer ok with the results (the `stale` one intact) then three errors, with no exception (test: `apps/web/src/api.test.ts`)
 
 ### Requirement: DEC-41 The inbox shows pending proposals with their evidence quote
 `/inbox` SHALL show, for a member or admin, the pending proposals newest first, each with its action class label, summary, evidence quote and source type, and a Load more control while the API returns a next cursor; summary and quote MUST be rendered as plain text, never as HTML or links.
@@ -30,12 +30,12 @@ The page SHALL filter the loaded rows by action class in the browser, and changi
 - **THEN** only the `merge` row shows, no new list call was made, and the batch sends only the `merge` id (test: `apps/web/src/InboxPage.test.tsx`)
 
 ### Requirement: DEC-43 Batch approve and reject send the selected ids once and apply results per row
-Approve selected and Reject selected SHALL send one batch request with the selected ids and stay disabled while it is in flight; rows answered `done`, `rejected`, `not_pending` or `not_found` MUST be removed, and rows answered `refused`, `no_handler` or `failed` MUST stay listed and selected with their message.
+Approve selected and Reject selected SHALL send one batch request with the selected ids and stay disabled while it is in flight; rows answered `done`, `rejected`, `stale`, `not_pending` or `not_found` MUST be removed, and rows answered `refused`, `no_handler`, `failed` or an outcome the page does not know MUST stay listed and selected with their message.
 
 #### Scenario: DEC-43 approve applies each outcome
-- **GIVEN** a member with four selected rows and a batch that resolves only when the test releases it with `done`, `not_pending`, `refused` and `failed`
+- **GIVEN** a member with six selected rows and a batch that resolves only when the test releases it with `done`, `not_pending`, `stale`, `refused`, `failed` and `later_outcome`
 - **WHEN** the member clicks Approve selected twice before the answer
-- **THEN** one request was sent, the buttons were disabled while it was in flight, the first two rows are gone with "Some items were already decided.", and the last two stay selected with "You can't approve this action." and "Couldn't complete. Try again." (test: `apps/web/src/InboxPage.test.tsx`)
+- **THEN** one request was sent, the buttons were disabled while it was in flight, the first three rows are gone with "Some items were already decided." and "Some items were out of date and were rejected.", and the last three stay selected with "You can't approve this action.", "Couldn't complete. Try again." and "Couldn't complete. Try again." (test: `apps/web/src/InboxPage.test.tsx`)
 
 #### Scenario: DEC-43 reject removes the rejected rows
 - **GIVEN** a member with two selected rows
