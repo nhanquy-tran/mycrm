@@ -9,3 +9,4 @@
 - No non-null assertions (`!`) in tests: lint forbids them (`@typescript-eslint/no-non-null-assertion`) and the developer cannot fix test files. Use `as HTMLInputElement`, a guard, or `getByLabelText` on a unique label.
 - A fake `pg.Pool` in a unit test exposes `connect()` returning a client with `query` and `release`: production code reaches the database only through `withWorkspace`/`withAppRole` (WSP-03 forbids direct `pool.query`), so a fake with only `query` forces a forbidden implementation.
 - Fixtures must make the scenario possible: a test that clicks a control on a field gives that field a value if empty fields hide the control.
+- DB test files run in parallel on one database. A test that runs a global sweep (a sync or release tick over every workspace or connection) holds the shared advisory lock `select pg_advisory_lock(hashtext('mycrm-global-sweep'))` from setup to cleanup, and so does every other test whose data such a sweep would touch.
