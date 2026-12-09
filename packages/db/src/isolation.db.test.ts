@@ -257,6 +257,14 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  autonomy_settings: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    await c.query("insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'merge', 'off')", [
+      workspaceId,
+    ]);
+    return "merge";
+  },
 };
 
 const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);

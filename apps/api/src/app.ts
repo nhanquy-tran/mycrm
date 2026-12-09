@@ -24,6 +24,7 @@ import { exclusionRoutes, pgExclusionStore, type ExclusionStore } from "./capabi
 import { recordsRoutes } from "./capabilities/records";
 import { mergeSuggestionRoutes } from "./capabilities/entity-resolution";
 import { evidenceRoutes } from "./capabilities/evidence";
+import { decisionsRoutes } from "./capabilities/decisions";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -78,6 +79,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", recordsRoutes(deps.workspaces.pool));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));
+    app.route("/", decisionsRoutes(deps.workspaces.pool));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);

@@ -25,7 +25,7 @@ None. No table, no migration. Reads `deals`, `pipeline_stages`, `companies`, `ta
 
 ## Contracts
 
-Three new view types in `packages/shared`, additive. Response of `GET /briefs/today`: `{ generatedAt, truncated, tasks: BriefTaskView[], atRisk: AtRiskDealView[] }` (`truncated` is a boolean); `AtRiskDealView = { id, name, stageName, companyName, amount, reasons[], lastActivity: {kind, at} | null, reason, reasonSource: "ai" | "rules" }`. No installed-extension impact.
+Three new view types in `packages/shared`, additive. Response of `GET /briefs/today`: `{ generatedAt, truncated, tasks: BriefTaskView[], atRisk: AtRiskDealView[] }` (`truncated` is a boolean); `AtRiskDealView = { id, name, stageName, companyName, amount, reasons[], lastActivity: {kind, at} | null, reason, reasonSource: "ai" | "rules" }`. Each task in `tasks` is { id, title, dueAt, dealId, contactId, companyId }: dueAt an ISO time (never null, since only tasks with a due time are listed) and exactly one of the three link ids set, the others null (the tasks table allows one link). The web page (#189) reads these names. No installed-extension impact.
 
 ## Access
 
