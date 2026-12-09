@@ -10,7 +10,7 @@ import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
 import { registerHandler, sendMailHandler } from "./capabilities/decisions";
-import { createDealFromProposal, existingContactEmails } from "./capabilities/records";
+import { createDealFromProposal, existingContactEmails, moveStageFromProposal } from "./capabilities/records";
 import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
@@ -61,6 +61,7 @@ const memory = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("record_create", createDealFromProposal);
+registerHandler("stage_move", moveStageFromProposal);
 registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails, recordRefusedSend: (ws, actor, reason) => recordRefusedSend(refusalPool, ws, actor, reason) }));
 registerFactHandler();
 serve({
