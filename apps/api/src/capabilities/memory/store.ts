@@ -43,6 +43,7 @@ export type MemoryErrorCode =
   | "evidence_required"
   | "valid_from_before_current"
   | "invalid_as_of"
+  | "invalid_cursor"
   | "conflict"
   | "memory_unavailable";
 
