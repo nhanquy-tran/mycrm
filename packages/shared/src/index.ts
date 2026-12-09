@@ -167,5 +167,8 @@ export type ProposalView = {
   decidedBy: string | null;
   decidedAt: string | null;
   rejectReason: string | null;
+  undoable: boolean;
+  undoneBy: string | null;
+  undoneAt: string | null;
 };
 export type BriefView = { generatedAt: string; truncated: boolean; tasks: BriefTaskView[]; atRisk: AtRiskDealView[] };
