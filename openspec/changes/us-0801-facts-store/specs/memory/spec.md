@@ -13,16 +13,16 @@ The database SHALL have a `facts` table owned by `memory` with `workspace_id`, f
 - **THEN** RLS is enabled and forced, the audit trigger and the partial unique index exist, an `ai` fact without `evidence_id` violates a check, and both the `object` update and the delete fail with SQLSTATE 42501
 
 ### Requirement: MEM-02 Asserting a fact validates its input and stores it with its source
-`assertFact` SHALL trim and lower-case the predicate, trim the object, require a non-empty predicate and object, require an existing subject of type `contacts`, `companies` or `deals` in the workspace, require for source `ai` an evidence row of the same workspace, and store `valid_from` (default now), `recorded_at` and the source.
+`assertFact` SHALL trim and lower-case the predicate, trim the object, require a non-empty predicate and object, require an existing subject of type `contacts`, `companies` or `deals` in the workspace, require for source `ai` an evidence row of the same workspace that belongs to the fact's own subject, and store `valid_from` (default now), `recorded_at` and the source.
 
 #### Scenario: MEM-02 a valid fact is stored active with its valid time and source
-- **GIVEN** workspace A with contact C and a `field_values` row E
+- **GIVEN** workspace A with contact C and a `field_values` row E for C, and a session as `mycrm_app` with the actor set
 - **WHEN** `assertFact` is called for C with predicate `  Job Title `, object ` Buyer `, source `ai` and evidence E, then for C with another predicate, source `person` and no evidence
 - **THEN** each returns the stored fact with predicate `job title`, object `Buyer`, `valid_to` and `retired_at` null and `recorded_at` set, and the person fact has no evidence
 
 #### Scenario: MEM-02 invalid input is refused and nothing is written
 - **GIVEN** workspace A with contact C
-- **WHEN** `assertFact` is called with an empty predicate, a whitespace object, an `ai` fact without evidence, an `ai` fact with evidence of workspace B, an unknown subject id, a subject type `tasks`, and a `valid_from` two minutes in the future
+- **WHEN** `assertFact` is called with an empty predicate, a whitespace object, an `ai` fact without evidence, an `ai` fact with evidence of workspace B, an `ai` fact for C citing evidence of another contact D, an unknown subject id, a subject type `tasks`, and a `valid_from` two minutes in the future
 - **THEN** each throws its code (`invalid_fact`, `evidence_required` or `subject_not_found`) and the `facts` table has no new row
 
 ### Requirement: MEM-03 A contradicting fact retires the old one
@@ -84,9 +84,9 @@ Workspace A MUST NOT read, retire or insert facts for workspace B, and a session
 - **THEN** B gets no rows and `subject_not_found`, the no-tenant select returns no rows and its insert fails, and A's fact is unchanged
 
 ### Requirement: MEM-09 A failing write leaves memory unchanged
-If any step of an assert fails after the old fact was retired, the transaction MUST roll back so the old fact stays active, and the store SHALL throw `memory_unavailable` without including the fact's object in the error.
+If any step of an assert fails after the old fact was retired, or the audit actor is not set, the transaction MUST roll back so the old fact stays active, and the store SHALL throw `memory_unavailable` without including the fact's object in the error.
 
 #### Scenario: MEM-09 a failure while inserting the new fact keeps the old fact active
 - **GIVEN** an active fact (C, `stage`, `Lead`) and a database that fails the insert of the new fact
-- **WHEN** `assertFact` is called for (C, `stage`, `Customer`)
-- **THEN** it throws `memory_unavailable` whose message does not contain `Customer`, and `Lead` is still active with `valid_to` and `retired_at` null
+- **WHEN** `assertFact` is called for (C, `stage`, `Customer`), and again with the failure removed but no audit actor
+- **THEN** each throws `memory_unavailable` whose message does not contain `Customer`, and `Lead` is still active with `valid_to` and `retired_at` null
