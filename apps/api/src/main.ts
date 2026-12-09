@@ -1,13 +1,16 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { serve } from "@hono/node-server";
 import { createPlatformRouter, parseDefaultCap, type InWorkspace } from "@mycrm/ai";
 import { createPool, ping } from "@mycrm/db";
 import { loadEncryptionKey } from "@mycrm/shared/secrets";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
-import { mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
+import type pg from "pg";
+import { followUpRoutes } from "./capabilities/briefs";
+import { listSentStyle, mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { settingsHandler } from "./capabilities/customisation";
 import { connectionHasScope } from "./capabilities/connections";
-import { registerHandler, sendMailHandler } from "./capabilities/decisions";
+import { proposeSendMail, registerHandler, sendMailHandler, type SendMailInput } from "./capabilities/decisions";
 import { existingContactEmails } from "./capabilities/records";
 import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
@@ -51,8 +54,38 @@ const customisation = { ai };
 registerHandler("settings", settingsHandler);
 registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
 registerFactHandler();
+// sentStyle(userId) has no workspace argument, so the session's workspace travels in async context
+const requestWorkspace = new AsyncLocalStorage<string>();
+const followUp = {
+  pool,
+  ai,
+  proposeSendMail: (client: pg.PoolClient, input: unknown) =>
+    proposeSendMail(client, input as SendMailInput, { hasScope: connectionHasScope, contactEmails: existingContactEmails }),
+  sentStyle: (userId: string) => {
+    const workspaceId = requestWorkspace.getStore();
+    if (!workspaceId) return Promise.reject(new Error("no workspace in request"));
+    return listSentStyle(pool, workspaceId, userId);
+  },
+};
 serve({
-  fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, aiSettings, onboarding, briefs, ask, customisation }).fetch,
+  fetch: createApp({
+    dbReady: () => ping(pool),
+    workspaces: { pool, session, mode },
+    google,
+    aiUsage,
+    aiEgress,
+    connections,
+    agentTokens,
+    aiSettings,
+    onboarding,
+    briefs,
+    ask,
+    customisation,
+    routes: (app) => {
+      app.use("/briefs/deals/*", (c, next) => requestWorkspace.run(c.get("session").workspaceId, next));
+      app.route("/", followUpRoutes(followUp));
+    },
+  }).fetch,
   port,
 });
 console.warn(`api listening on ${port}`);
