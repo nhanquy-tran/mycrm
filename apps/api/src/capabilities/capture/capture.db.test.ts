@@ -9,7 +9,7 @@ const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
 
 type Reply = "allow" | "hold" | "provider_error" | "invalid_output" | "cap_reached";
-type Script = { sender?: Reply; thread?: Reply };
+type Script = { sender?: Reply; thread?: Reply; classify?: Reply | "business" | "personal" | "internal" };
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -27,7 +27,9 @@ describe.skipIf(!enabled)("capture queue (database)", () => {
   // a router over a scripted provider; `calls` records each run in order
   const makeAi = (script: Script) => {
     const calls: { task: string; input: unknown }[] = [];
-    const replyFor = (task: string): Reply => (task === "check-sender" ? script.sender : script.thread) ?? "allow";
+    const replyFor = (task: string): Script["classify"] & string =>
+      (task === "check-sender" ? script.sender : task === "classify-mail" ? script.classify : script.thread) ??
+      (task === "classify-mail" ? "business" : "allow");
     const provider: ModelProvider = {
       id: "fake",
       host: "fake.invalid",
@@ -35,7 +37,12 @@ describe.skipIf(!enabled)("capture queue (database)", () => {
       complete: (req) => {
         const r = replyFor(req.task);
         if (r === "provider_error") return Promise.reject(new Error("outage"));
-        const text = r === "invalid_output" ? "not json {" : JSON.stringify({ verdict: r === "hold" ? "hold" : "allow" });
+        const text =
+          r === "invalid_output"
+            ? "not json {"
+            : req.task === "classify-mail"
+              ? JSON.stringify({ kind: r })
+              : JSON.stringify({ verdict: r === "hold" ? "hold" : "allow" });
         return Promise.resolve({ text, model: req.model, usage, costMicroUsd: 0 });
       },
     };
@@ -166,9 +173,17 @@ describe.skipIf(!enabled)("capture queue (database)", () => {
     await store.insertHeldItem(a, m);
     await store.processHeldItem(a, m.sourceId);
     const row = (await rowOf(a, m.sourceId))[0];
-    expect(row).toMatchObject({ status: "released", sender_verdict: "allow", thread_verdict: "allow" });
+    expect(row).toMatchObject({ status: "released", sender_verdict: "allow", thread_verdict: "allow", kind: "business" });
     expect(row?.released_at).toBeInstanceOf(Date);
-    expect(calls.map((c) => c.task)).toEqual(["check-sender", "check-thread"]);
+    expect(calls.map((c) => c.task)).toEqual(["check-sender", "check-thread", "classify-mail"]);
+
+    const other = item();
+    await store.insertHeldItem(a, other);
+    const bad = await asApp(a, "update capture_items set status = 'released' where workspace_id = $1 and source_id = $2", [
+      a,
+      other.sourceId,
+    ]);
+    expect(bad.code).toBe("23514");
   });
 
   it("CAP-05 a hold verdict from either check keeps it held", async () => {
@@ -213,7 +228,13 @@ describe.skipIf(!enabled)("capture queue (database)", () => {
     await pgCaptureStore(pool, makeAi({}).ai).processHeldItem(a, m.sourceId);
     const rows = await rowOf(a, m.sourceId);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ status: "released", sender_verdict: "allow", thread_verdict: "allow" });
+    expect(rows[0]).toMatchObject({
+      status: "released",
+      sender_verdict: "allow",
+      thread_verdict: "allow",
+      kind: "business",
+      held_reason: null,
+    });
   });
 
   it("CAP-08 two concurrent inserts for the same source keep one row", async () => {
@@ -254,6 +275,13 @@ describe.skipIf(!enabled)("capture queue (database)", () => {
     await store.processHeldItem(a, m.sourceId);
     expect(calls.find((c) => c.task === "check-thread")?.input).toEqual({ subject: "", snippet: "" });
     const row = (await rowOf(a, m.sourceId))[0];
-    expect(row).toMatchObject({ status: "released", sender_verdict: "allow", thread_verdict: "allow", held_reason: null });
+    expect(calls.find((c) => c.task === "classify-mail")?.input).toMatchObject({ subject: "", snippet: "" });
+    expect(row).toMatchObject({
+      status: "released",
+      sender_verdict: "allow",
+      thread_verdict: "allow",
+      kind: "business",
+      held_reason: null,
+    });
   });
 });
