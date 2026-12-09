@@ -33,10 +33,10 @@
 - **THEN** each returns `invalid_request` and the lookup was never called (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
 
 ### Requirement: SAF-14 No way around the guard
-`guardRecipients` and `proposeSendMail` MUST have no option, flag or actor that skips the check, and MUST treat person, AI and agent callers alike.
+`guardRecipients` and `proposeSendMail` MUST have no option, flag or actor that skips the check, and MUST treat `person`, `agent` and `system` actors alike.
 
 #### Scenario: SAF-14 an override key or an agent actor changes nothing
-- **GIVEN** a stranger `eve@y.com` and an AI actor
+- **GIVEN** a stranger `eve@y.com` and an actor of kind `agent`
 - **WHEN** `proposeSendMail` runs with that actor, and again with an extra key `skipRecipientCheck: true`
 - **THEN** the first returns `recipient_not_contact`, the second `invalid_request`, and nothing is stored (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
 
@@ -57,12 +57,12 @@ A refusal with `recipient_not_contact` SHALL write one `audit_events` row (table
 - **THEN** each returns `unavailable` and never ok (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
 
 ### Requirement: SAF-17 Proposal and approval use the guard
-`proposeSendMail` and `sendMailHandler` SHALL decide recipients only through `guardRecipients`, so a contact deleted before approval makes the approval stale with `recipient-unknown`.
+`proposeSendMail` and `sendMailHandler` SHALL decide recipients only through `guardRecipients`. `proposeSendMail` SHALL store in `outbound_mail.to_emails` only the normalised addresses the guard returned, and `sendMailHandler` SHALL pass those stored addresses to the guard, so a contact deleted before approval makes the approval stale with `recipient-unknown`.
 
-#### Scenario: SAF-17 both entry points call the guard
-- **GIVEN** a spy on `guardRecipients` and a pending proposal to `ann@x.com`
-- **WHEN** a proposal is made, then the contact is deleted and the sender approves
-- **THEN** the guard ran in both steps, the approval is rejected `recipient-unknown`, and no row is `queued` (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
+#### Scenario: SAF-17 both entry points call the guard on one stored form
+- **GIVEN** a contact `ann@x.com` and a spy on `guardRecipients`
+- **WHEN** `proposeSendMail` runs with To `Ann Lee <ANN@x.com>`, then the contact is deleted and the sender approves
+- **THEN** the stored `to_emails` equals `['ann@x.com']`, the guard ran in both steps and received `ann@x.com` at approval, the approval is rejected `recipient-unknown`, and the row stays `awaiting` (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
 
 ### Requirement: SAF-18 Contacts are per workspace
 The guard MUST count only contacts of the caller's workspace, and with no workspace set every send is refused.
