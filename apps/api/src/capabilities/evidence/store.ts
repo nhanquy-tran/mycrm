@@ -137,16 +137,16 @@ export const isFactField = (field: unknown): field is string => {
   return predicate.length >= 1 && predicate.length <= 60 && predicate === predicate.trim() && predicate === predicate.toLowerCase() && !CONTROL.test(predicate);
 };
 
-function assertFactTarget(recordTable: unknown, recordId: unknown, field: unknown): void {
-  if (!isFactField(field)) return assertTarget(recordTable, recordId, field);
+function assertFactTarget(recordTable: unknown, recordId: unknown, field: unknown, allowCustom = false): void {
+  if (!isFactField(field)) return assertTarget(recordTable, recordId, field, allowCustom);
   if (typeof recordTable !== "string" || !(RECORD_TABLES as readonly string[]).includes(recordTable)) {
     throw new Error("record table is not supported");
   }
   if (typeof recordId !== "string" || !UUID.test(recordId)) throw new Error("record id must be a uuid");
 }
 
-function assertEvidence(input: EvidenceInput, allowFact = false): void {
-  if (allowFact) assertFactTarget(input.recordTable, input.recordId, input.field);
+function assertEvidence(input: EvidenceInput, allowFact = false, allowCustom = false): void {
+  if (allowFact) assertFactTarget(input.recordTable, input.recordId, input.field, allowCustom);
   else assertTarget(input.recordTable, input.recordId, input.field);
   if (!filled(input.quote)) throw new Error("evidence quote is required");
   if (!filled(input.model)) throw new Error("evidence model is required");
@@ -258,7 +258,7 @@ export const evidenceTx = (client: Queryable): EvidenceTx => ({
     return readWinner(client, query);
   },
   insertValue: async (workspaceId, input) => {
-    assertEvidence(input, true);
+    assertEvidence(input, true, true);
     if (!UUID.test(workspaceId)) throw new Error("workspace id must be a uuid");
     return insertEvidence(client, input);
   },
