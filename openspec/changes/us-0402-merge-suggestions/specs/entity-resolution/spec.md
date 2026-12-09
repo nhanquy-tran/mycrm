@@ -47,7 +47,7 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-scan.test.ts`
 
 ### Requirement: ENT-34 Suggestions are listed with both contacts
-`GET /merge-suggestions` SHALL return the workspace's suggestions with `score`, `reason`, `status` and the kept and dropped contacts, newest first by `(created_at, id)` keyset pages, filtered by `status` (default `pending`), and MUST answer 400 for a malformed `status`, `limit` or cursor.
+`GET /merge-suggestions` SHALL return the workspace's suggestions with `score`, `reason`, `status` and the kept and dropped contacts, newest first by `(created_at, id)` keyset pages, filtered by `status` (`pending` by default, or `rejected`), and MUST answer 400 for a malformed `status`, `limit` or cursor.
 
 #### Scenario: ENT-34 the list pages by cursor and rejects bad parameters
 - **GIVEN** workspace A with three pending suggestions and one rejected
@@ -61,7 +61,7 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 #### Scenario: ENT-35 accept keeps the older contact and moves identities and links
 - **GIVEN** a pending suggestion for contacts K (older) and D, where D has an email identity `d@acme.com` and `email` `dd@acme.com` with no identity row, a deal, a task, a note and an evidence row for its `title` `Intern`, K has `title` `CEO` with an evidence row, and a second pending suggestion names D with a third contact
 - **WHEN** a member accepts it
-- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, K's evidence row is unchanged, no `field_values` row names D, the second suggestion is gone, resolving `d@acme.com` or `dd@acme.com` returns K and creates no contact, and the audit log has a delete event for D
+- **THEN** the answer is 200 with K's id, D no longer exists, the identity `d@acme.com` points at K, the deal, the task and the note link to K, K's `title` is still `CEO`, K's evidence row is unchanged, no `field_values` row names D, the accepted suggestion and the second suggestion are gone (the audit log has the `accepted` update), resolving `d@acme.com` or `dd@acme.com` returns K and creates no contact, and the audit log has a delete event for D
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 #### Scenario: ENT-35 every contact foreign key is handled by the merge
@@ -71,12 +71,12 @@ A pair already stored in any status SHALL NOT be inserted again, including by co
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-migration.test.ts`
 
 ### Requirement: ENT-36 A decision applies once
-Accept and reject SHALL apply only to a pending suggestion: a decided suggestion MUST answer 409 `already_decided`, a non-uuid id or a missing or other-workspace id 404, of two concurrent decisions exactly one wins, and an accept MUST NOT deadlock with a concurrent resolve of the removed contact's address.
+Accept and reject SHALL apply only to a pending suggestion: a rejected one MUST answer 409 `already_decided`; an accepted one is deleted with the removed contact, so a repeated or losing accept, a non-uuid id and a missing or other-workspace id answer 404 `not_found`; of two concurrent decisions exactly one wins, and an accept MUST NOT deadlock with a concurrent resolve of the removed contact's address.
 
 #### Scenario: ENT-36 repeated, concurrent and unknown decisions are refused and a concurrent resolve does not deadlock
-- **GIVEN** a pending suggestion S and a decided suggestion T
+- **GIVEN** a pending suggestion S and a rejected suggestion T
 - **WHEN** two accepts of S and a resolve of S's removed contact's address run concurrently, then accept of T, then accept of `not-a-uuid` and of a random uuid
-- **THEN** one accept answers 200 and the other 409, the resolve succeeds without a deadlock error and the address then resolves to the kept contact, accepting T answers 409 and the last two answer 404, and only one contact was deleted
+- **THEN** one accept answers 200 and the other 404 `not_found`, no row for S remains, the resolve succeeds without a deadlock error and the address then resolves to the kept contact, accepting T answers 409 `already_decided` and the last two answer 404, and only one contact was deleted
 - Test file: `apps/api/src/capabilities/entity-resolution/merge-routes.test.ts`
 
 ### Requirement: ENT-37 Rejecting changes nothing but the suggestion
