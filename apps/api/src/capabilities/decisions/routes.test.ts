@@ -15,7 +15,7 @@ describe.skipIf(!enabled)("autonomy settings routes (database)", () => {
   const workspaces: string[] = [];
   const users: string[] = [];
 
-  const addUser = async (ws: string, role: "admin" | "member") => {
+  const addUser = async (ws: string, role: "admin" | "member" | "viewer") => {
     const user = randomUUID();
     users.push(user);
     await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
@@ -56,21 +56,24 @@ describe.skipIf(!enabled)("autonomy settings routes (database)", () => {
     await pool.end();
   });
 
-  it("DEC-06 an admin reads defaults and changed levels", async () => {
-    const { admin, member } = await newWorkspace();
+  it("DEC-06 every workspace member reads the settings", async () => {
+    const { ws, admin, member } = await newWorkspace();
+    const viewer = await addUser(ws, "viewer");
     expect((await send("PUT", admin.cookie, { actionClass: "merge", level: "off" })).status).toBe(200);
 
-    const got = await send("GET", admin.cookie);
-    expect(got.status).toBe(200);
-    const { settings } = (await got.json()) as { settings: AutonomySettingView[] };
-    expect(settings).toHaveLength(8);
-    expect(settings.find((s) => s.actionClass === "merge")).toEqual({ actionClass: "merge", level: "off", source: "set" });
-    expect(settings.filter((s) => s.actionClass !== "merge").every((s) => s.source === "default")).toBe(true);
-    expect(settings.find((s) => s.actionClass === "delete")?.level).toBe("off");
-    expect(settings.find((s) => s.actionClass === "read")?.level).toBe("do_silently");
+    for (const who of [admin, member, viewer]) {
+      const got = await send("GET", who.cookie);
+      expect(got.status).toBe(200);
+      const { settings } = (await got.json()) as { settings: AutonomySettingView[] };
+      expect(settings).toHaveLength(8);
+      expect(settings.find((s) => s.actionClass === "merge")).toEqual({ actionClass: "merge", level: "off", source: "set" });
+      expect(settings.filter((s) => s.actionClass !== "merge").every((s) => s.source === "default")).toBe(true);
+      expect(settings.find((s) => s.actionClass === "delete")?.level).toBe("off");
+      expect(settings.find((s) => s.actionClass === "read")?.level).toBe("do_silently");
+    }
 
-    expect((await send("GET", member.cookie)).status).toBe(403);
     expect((await send("GET", null)).status).toBe(401);
+    expect((await send("PUT", viewer.cookie, { actionClass: "merge", level: "suggest" })).status).toBe(403);
   });
 
   it("DEC-07 a member cannot change a level", async () => {
