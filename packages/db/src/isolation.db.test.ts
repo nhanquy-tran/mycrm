@@ -97,6 +97,15 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  capture_exclusions: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into capture_exclusions (workspace_id, kind, value) values ($1, 'domain', $2) returning id",
+      [workspaceId, `${randomUUID()}.test`],
+    );
+    return r.rows[0]?.id;
+  },
   capture_sync_state: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");

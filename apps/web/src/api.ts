@@ -4,6 +4,8 @@ import type {
   CompanyView,
   ContactView,
   DealView,
+  ExclusionKind,
+  ExclusionRuleView,
   FieldEvidenceView,
   HistoryPage,
   InvitationView,
@@ -14,6 +16,14 @@ import type {
   TaskView,
   WorkspaceRole,
 } from "@mycrm/shared";
+
+export type ExclusionResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
+
+export type ExclusionsApi = {
+  list: () => Promise<ExclusionResult<ExclusionRuleView[]>>;
+  add: (input: { kind: ExclusionKind; value: string }) => Promise<ExclusionResult<ExclusionRuleView>>;
+  remove: (id: string) => Promise<ExclusionResult<null>>;
+};
 
 export type RecordsResult<T> = { kind: "ok"; value: T } | { kind: "not_found" } | { kind: "error"; message: string };
 export type RecordsPage<T> = { items: T[]; next: string | null };
@@ -385,5 +395,35 @@ export function createConnectionsApi(fetchFn: typeof fetch = (...args) => fetch(
     list: () => call<MailboxConnectionView[]>("/api/connections", "GET"),
     impact: () => call<ConnectionImpact>("/api/connections/google/impact", "GET"),
     disconnect: () => call<DisconnectResult>("/api/connections/google?confirm=true", "DELETE"),
+  };
+}
+
+export function createExclusionsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): ExclusionsApi {
+  const errors: Record<number, string> = {
+    400: "Check the value and try again.",
+    403: "Only members can manage exclusion rules.",
+    404: "That rule no longer exists.",
+    409: "This rule already exists.",
+    503: "mycrm is unavailable right now. Please try again shortly.",
+  };
+  async function call<T>(path: string, init: RequestInit, ok: number, parse: (body: unknown) => T): Promise<ExclusionResult<T>> {
+    try {
+      const res = await fetchFn(path, { credentials: "same-origin", ...init });
+      if (res.status !== ok) return { kind: "error", message: errors[res.status] ?? "Something went wrong. Please try again." };
+      return { kind: "ok", value: parse(ok === 204 ? null : await res.json()) };
+    } catch {
+      return { kind: "error", message: "Something went wrong. Please try again." };
+    }
+  }
+  return {
+    list: () => call("/api/capture/exclusions", {}, 200, (body) => body as ExclusionRuleView[]),
+    add: (input) =>
+      call(
+        "/api/capture/exclusions",
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) },
+        201,
+        (body) => body as ExclusionRuleView,
+      ),
+    remove: (id) => call(`/api/capture/exclusions/${encodeURIComponent(id)}`, { method: "DELETE" }, 204, () => null),
   };
 }

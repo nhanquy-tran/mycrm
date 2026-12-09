@@ -70,3 +70,6 @@ export type HistoryEntry =
   | { id: string; kind: "person"; value: string | null; editedBy: string | null; createdAt: string };
 
 export type HistoryPage = { items: HistoryEntry[]; next: string | null };
+
+export type ExclusionKind = "domain" | "address" | "label";
+export type ExclusionRuleView = { id: string; kind: ExclusionKind; value: string; createdAt: string };
