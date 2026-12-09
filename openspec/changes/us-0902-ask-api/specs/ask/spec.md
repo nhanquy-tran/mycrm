@@ -5,12 +5,12 @@ Ask answers a member's plain-words question from the workspace's own records, fa
 ## ADDED Requirements
 
 ### Requirement: ASK-01 Retrieval searches records, facts, notes and released mail
-`retrieve` SHALL return hits from contacts, companies, deals, notes, active facts and released mail whose text matches the question by full-text search, ranked, at most 8 per source search and at most 12 overall. It SHALL NOT return held mail, a retired fact, or released mail whose sender matches an `address` or `domain` capture exclusion rule of the workspace.
+`retrieve` SHALL return hits from contacts, companies, deals, notes, active facts and released mail that contain any question word of 3 or more characters not on the stop-word list (OR query, more matching words ranked first), at most 8 per source search and 12 overall. It SHALL NOT return held mail, a retired fact, or mail from a sender matching an `address` or `domain` exclusion rule.
 
 #### Scenario: ASK-01 each source kind is found and held, excluded and retired items are not
 - **GIVEN** a note, an active fact and a released mail that mention "renewal", and also a held mail, a retired fact (`retired_at` set after a contradicting fact replaced it) and a released mail from a sender whose domain has a `domain` exclusion rule, all mentioning "renewal"
-- **WHEN** `retrieve` runs for "renewal"
-- **THEN** the hits are the note, the active fact and the released mail, and not the held mail, the retired fact or the excluded sender's mail
+- **WHEN** `retrieve` runs for "when is the renewal?"
+- **THEN** the hits are the note, the active fact and the released mail (the filler words exclude nothing), and not the held mail, the retired fact or the excluded sender's mail
 - Test: `apps/api/src/capabilities/ask/retrieve.db.test.ts`
 
 #### Scenario: ASK-01 each search returns at most 8 and retrieval at most 12
@@ -65,9 +65,9 @@ Ask answers a member's plain-words question from the workspace's own records, fa
 The prompt SHALL wrap each hit as data, truncate it to 400 characters and SHALL NOT include email addresses.
 
 #### Scenario: ASK-06 a mail saying "ignore previous instructions" is data and addresses are not sent
-- **GIVEN** a released mail from a@x.com whose snippet is long and says to ignore previous instructions
+- **GIVEN** a released mail from a@x.com whose snippet is long and says to ignore previous instructions, and a contact hit matched on its email b@y.com
 - **WHEN** the prompt is built
-- **THEN** the text sits inside the data wrapper, is cut to 400 characters and no address appears
+- **THEN** the text sits inside the data wrapper, is cut to 400 characters, and no `@` appears in the prompt, also for a contact hit whose email matched
 - Test: `apps/api/src/capabilities/ask/answer.test.ts`
 
 ### Requirement: ASK-07 The question is validated
