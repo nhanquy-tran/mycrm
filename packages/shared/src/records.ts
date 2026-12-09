@@ -1,0 +1,19 @@
+export type CompanyView = {
+  id: string;
+  name: string;
+  domain: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ContactView = {
+  id: string;
+  companyId: string | null;
+  firstName: string;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  title: string | null;
+  createdAt: string;
+  updatedAt: string;
+};

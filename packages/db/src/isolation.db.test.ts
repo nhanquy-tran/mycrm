@@ -80,6 +80,21 @@ const fixtures: IsolationFixtures = {
     );
     return workspaceId;
   },
+  companies: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const r = await c.query<{ id: string }>("insert into companies (workspace_id, name) values ($1, $2) returning id", [
+      workspaceId,
+      `Co ${randomUUID()}`,
+    ]);
+    return r.rows[0]?.id;
+  },
+  contacts: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const r = await c.query<{ id: string }>("insert into contacts (workspace_id, first_name) values ($1, 'Isolation') returning id", [
+      workspaceId,
+    ]);
+    return r.rows[0]?.id;
+  },
   invitations: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     const r = await c.query<{ id: string }>(
