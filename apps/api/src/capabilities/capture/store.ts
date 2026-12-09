@@ -2,7 +2,7 @@ import type pg from "pg";
 import type { Actor } from "@mycrm/shared";
 import type { AiRouter } from "@mycrm/ai";
 import { withWorkspace } from "../workspaces";
-import { checkSender, checkThread } from "./tasks";
+import { checkSender, checkThread, classifyMail } from "./tasks";
 
 export type CaptureItemInput = {
   sourceId: string;
@@ -26,7 +26,7 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
       (c) =>
         c.query(
           `update capture_items set sender_verdict = $3, thread_verdict = $4, held_reason = $5
-           where workspace_id = $1 and source_id = $2 and status = 'held'`,
+           where workspace_id = $1 and source_id = $2 and status = 'held' and kind is null`,
           [workspaceId, sourceId, senderVerdict, threadVerdict, reason],
         ),
       SYSTEM,
@@ -55,7 +55,7 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
         async (c) =>
           (
             await c.query<{ sender: string; subject: string | null; snippet: string | null }>(
-              "select sender, subject, snippet from capture_items where workspace_id = $1 and source_id = $2 and status = 'held'",
+              "select sender, subject, snippet from capture_items where workspace_id = $1 and source_id = $2 and status = 'held' and kind is null",
               [workspaceId, sourceId],
             )
           ).rows[0],
@@ -75,14 +75,36 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
       if (!thread.ok) return hold(workspaceId, sourceId, "allow", null, thread.error);
       if (thread.output.verdict !== "allow") return hold(workspaceId, sourceId, "allow", "hold", "thread");
 
+      const cls = await ai.run(
+        classifyMail,
+        { sender: row.sender, subject: row.subject ?? "", snippet: row.snippet ?? "" },
+        { workspaceId },
+      );
+      if (!cls.ok) return hold(workspaceId, sourceId, "allow", "allow", cls.error);
+
+      if (cls.output.kind !== "business") {
+        await withWorkspace(
+          pool,
+          workspaceId,
+          (c) =>
+            c.query(
+              `update capture_items set kind = $3, sender_verdict = 'allow', thread_verdict = 'allow', held_reason = null
+               where workspace_id = $1 and source_id = $2 and status = 'held' and kind is null`,
+              [workspaceId, sourceId, cls.output.kind],
+            ),
+          SYSTEM,
+        );
+        return;
+      }
+
       await withWorkspace(
         pool,
         workspaceId,
         (c) =>
           c.query(
-            `update capture_items set status = 'released', sender_verdict = 'allow', thread_verdict = 'allow',
-               held_reason = null, released_at = now()
-             where workspace_id = $1 and source_id = $2 and status = 'held'`,
+            `update capture_items set status = 'released', kind = 'business', sender_verdict = 'allow',
+               thread_verdict = 'allow', held_reason = null, released_at = now()
+             where workspace_id = $1 and source_id = $2 and status = 'held' and kind is null`,
             [workspaceId, sourceId],
           ),
         SYSTEM,
