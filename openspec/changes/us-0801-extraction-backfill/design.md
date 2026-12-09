@@ -2,10 +2,10 @@
 
 - **State, not a new table.** `resolve_state` gains `extraction_skipped` and `expired`; `resolve_error` (at most 64 chars, already stored) holds the budget code. The retry sweep reads only `pending`, so skipped items never re-enter it.
 - **Live path.** `ItemResolver` may return `{ extractionSkipped: code }`; `resolveReleasedItem` returns it when `extractMailFacts` answers `skipped` with `cap_reached` or `budget_unavailable`. `resolveItem` then settles `extraction_skipped` instead of `resolved`, guarded by `where resolve_state = 'pending'`. Every other skip code still resolves.
-- **Capture owns the writes** (rule 9): `capture` exports `expireOldSkipped(workspaceId)`, `claimSkippedItems(workspaceId, limit)` and `settleSkippedItem(workspaceId, itemId, state, error)`. `entity-resolution` owns the loop `runExtractBackfillTick`, because it calls `resolveReleasedItem` (which re-resolves the participant, idempotent, to get the contact id, then runs `extractMailFacts` unchanged). `capture` cannot import `entity-resolution` (cycle), hence the split.
+- **Capture owns the writes** (rule 9): `capture` exports `expireOldSkipped(workspaceId)`, `claimSkippedItems(workspaceId, limit)`, `settleSkippedItem(workspaceId, itemId, state, error)` and `releaseSkippedClaims(workspaceId, itemIds)`. `entity-resolution` owns the loop `runExtractBackfillTick`, because it calls `resolveReleasedItem` (which re-resolves the participant, idempotent, to get the contact id, then runs `extractMailFacts` unchanged). `capture` cannot import `entity-resolution` (cycle), hence the split.
 - **Claim.** `claimSkippedItems` takes `status = 'released'`, `resolve_state = 'extraction_skipped'`, `received_at >= now() - 30 days`, lease free (`resolve_claimed_at` null or older than 5 minutes), ordered `received_at, id`, limit min(N, 20), and sets `resolve_claimed_at = now()` in one guarded update. Items whose sender matches an address or domain exclusion rule (the expressions in `search.ts`, moved to one shared SQL fragment) are settled `resolved` with `resolve_error = 'excluded'` in the same call and not returned.
 - **Expiry.** `expireOldSkipped` sets `expired` where `extraction_skipped` and `received_at < now() - 30 days`; it is not counted against the 20.
-- **Tick.** Per workspace (same target list as the resolve tick): expire, claim, then for each item call `resolveReleasedItem`. A budget-code result: clear the lease, leave `extraction_skipped`, stop this workspace's batch. Success, or any other skip code (as live: `empty`, `input_invalid`, `invalid_output`, `not_admitted`): settle `resolved`, `resolve_error` null, guarded by `where resolve_state = 'extraction_skipped'`. A thrown extraction error: leave the item skipped with its lease in place (retried after 5 minutes), store only the error class name in `resolve_error`, continue with the next item. A row that is gone, or an item-not-released error (purge or exclusion between claim and extraction), needs nothing: leave it, no error loop.
+- **Tick.** Per workspace (same target list as the resolve tick): expire, claim, then for each item call `resolveReleasedItem`. A budget-code result: leave `extraction_skipped`, call `releaseSkippedClaims` for that item and every claimed item not yet processed (lease null, so a reopened budget picks them up at once), and stop this workspace's batch. Success, or any other skip code (as live: `empty`, `input_invalid`, `invalid_output`, `not_admitted`): settle `resolved`, `resolve_error` null, guarded by `where resolve_state = 'extraction_skipped'`. A thrown extraction error: leave the item skipped with its lease in place (retried after 5 minutes), store only the error class name in `resolve_error`, continue with the next item. A row that is gone, or an item-not-released error (purge or exclusion between claim and extraction), needs nothing: leave it, no error loop.
 - **Reopening needs no detector:** while closed the first `ai.run` answers `cap_reached` with no provider call, so a closed workspace costs one refused call per tick.
 - **Facts are idempotent** (existing fact writes), so a repeat after a crash between write and settle adds no second fact.
 - **No HTTP route is added**, so no status codes to define.
@@ -13,7 +13,7 @@
 
 ## Data model
 
-- No new table. `capture_items` (owner `capture`, `workspace_id`, forced RLS, audit trigger and isolation fixture already exist) changes its `resolve_state` check to `('pending','resolved','failed','extraction_skipped','expired')`. Migration `NNNN_capture_extraction_skipped.sql` (next free number when built) drops and re-adds that check constraint (no row data is touched; it contains `drop constraint`, so it waits for `migration-approved`) and adds a partial index `(workspace_id, received_at, id) where resolve_state = 'extraction_skipped'`. Grants are unchanged (`update (resolve_state, resolve_error, resolve_claimed_at)` exists).
+- No new table. `capture_items` (owner `capture`, `workspace_id`, forced RLS, audit trigger and isolation fixture already exist) changes its `resolve_state` check to `('pending','resolved','failed','extraction_skipped','expired')`. Migration `NNNN_capture_extraction_skipped.sql` (next free number when built) drops the generated constraint `capture_items_resolve_state_check` (from `0030_capture_item_resolution.sql`) and re-adds it (no row data is touched; it contains `drop constraint`, so it waits for `migration-approved`) and adds a partial index `(workspace_id, received_at, id) where resolve_state = 'extraction_skipped'`. Grants are unchanged (`update (resolve_state, resolve_error, resolve_claimed_at)` exists).
 - Existing rows hold old values and satisfy the new check. Retention is unchanged; `expired` and `resolved` items are never read again.
 
 ## Access
@@ -39,7 +39,11 @@
 - Budget closed or cost gate unreadable (`cap_reached`, `budget_unavailable`): fail closed, item stays `extraction_skipped`, no facts written.
 - Provider or database error during extraction: item stays skipped, the lease holds it back 5 minutes, class name only is stored.
 - Database error in expire, claim or settle: the tick reports the workspace and moves on; nothing is settled by guess.
-- Injection guard refusal (`refused_injection`): same as live, no facts, item `resolved`.
+- Injection guard refusal (extract maps it to `invalid_output`): same as live, no facts, item `resolved`.
+
+## Notes for the build
+
+- `listRecentBusinessItems` in `capture/reader.ts` reads only `resolved` items, so budget-skipped mail does not count there until backfilled; accepted, since its consumers need the AI budget too.
 
 ## Alternatives
 
