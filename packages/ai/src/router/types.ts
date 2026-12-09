@@ -20,6 +20,11 @@ export interface TaskSpec<I, O> {
   render: (input: I) => string;
   output: Validator<O>;
   maxOutputTokens: number;
+  untrusted?(input: I): string;
+  actions?: string[];
+  proposed?(output: O): string[];
+  cited?(output: O): string[];
+  knownIds?(input: I): string[];
 }
 
 export interface Usage { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }
@@ -31,6 +36,7 @@ export interface ProviderRequest {
   system: string;
   user: string;
   maxOutputTokens: number;
+  delimiter?: string;
   signal: AbortSignal;
 }
 
@@ -50,7 +56,7 @@ export interface BudgetGate {
 
 export type AiError =
   | "unknown_task" | "input_invalid" | "cap_reached" | "budget_unavailable"
-  | "provider_error" | "invalid_output" | "record_failed";
+  | "provider_error" | "invalid_output" | "record_failed" | "refused_injection";
 
 export type AiResult<O> =
   | { ok: true; output: O; callId: string; provider: string; model: string; tier: Tier }
@@ -91,6 +97,7 @@ export interface AiRouterPorts {
   budgetGate: BudgetGate;
   recorders: CallRecorder[];
   timeoutMs?: number;
+  randomHex?: (bytes: number) => string;
 }
 
 export interface AiRouter {

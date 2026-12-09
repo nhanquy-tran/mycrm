@@ -1,6 +1,8 @@
+import type { AiRouter } from "@mycrm/ai";
 import type pg from "pg";
 import { captureReader } from "../capture";
 import { evidenceTx } from "../evidence";
+import { extractMailFacts } from "../memory";
 import { applyAiValue } from "../records";
 import { withWorkspace } from "../workspaces";
 import { pgEntityResolver, type Resolved, type WrittenValue } from "./index";
@@ -17,7 +19,13 @@ function parseSender(sender: string): { address: string; displayName: string | n
   return { address: m[2] ?? sender, displayName: name === "" ? null : name };
 }
 
-export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: string; itemId: string }): Promise<Resolved> {
+export type ResolveReleasedOptions = { ai?: AiRouter; report?: (line: string) => void };
+
+export async function resolveReleasedItem(
+  pool: pg.Pool,
+  input: { workspaceId: string; itemId: string },
+  options: ResolveReleasedOptions = {},
+): Promise<Resolved> {
   const { workspaceId, itemId } = input;
   const item = await withWorkspace(pool, workspaceId, (client) => captureReader(client).getItem(itemId), { kind: "system", id: null });
   if (!item) throw new ItemNotFoundError("capture item not found");
@@ -47,7 +55,7 @@ export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: s
       );
     }
   };
-  return pgEntityResolver(pool).resolveParticipant({
+  const resolved = await pgEntityResolver(pool).resolveParticipant({
     workspaceId,
     address,
     displayName,
@@ -55,4 +63,21 @@ export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: s
     sender: item.sender,
     onWritten,
   });
+  if (options.ai) {
+    await extractMailFacts(
+      pool,
+      options.ai,
+      {
+        workspaceId,
+        itemId,
+        contactId: resolved.contactId,
+        sourceId: item.sourceId,
+        subject: item.subject,
+        snippet: item.snippet,
+        receivedAt: item.receivedAt,
+      },
+      options.report ? { report: options.report } : {},
+    );
+  }
+  return resolved;
 }

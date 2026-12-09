@@ -1,10 +1,23 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { dataRule, wrapData } from "./delimit.ts";
 import { getTask } from "./registry.ts";
 import type {
   AiError, AiResult, AiRouter, AiRouterPorts, CallOutcome, CallStart, ModelProvider, TaskSpec, Usage,
 } from "./types.ts";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
+const MAX_DRAWS = 3;
+
+function passesGuard<I, O>(task: TaskSpec<I, O>, input: I, output: O): boolean {
+  try {
+    const actions = new Set(task.actions);
+    if (!task.proposed?.(output).every((a) => actions.has(a))) return false;
+    const known = new Set(task.knownIds?.(input));
+    return task.cited?.(output).every((id) => known.has(id)) === true;
+  } catch {
+    return false;
+  }
+}
 
 function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   let body = text.trim();
@@ -30,6 +43,7 @@ export function createAiRouter(ports: AiRouterPorts): AiRouter {
     throw new Error("createAiRouter needs resolveProvider, budgetGate and recorders");
   }
   const timeoutMs = ports.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const randomHex = ports.randomHex ?? ((bytes: number) => randomBytes(bytes).toString("hex"));
 
   async function run<I, O>(
     taskOrName: TaskSpec<I, O> | string,
@@ -65,6 +79,24 @@ export function createAiRouter(ports: AiRouterPorts): AiRouter {
       provider = await ports.resolveProvider(ctx.workspaceId);
     } catch {
       return failure("provider_error");
+    }
+
+    let delimiter: string | undefined;
+    let system = task.system;
+    let userMessage = `<data>${task.render(parsedInput.value)}</data>`;
+    if (task.untrusted) {
+      try {
+        const text = task.untrusted(parsedInput.value);
+        for (let draw = 0; draw < MAX_DRAWS && delimiter === undefined; draw++) {
+          const token = randomHex(16);
+          if (!text.includes(token)) delimiter = token;
+        }
+        if (delimiter === undefined) return failure("refused_injection");
+        system = `${task.system}\n\n${dataRule(delimiter)}`;
+        userMessage = `${task.render(parsedInput.value)}\n\n${wrapData(text, delimiter)}`;
+      } catch {
+        return failure("refused_injection");
+      }
     }
 
     const callId = randomUUID();
@@ -114,9 +146,10 @@ export function createAiRouter(ports: AiRouterPorts): AiRouter {
             task: task.name,
             model,
             tier,
-            system: task.system,
-            user: `<data>${task.render(parsedInput.value)}</data>`,
+            system,
+            user: userMessage,
             maxOutputTokens: task.maxOutputTokens,
+            ...(delimiter ? { delimiter } : {}),
             signal,
           }),
         timeoutMs,
@@ -127,7 +160,12 @@ export function createAiRouter(ports: AiRouterPorts): AiRouter {
 
     const json = parseJson(reply.text);
     const output = json.ok ? task.output(json.value) : null;
-    if (!output?.ok) return finishWithError("invalid_output", reply.usage, reply.costMicroUsd);
+    if (!output?.ok) {
+      return finishWithError(task.untrusted ? "refused_injection" : "invalid_output", reply.usage, reply.costMicroUsd);
+    }
+    if (task.untrusted && !passesGuard(task, parsedInput.value, output.value)) {
+      return finishWithError("refused_injection", reply.usage, reply.costMicroUsd);
+    }
 
     const recorded = await finishAll({
       result: "ok",

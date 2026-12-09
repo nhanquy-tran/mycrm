@@ -315,6 +315,21 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  outbound_mail: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const p = await c.query<{ id: string }>(
+      `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote)
+       values ($1, 'external_send', '{}', 'Send email', 'message', $2, 'Please write to Ann') returning id`,
+      [workspaceId, randomUUID()],
+    );
+    const r = await c.query<{ id: string }>(
+      `insert into outbound_mail (workspace_id, proposal_id, to_emails, subject, body)
+       values ($1, $2, array['ann@t.test'], 'Hello', 'Body') returning id`,
+      [workspaceId, p.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
 };
 
 const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);

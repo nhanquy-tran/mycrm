@@ -7,7 +7,10 @@ import { createApp } from "./app";
 import { mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
-import { registerHandler } from "./capabilities/decisions";
+import { connectionHasScope } from "./capabilities/connections";
+import { registerHandler, sendMailHandler } from "./capabilities/decisions";
+import { existingContactEmails } from "./capabilities/records";
+import { registerFactHandler } from "./capabilities/memory";
 import { startBackfill } from "./capabilities/onboarding";
 import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
 
@@ -53,6 +56,8 @@ const briefs = { pool, ai };
 const ask = { pool, ai };
 const customisation = { ai };
 registerHandler("settings", settingsHandler);
+registerHandler("external_send", sendMailHandler({ hasScope: connectionHasScope, contactEmails: existingContactEmails }));
+registerFactHandler();
 serve({
   fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage, aiEgress, connections, agentTokens, apiV1, aiSettings, onboarding, briefs, ask, customisation }).fetch,
   port,

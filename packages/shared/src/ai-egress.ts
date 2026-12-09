@@ -23,4 +23,5 @@ export type AiEgressRowView = {
   cacheReadTokens: number | null;
   cacheWriteTokens: number | null;
   costMicroUsd: number | null;
+  refusalReason: "injection" | null;
 };
