@@ -1,3 +1,5 @@
+export * from "./ai-usage.js";
+
 export const PRODUCT_NAME = "mycrm";
 
 export type HealthStatus = { status: "ok" | "degraded"; checks: Record<string, "ok" | "fail"> };

@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { createFakeProvider } from "../router/fake-provider.ts";
-import { createAiRouter } from "../router/run.ts";
-import { allowAll } from "../router/test-support.ts";
-import { fixtureFor, summarizeDeal } from "../router/test-tasks.ts";
+import { createAiRouter, createFakeProvider, testing } from "../router/index.ts";
+import { fixtureFor, summarizeDeal } from "./test-tasks.ts";
 import { createBudgetGate } from "./gate.ts";
 import { createSpendRecorder } from "./spend.ts";
 import type { InWorkspace } from "./types.ts";
@@ -34,7 +32,7 @@ describe("cost gate and recorder (no database)", () => {
     const priced = { ...recProvider, complete: async (r: Parameters<typeof recProvider.complete>[0]) => ({ ...(await recProvider.complete(r)), costMicroUsd: 1500 }) };
     const recorded = createAiRouter({
       resolveProvider: () => Promise.resolve(priced),
-      budgetGate: allowAll,
+      budgetGate: testing.allowAll,
       recorders: [createSpendRecorder({ inWorkspace: down })],
     });
     const second = await recorded.run(summarizeDeal, input, { workspaceId });

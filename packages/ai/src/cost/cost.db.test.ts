@@ -2,13 +2,9 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { Actor } from "@mycrm/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createFakeProvider } from "../router/fake-provider.ts";
-import { defineTask } from "../router/registry.ts";
-import { createAiRouter } from "../router/run.ts";
-import { allowAll } from "../router/test-support.ts";
-import { fixtureFor, summarizeDeal } from "../router/test-tasks.ts";
-import * as v from "../router/validate.ts";
-import type { CallOutcome, CallStart, ModelProvider, TaskSpec, Tier } from "../router/types.ts";
+import { createAiRouter, createFakeProvider, defineTask, testing, v } from "../router/index.ts";
+import type { CallOutcome, CallStart, ModelProvider, TaskSpec, Tier } from "../router/index.ts";
+import { fixtureFor, summarizeDeal } from "./test-tasks.ts";
 import { createBudgetGate } from "./gate.ts";
 import { createSpendRecorder } from "./spend.ts";
 import type { InWorkspace } from "./types.ts";
@@ -284,7 +280,7 @@ describe.skipIf(!enabled)("cost meter and cap (database, as mycrm_app)", () => {
     });
     const router = createAiRouter({
       resolveProvider: () => Promise.resolve(priced(fake, 1500)),
-      budgetGate: allowAll,
+      budgetGate: testing.allowAll,
       recorders: [createSpendRecorder({ inWorkspace })],
     });
 

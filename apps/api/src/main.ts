@@ -1,8 +1,9 @@
 import { serve } from "@hono/node-server";
+import { parseDefaultCap, type InWorkspace } from "@mycrm/ai";
 import { createPool, ping } from "@mycrm/db";
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
-import { loadGoogleConfig, loadSessionConfig, readMode } from "./capabilities/workspaces";
+import { loadGoogleConfig, loadSessionConfig, readMode, withWorkspace } from "./capabilities/workspaces";
 
 const mode = readMode(process.env);
 const url = process.env.DATABASE_URL;
@@ -17,5 +18,9 @@ const google = {
   fetch: globalThis.fetch,
   keys: createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs")),
 };
-serve({ fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google }).fetch, port });
+const aiUsage = {
+  inWorkspace: ((id, fn, actor) => withWorkspace(pool, id, fn, actor)) as InWorkspace,
+  defaultCapMicroUsd: parseDefaultCap(process.env.AI_DEFAULT_MONTHLY_CAP_USD),
+};
+serve({ fetch: createApp({ dbReady: () => ping(pool), workspaces: { pool, session, mode }, google, aiUsage }).fetch, port });
 console.warn(`api listening on ${port}`);
