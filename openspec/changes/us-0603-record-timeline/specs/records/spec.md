@@ -16,12 +16,18 @@
 - Test: `apps/api/src/capabilities/records/timeline.db.test.ts`
 
 ### Requirement: REC-61 Only released mail from the record's addresses appears
-The mail source SHALL include only items with status `released` whose sender equals, case-insensitively, a contact email of the record, and MUST NOT include held items or other senders.
+The mail source SHALL include only items with status `released` whose sender address equals, case-insensitively, a contact email of the record, where the sender address is the part inside `<...>` when `sender` holds a display name (`Ann <ann@acme.test>`) and the trimmed `sender` otherwise; it MUST NOT include held items or other senders.
 
 #### Scenario: REC-61 held mail and other senders are left out
 - **GIVEN** a contact `Ann@Acme.test` with a released mail from `ann@acme.test`, a held mail from the same address and a released mail from `bob@acme.test`
 - **WHEN** a member gets Ann's timeline
 - **THEN** exactly the one released mail from `ann@acme.test` appears
+- Test: `apps/api/src/capabilities/records/timeline.db.test.ts`
+
+#### Scenario: REC-61 a sender stored with a display name still matches
+- **GIVEN** a contact `ann@acme.test` with released mails whose `sender` is `Ann Lee <Ann@Acme.test>` and ` ann@acme.test `, and a released mail whose `sender` is `Ann <ann@other.test>`
+- **WHEN** a member gets Ann's timeline
+- **THEN** exactly the first two mails appear
 - Test: `apps/api/src/capabilities/records/timeline.db.test.ts`
 
 ### Requirement: REC-62 Change entries carry who and which columns, never values
