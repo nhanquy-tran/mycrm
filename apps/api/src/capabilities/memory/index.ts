@@ -6,6 +6,7 @@ export { searchFacts } from "./search";
 export { factsRoutes } from "./facts.routes";
 export { factCorrectionRoutes } from "./corrections.routes";
 import "./tasks";
+export { extractTask as memoryExtractTask } from "./tasks";
 
 export { extractMailFacts, ExtractionUnavailableError } from "./extract";
 export type { ExtractInput, ExtractResult, ExtractOptions } from "./extract";
