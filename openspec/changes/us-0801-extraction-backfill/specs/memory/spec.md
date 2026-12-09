@@ -34,12 +34,12 @@ When extraction of a released item is skipped with `cap_reached` or `budget_unav
 - Test: `apps/api/src/capabilities/entity-resolution/extract-backfill.db.test.ts`
 
 ### Requirement: MEM-81 Excluded or removed mail is never backfilled
-An `extraction_skipped` item whose sender matches an address or domain exclusion rule at tick time SHALL be set `resolved` with `resolve_error` `excluded` and MUST NOT be sent to the router; an item whose row no longer exists SHALL be skipped without error.
+An `extraction_skipped` item whose sender matches an address or domain exclusion rule at tick time SHALL be set `resolved` with `resolve_error` `excluded` and MUST NOT be sent to the router; purging a mailbox SHALL set `expired` on that account's `extraction_skipped` items so they are never sent; an item whose row no longer exists SHALL be skipped without error.
 
-#### Scenario: MEM-81 an excluded sender is not sent to the model
-- **GIVEN** two skipped items, one from a sender whose domain was excluded after the skip, and a recording router
+#### Scenario: MEM-81 an excluded sender and a purged mailbox are not sent to the model
+- **GIVEN** three skipped items: one from a sender whose domain was excluded after the skip, one from a mailbox that was then purged with `purgeMailboxData`, one ordinary, and a recording router
 - **WHEN** the tick runs
-- **THEN** the router recorded only the other item, and the excluded item is `resolved` with `resolve_error` `excluded` and no facts
+- **THEN** the router recorded only the ordinary item, the excluded item is `resolved` with `resolve_error` `excluded`, the purged item is `expired`, and neither has facts
 - Test: `apps/api/src/capabilities/entity-resolution/extract-backfill.db.test.ts`
 
 ### Requirement: MEM-82 Backfill extraction is the live extraction
