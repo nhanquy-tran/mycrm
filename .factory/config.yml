@@ -26,7 +26,7 @@ risk:
   sensitive: [workspaces, onboarding, capture, evidence, decisions, memory, agent-surface, ai-router, safety]
   new_capability_is_risky: false   # greenfield: a new capability alone is not risky
 models:
-  build: { provider: deepseek, model: deepseek-v4-pro, min_balance_usd: 5 }
+  build: { provider: anthropic, model: claude-sonnet-5-5 }   # DeepSeek balance under the $5 floor on 2026-12-09; back to deepseek-v4-pro after a top-up
   build_high: { provider: anthropic, model: claude-sonnet-5-5 }   # risk:high items on the Claude subscription
   review: { provider: anthropic, model: claude-sonnet-5-5 }
 # 6 lanes to start (web 3 + shared 2 + database 1); raise towards 10 once collisions stay low.
