@@ -1,5 +1,6 @@
 export * from "./ai-usage.js";
 export * from "./ai-egress.js";
+export * from "./connections.js";
 
 export const PRODUCT_NAME = "mycrm";
 

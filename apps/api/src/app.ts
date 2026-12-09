@@ -16,7 +16,7 @@ import {
 import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
-import type { ConnectionDeps } from "./capabilities/connections";
+import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -57,6 +57,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google, deps.workspaces.mode ?? "multi"));
     if (deps.aiUsage) app.route("/", aiUsageRoutes(deps.aiUsage));
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
+    if (deps.connections) app.route("/", connectionRoutes(deps.connections));
   }
   deps.routes?.(app);
   assertRoleDeclarations(app);
