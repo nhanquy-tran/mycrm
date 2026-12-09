@@ -21,7 +21,7 @@ The `capture_sync_state` and `capture_calendar_events` tables SHALL carry `works
 - **THEN** no message list or history request was made, `capture_items` has no row for the account, and `capture_sync_state` has one row for the account with channel `gmail` and cursor H1
 
 ### Requirement: CAP-23 A mail sync with a cursor is incremental
-`syncGmail` SHALL, for an account with a stored cursor, fetch only the changes after that history id, enqueue each new message through the capture queue's `insertHeldItem` with its provider message id, sender, subject and snippet, and MUST advance the cursor to the new latest history id only after enqueuing.
+`syncGmail` SHALL, for an account with a stored cursor, fetch only the changes after that history id, enqueue each new message through the capture queue's `insertHeldItem` with source id `<account_email>:<message id>`, sender, subject and snippet, and MUST advance the cursor to the new latest history id only after enqueuing.
 
 #### Scenario: CAP-23 a sync with a cursor enqueues only the changes after it
 - **GIVEN** workspace A with cursor H1 stored and a stub Gmail API returning one new message m3 since H1 with latest history id H2
@@ -49,15 +49,18 @@ When the fetch fails, `syncGmail` SHALL leave the cursor unchanged and MUST NOT 
 - **WHEN** `syncCalendar` runs twice for the account
 - **THEN** the first request carried `timeMin` equal to the run's start; after the first run `capture_calendar_events` has rows for e1 and e2 and the cursor is T1; after the second run the e2 row is updated, no second row for e2 exists, and the cursor is T2
 
-#### Scenario: CAP-25 a failed calendar fetch keeps the sync token
-- **GIVEN** workspace A with calendar cursor T1 and a stub Calendar API returning a provider error
-- **WHEN** `syncCalendar` runs for the account
-- **THEN** the cursor is still T1 and no new event row is stored
+#### Scenario: CAP-25 a failed calendar fetch keeps the token and a 410 Gone triggers one resync
+- **GIVEN** workspace A with calendar cursor T1 and a stored event e1, and a stub Calendar API that first returns a provider error, then answers 410 for T1, and whose listing returns an updated e1 and a new e3 with sync token T9
+- **WHEN** `syncCalendar` runs twice for the account
+- **THEN** after the first run the cursor is still T1 and no event row changed; in the second run the request with T1 was made exactly once, the listing carried `timeMin`, e1 has one updated row, e3 is stored, and the cursor is T9
 
-#### Scenario: CAP-25 a 410 Gone sync token triggers one full resync
-- **GIVEN** workspace A with calendar cursor T1 and a stored event e1, and a stub Calendar API that answers 410 for T1 and whose listing returns an updated e1 and a new e3 with sync token T9
+### Requirement: CAP-21 Cancelled and all-day calendar events never block the sync token
+`syncCalendar` SHALL store a cancelled event (Google `status: cancelled`, id only) as a tombstone row with status `cancelled` and null summary and times, and an all-day event (a `date` instead of `dateTime`) with `all_day` true and its times at 00:00 UTC of the start and end dates. Neither MUST fail the upsert or keep the sync token from advancing.
+
+#### Scenario: CAP-21 a cancelled event becomes a tombstone and an all-day event is normalised
+- **GIVEN** workspace A with calendar cursor T1 and a stored confirmed event e1 with a summary, and a stub Calendar API returning for T1 a cancelled e1 (id only) and an all-day e4 from 2026-12-10 to 2026-12-11 with sync token T2
 - **WHEN** `syncCalendar` runs for the account
-- **THEN** the request with T1 was made exactly once, the listing carried `timeMin`, e1 has one updated row, e3 is stored, and the cursor is T9
+- **THEN** e1 has one row with status `cancelled` and null summary, `starts_at` and `ends_at`; e4 has one confirmed row with `all_day` true, `starts_at` 2026-12-10T00:00Z and `ends_at` 2026-12-11T00:00Z; and the cursor is T2
 
 ### Requirement: CAP-26 One calendar event row per event id per workspace
 The database SHALL allow at most one `capture_calendar_events` row per `(workspace_id, account_email, source_id)`, so re-syncing the same event never duplicates it, including two concurrent syncs.
