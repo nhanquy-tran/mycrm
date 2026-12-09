@@ -4,6 +4,8 @@ import type {
   CompanyView,
   ContactView,
   DealView,
+  ExclusionKind,
+  ExclusionRuleView,
   FieldEvidenceView,
   HistoryPage,
   InvitationView,
@@ -14,6 +16,14 @@ import type {
   TaskView,
   WorkspaceRole,
 } from "@mycrm/shared";
+
+export type ExclusionResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
+
+export type ExclusionsApi = {
+  list: () => Promise<ExclusionResult<ExclusionRuleView[]>>;
+  add: (input: { kind: ExclusionKind; value: string }) => Promise<ExclusionResult<ExclusionRuleView>>;
+  remove: (id: string) => Promise<ExclusionResult<null>>;
+};
 
 export type RecordsResult<T> = { kind: "ok"; value: T } | { kind: "not_found" } | { kind: "error"; message: string };
 export type RecordsPage<T> = { items: T[]; next: string | null };
