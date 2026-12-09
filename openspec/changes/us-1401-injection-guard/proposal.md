@@ -7,10 +7,13 @@ Touches: ai-router, packages/ai/src/router/types.ts, packages/ai/src/router/run.
 Text from mail and transcripts is written by strangers. Today the router wraps it in a fixed `<data>` tag (AIR-06), which a hostile mail can close and continue as instructions, and nothing checks what the model says back. ADR-0007 and rule 6 ("mail is data") need the router to enforce this once, for every task.
 
 ## What changes
-- A task declares `untrusted(input)`, the text from outside, apart from its trusted `render`. The router wraps it in delimiters made from a random token per call (`wrapData`) and appends a fixed data-only rule (`DATA_RULE`) to the system prompt. Untrusted text never enters the system prompt.
+- A task declares `untrusted(input)`, the text from outside, apart from its trusted `render`. The router wraps it in delimiters made from a random token per call (`wrapData`) and, for that task only, appends a fixed data-only rule (`DATA_RULE`) to the system prompt. Untrusted text never enters the system prompt.
 - A task that declares `untrusted` must also declare `actions` (the action names its output may propose, possibly none), `proposed(output)`, `cited(output)` and `knownIds(input)` (ids the output may cite).
 - Output that fails the schema, proposes an action outside `actions`, or cites an id outside `knownIds` is rejected with the new error `refused_injection`; the egress row records it.
 - Egress `outcome` gains `refused_injection`, in the database check and in the shared outcome type the admin egress list reads rows through.
+
+## Order
+Built after #174: its extraction task is the first caller to handle `refused_injection`, and its MEM-11 test reads the wrapped input through the router test helper this change rewrites; building after it changes that helper once.
 
 ## Out of scope
 - Moving existing tasks (capture, onboarding, explain, US-0801) onto `untrusted`; each does it in its own item (listed in NOTES.md for the build plan). Tasks that do not declare `untrusted` behave exactly as before.

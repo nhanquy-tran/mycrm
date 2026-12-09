@@ -1,7 +1,7 @@
 ## Router
-- [ ] Add `refused_injection`, the optional task fields and `delimiter` to `packages/ai/src/router/types.ts`
+- [ ] Add `refused_injection`, the optional task fields, optional `delimiter` on the provider request and optional `randomHex` on the router ports to `packages/ai/src/router/types.ts`
 - [ ] `defineTask` rejects a task with `untrusted` and a missing declaration (`registry.ts`)
-- [ ] `wrapData`, `DATA_RULE` and the guard order in `run.ts`; fixture key replaces the delimiter (`fake-provider.ts`, helper in `test-support.ts`)
+- [ ] `wrapData`, `DATA_RULE` and the guard order in `run.ts`; draw tokens from `randomHex` (default node crypto); `DATA_RULE` only for untrusted tasks; fixture key replaces the delimiter only when present (`fake-provider.ts`, helper in `test-support.ts`)
 
 ## Egress
 - [ ] Recorder maps `refused_injection` to its own outcome and error code (`egress/recorder.ts`)
