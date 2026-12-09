@@ -82,6 +82,17 @@ describe("WorkspaceHeader", () => {
     expect(list).toHaveBeenCalledTimes(3);
   });
 
+  it("ASK-18 route and header link", () => {
+    for (const role of ["admin", "member", "viewer"] as const) {
+      render(<WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} />);
+      const links = screen.getAllByRole("link").map((l) => l.textContent);
+      expect(screen.getByRole("link", { name: "Ask" }).getAttribute("href")).toBe("/ask");
+      // Ask comes before Contacts
+      expect(links.indexOf("Ask")).toBeLessThan(links.indexOf("Contacts"));
+      cleanup();
+    }
+  });
+
   it("ONB-55 route and header link", () => {
     for (const role of ["viewer", "member", "admin"] as const) {
       render(<WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} />);

@@ -13,9 +13,11 @@ import {
   createInvitationsApi,
   createMergeSuggestionsApi,
   createProposalsApi,
+  createAskApi,
   createRecordsApi,
   createViewsApi,
   type ApiClient,
+  type AskApi,
   type BackfillApi,
   type AutonomyApi,
   type BriefApi,
@@ -43,6 +45,7 @@ import { ExclusionsPage } from "./ExclusionsPage";
 import { FieldsSettingsPage } from "./FieldsSettingsPage";
 import { InboxPage } from "./InboxPage";
 import { MembersPage } from "./MembersPage";
+import { AskPage } from "./AskPage";
 import { MergeSuggestionsPage } from "./MergeSuggestionsPage";
 import { PipelineInterviewPage } from "./PipelineInterviewPage";
 import { createOnboardingApi, type OnboardingApi } from "./onboardingApi";
@@ -69,6 +72,7 @@ export type RootProps = {
   autonomy?: AutonomyApi;
   customisation?: CustomisationApi;
   proposals?: ProposalsApi;
+  ask?: AskApi;
   navigate?: (path: string) => void;
 };
 
@@ -90,6 +94,7 @@ const defaultAutonomy = createAutonomyApi();
 const defaultMergeSuggestions = createMergeSuggestionsApi();
 const defaultCustomisation = createCustomisationApi();
 const defaultProposals = createProposalsApi();
+const defaultAsk = createAskApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -174,6 +179,7 @@ export function Root({
   autonomy = defaultAutonomy,
   customisation = defaultCustomisation,
   proposals = defaultProposals,
+  ask = defaultAsk,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -276,6 +282,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <ExclusionsPage role={me.role} exclusions={exclusions} />}
+      </Shell>
+    );
+  }
+  if (/^\/ask\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {() => <AskPage ask={ask} />}
       </Shell>
     );
   }
