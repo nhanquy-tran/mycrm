@@ -52,10 +52,26 @@ export async function decide(
     return { outcome: "done" };
   } catch (err) {
     await client.query("rollback to savepoint decide_proposal");
+    await client.query("release savepoint decide_proposal");
     if (err instanceof StaleProposalError) {
       await client.query(DECIDE, [id, "rejected", userId, err.code]);
       return { outcome: "stale", reason: err.code };
     }
     return { outcome: "failed" };
   }
+}
+
+// A batch unit: an unavailable refusal may leave the transaction aborted, so it is undone without touching
+// earlier units. A thrown database error escapes and the whole request answers 503 (DEC-39).
+export async function decideInSavepoint(
+  client: pg.PoolClient,
+  userId: string,
+  id: string,
+  mode: "approve" | "reject",
+): Promise<Outcome> {
+  await client.query("savepoint decide_unit");
+  const result = await decide(client, userId, id, mode);
+  if (result.outcome === "unavailable") await client.query("rollback to savepoint decide_unit");
+  await client.query("release savepoint decide_unit");
+  return result;
 }

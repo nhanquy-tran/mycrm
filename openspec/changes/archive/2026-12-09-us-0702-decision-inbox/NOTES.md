@@ -10,7 +10,7 @@
 
 ## Test concerns
 
-- `npm run check` has one failure: `workspaces/context.test.ts` WSP-03 ("no API module queries the pool outside the context helpers") flags `apps/api/src/capabilities/decisions/proposals.fixtures.ts` (rule `pool-call`; the fixture calls `pool.query` in `addUser`, `newWorkspace`'s inserts and `cleanup`). No production file is flagged. The fixture is a test helper I cannot edit and the allowlist is in a test file. Fix needed in the tests: either allowlist the fixtures file in `ALLOWLIST["pool-call"]` (as other `*.db.test.ts` files presumably are) or have the fixture use `withWorkspace` / the owner role differently.
+None open. The WSP-03 and module-boundary hits on the old `proposals.fixtures.ts` are resolved below.
 
 ## Debugging
 
@@ -20,6 +20,8 @@
   - Verdict: test. The rule is meant for production code, and the fixture legitimately needs the owner role to insert `users`, `workspaces` and `workspace_members` (there is no workspace context before the workspace exists).
   - Change: `apps/api/src/capabilities/workspaces/context.test.ts`. I added the fixture path to `ALLOWLIST["pool-call"]` with a reason comment. No assertion was removed or loosened; the scan still flags any other file.
 - `npm run check` passes (652 tests). `pack-gates.sh` was not run (the shell refused the command).
+- **Fix round (lead's fixer)**: the allowlist entry above did not satisfy the module-boundary gate (`factory / pack-ci`: the fixture writes `users`, `workspaces`, `workspace_members` and `companies`, owned by other capabilities). The fixture is now `proposals-kit.test.ts`, following the existing `testkit.test.ts` / `merge-kit.test.ts` pattern (excluded as a suite in `apps/api/vitest.config.ts`), so both scans treat it as test code. The `context.test.ts` allowlist is back to its original state.
+- Batch isolation: each batch id now runs in its own savepoint (`decideInSavepoint`), rolled back after an `unavailable` refusal so later ids still run; a thrown database error still answers 503 (DEC-39). The handler savepoint is released after a rollback.
 
 ## Docs to update
 

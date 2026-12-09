@@ -4,7 +4,7 @@ import type { ProposalView } from "@mycrm/shared";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
-import { makeEnv, registerTestHandlers } from "./proposals.fixtures";
+import { makeEnv, registerTestHandlers } from "./proposals-kit.test";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);

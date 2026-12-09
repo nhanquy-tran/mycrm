@@ -4,7 +4,7 @@ import type pg from "pg";
 import type { ActionClass, ProposalSourceType, ProposalStatus, ProposalView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { requireRole, withWorkspace } from "../workspaces";
-import { decide, type Outcome } from "./decide";
+import { decide, decideInSavepoint, type Outcome } from "./decide";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-]\d\d(:\d\d)?$/;
@@ -157,7 +157,7 @@ export function inboxRoutes(pool: pg.Pool): Hono<AppEnv> {
           async (client) => {
             const out: { id: string; outcome: string }[] = [];
             for (const id of ids) {
-              const result = await decide(client, session.userId, id, mode);
+              const result = await decideInSavepoint(client, session.userId, id, mode);
               out.push({ id, outcome: result.outcome === "unavailable" ? "failed" : result.outcome });
             }
             return out;

@@ -4,7 +4,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { createProposal, StaleProposalError, type ProposalInput } from "./index";
-import { makeEnv, ran, registerTestHandlers } from "./proposals.fixtures";
+import { makeEnv, ran, registerTestHandlers } from "./proposals-kit.test";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
@@ -34,6 +34,20 @@ describe.skipIf(!enabled)("proposals (database)", () => {
     sourceId: "msg-1",
     evidenceQuote: "Please move Acme to won",
     ...over,
+  });
+
+  it("a long mail quote is stored whole and an instruction id must be a lowercase uuid", async () => {
+    const { ws, member } = await newWorkspace();
+    const run = (i: ProposalInput) => withWorkspace(pool, ws, (c) => createProposal(c, i), person(member.user));
+    const long = "y".repeat(5000);
+    const mail = await run(input({ sourceId: `msg-${randomUUID()}`, evidenceQuote: long }));
+    const stored = await withWorkspace(pool, ws, (c) =>
+      c.query<{ evidence_quote: string }>("select evidence_quote from proposals where id = $1", [mail.id]),
+    );
+    expect(stored.rows[0]?.evidence_quote).toBe(long);
+    await expect(
+      run(input({ sourceType: "instruction", sourceId: randomUUID().toUpperCase(), evidenceQuote: "typed" })),
+    ).rejects.toThrow();
   });
 
   it("DEC-30 a proposal needs evidence and a retried create makes one row", async () => {
