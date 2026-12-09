@@ -9,7 +9,7 @@ Implements #170
 
 ## Why
 
-US-0702: a member wants one inbox for every proposal so reviewing takes minutes a day. #169 (change us-0702-decision-inbox, with its evidence-quote amendment) delivers the proposals store, `GET /proposals` and the approve and reject routes. This item gives them a page and a header link with the pending count.
+US-0702: a member wants one inbox for every proposal so reviewing takes minutes a day. #169 (change us-0702-decision-inbox, with its evidence-quote amendment, PR #235) delivers the proposals store, `GET /proposals` and the approve and reject routes. This item gives them a page and a header link with the pending count.
 
 ## What changes
 

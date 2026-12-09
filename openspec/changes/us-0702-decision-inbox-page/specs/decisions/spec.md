@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: DEC-40 The web client lists and decides proposals
-The web proposals client SHALL call `GET /api/proposals?status=pending` with an optional `limit` and `cursor`, and `POST /api/proposals/approve` or `POST /api/proposals/reject` with `{ ids }`; it MUST answer ok only for a 200 with a well-formed body and MUST map every other status, a malformed body and a network error to an error result without throwing.
+The web proposals client SHALL call `GET /api/proposals?status=pending` with an optional `limit` and `cursor`, and `POST /api/proposals/approve` or `POST /api/proposals/reject` with `{ ids }`; it MUST answer ok only for a 200 with a well-formed body, where every row has a non-blank `evidenceQuote`, and MUST map every other status, a malformed body and a network error to an error result without throwing.
 
 #### Scenario: DEC-40 the client maps answers and fails safe
-- **GIVEN** a stub fetch answering in turn 200 with two rows and a next cursor, 503, a 200 without rows, a network error, then for a batch 200 with results, 400, 403 and a network error
+- **GIVEN** a stub fetch answering in turn 200 with two rows and a next cursor, 503, a 200 with a row whose `evidenceQuote` is blank, a network error, then for a batch 200 with results, 400, 403 and a network error
 - **WHEN** the client lists four times (the first with a cursor and limit 50) and approves `[a, b]` once and rejects `[a]` three times
 - **THEN** the list URL carries `status=pending`, the limit and the cursor, the lists answer ok with the rows and cursor then three errors, the batch bodies are `{ "ids": [...] }` to the approve and reject paths, and the batches answer ok with the results then three errors, with no exception (test: `apps/web/src/api.test.ts`)
 
@@ -67,12 +67,17 @@ For a viewer the page SHALL show "Only members and admins can review proposals."
 - **THEN** the message shows, no row or button shows, and the client was not called (test: `apps/web/src/InboxPage.test.tsx`)
 
 ### Requirement: DEC-47 The header links to the inbox with the pending count
-The header SHALL show an "Inbox" link to `/inbox` for members and admins with the number of pending proposals from one list call of limit 100, "99+" when 100 rows come back, and no number for 0 rows or a failed call; a viewer MUST get no link and no call.
+The header SHALL show an "Inbox" link to `/inbox` for members and admins with the number of pending proposals from one list call of limit 100, read when the shell loads and again after each batch on `/inbox` that answered 200, "99+" when 100 rows come back, and no number for 0 rows or a failed call; a viewer MUST get no link and no call.
 
 #### Scenario: DEC-47 count, 99+, failure and viewer
 - **GIVEN** a header rendered for a member with a client answering 3 rows, then 100 rows, then an error, then for a viewer
 - **WHEN** each header renders
 - **THEN** the link reads "Inbox (3)", "Inbox (99+)" and "Inbox", each list call asked for `status=pending` and limit 100, and the viewer sees no Inbox link and made no call (test: `apps/web/src/WorkspaceHeader.test.tsx`)
+
+#### Scenario: DEC-47 the count refreshes after a batch
+- **GIVEN** a signed-in member at `/inbox` whose header reads "Inbox (2)" and a client whose next list answers 0 rows
+- **WHEN** the member selects both rows and Approve selected answers `done` for both
+- **THEN** the header makes one more list call and reads "Inbox" with no number (test: `apps/web/src/Root.test.tsx`)
 
 ### Requirement: DEC-48 The inbox route is in the signed-in shell
 `/inbox` SHALL render the inbox page inside the signed-in shell with the session role.
