@@ -12,8 +12,8 @@ US-0601 gives a member the CRM basics beyond contacts and companies: deals that 
 
 ## What changes
 
-- Migration `NNNN_deals.sql` (`NNNN` = the next free number on main): tables `pipeline_stages`, `deals`, `tasks` and `notes`, all `-- owner: records`, with forced RLS on `workspace_id`, one policy per command for the app role `mycrm_app`, and the ADR-0010 audit trigger.
-- The `recordsRoutes` from #57 gain `GET/POST /records/pipeline-stages`, `GET/POST /records/deals`, `GET/POST /records/tasks` and `GET/POST /records/notes`, each with `GET/PATCH/DELETE .../:id`, validated inline and run through the workspace helper as the app role.
+- Migration `NNNN_deals.sql` (`NNNN` = the next free number on main): tables `pipeline_stages`, `deals`, `tasks` and `notes`, all `-- owner: records`, with forced RLS on `workspace_id`, one policy per command for the app role `mycrm_app`, and the ADR-0010 audit trigger. It first adds the unique key `contacts_id_workspace_key` on #57's `contacts (id, workspace_id)`, which the same-workspace contact links reference.
+- The `recordsRoutes` from #57 gain `GET/POST /records/pipeline-stages`, `GET/POST /records/deals`, `GET/POST /records/tasks` and `GET/POST /records/notes`, each with `GET/PATCH/DELETE .../:id`, one file per resource under `records/`, validated inline and run through the workspace helper as the app role.
 - A stage name is unique per workspace (unique index); a deal's stage, company and contact links, and a task or note's single record link, each reference a row in the same workspace through composite foreign keys.
 - Shared view types `PipelineStageView`, `DealView`, `TaskView` and `NoteView` in `packages/shared/src/records.ts`.
 

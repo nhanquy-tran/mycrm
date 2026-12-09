@@ -2,17 +2,21 @@
 
 ## Decisions a builder could get wrong
 
+- **The contacts key comes first.** #57's `contacts` table has no unique key on `(id, workspace_id)`, which the composite contact FKs need, so `NNNN_deals.sql` starts with `alter table contacts add constraint contacts_id_workspace_key unique (id, workspace_id);`. Do not edit #57's migration (`0012_records.sql` once merged); `id` is the primary key, so existing rows already satisfy the key.
 - **Every record link is a database rule.** `deals.stage_id`, `deals.company_id` and `deals.contact_id`, and each task/note link, use one composite foreign key to the same workspace's row (for example `(company_id, workspace_id) references companies(id, workspace_id)`). A record can only point at a row in its own workspace; a code-level select-then-insert check is not enough. Tasks and notes carry `check (num_nonnulls(deal_id, contact_id, company_id) = 1)` so every task and note has exactly one link, and their links use `on delete cascade`.
 - **`workspace_id` never comes from a request body** (as in #57): writes take it from the session context, `id` is generated in SQL, and each of the four tables enables and forces RLS with one policy per command for `mycrm_app` and attaches `audit_row_change('id', 'workspace_id')`.
 - **Validation is inline and strict.** Required strings (a stage or deal `name`, a task `title`, a note `body`) must be non-empty and are trimmed; `position` is an integer; `amount` is a decimal string or null; the three link ids are uuids or null; a task or note must name exactly one link. Anything else answers 400 before any query. On PATCH an absent field is left unchanged and `null` clears an optional field.
 - **Errors map by SQLSTATE.** 23503 (a link names a missing or foreign row) answers 400 `{"error":"link_not_found"}`; 23505 (a duplicate stage name) answers 409 `{"error":"conflict"}`; the 23514 backstop (zero or two links) answers 400. Any other database error answers 503 `{"error":"unavailable"}`.
-- **Lists use the same value keyset as #57.** Order by `(created_at, id) desc`, `limit` 1..100 default 50, cursor base64url of `<created_at text>|<id>`; a malformed cursor or out-of-range `limit` answers 400 before any query. `pg` returns `numeric` as a string, so `amount` stays a string in the view.
+- **Lists use a value keyset, as in #57.** Deals, tasks and notes order by `(created_at, id) desc` with cursor base64url of `<created_at text>|<id>`. Stages order by `(position, name, id)` ascending (pipeline order, REC-29) with cursor base64url of `<position>|<name>|<id>` and `where (position, name, id) > ($1, $2, $3)` (split on the first and last `|`, since a name may contain one). `limit` 1..100 default 50; a malformed cursor or out-of-range `limit` answers 400 before any query. `pg` returns `numeric` as a string, so `amount` stays a string in the view.
 
 ## Data model
 
 `packages/db/migrations/NNNN_deals.sql` (`NNNN` = the next free number on main; the tenant column is `workspace_id`, the app role is `mycrm_app`):
 
 ```sql
+-- #57's contacts table gains the key the composite contact FKs reference.
+alter table contacts add constraint contacts_id_workspace_key unique (id, workspace_id);
+
 -- owner: records
 create table pipeline_stages (
   id uuid primary key default gen_random_uuid(),
@@ -90,7 +94,7 @@ create table notes (
 
 - Each table enables and forces RLS with one policy per command for `mycrm_app`, `using`/`with check` on `workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid`, and `grant select, insert, update, delete on ... to mycrm_app`. Each attaches `audit_row_change('id', 'workspace_id')` (#10); #10's coverage test fails the build without it.
 - `updated_at` is set to `now()` by the PATCH statement; no trigger.
-- Retention: rows live with the workspace (`on delete cascade` on `workspaces`). A deal, contact or company delete cascades to its tasks and notes (REC-17); a stage delete sets `deals.stage_id` to null and keeps the deal. The append-only audit log keeps every delete event, so the cascade is not silent. Existing rows: none (new tables).
+- Retention: rows live with the workspace (`on delete cascade` on `workspaces`). A deal, contact or company delete cascades to its tasks and notes (REC-26); a contact or company delete sets `deals.contact_id` or `deals.company_id` to null and keeps the deal; a stage delete sets `deals.stage_id` to null and keeps the deal. The append-only audit log keeps every delete event, so the cascade is not silent. Existing rows: none in the four new tables; `contacts` rows already satisfy the new key because `id` is its primary key.
 
 ## Access
 
@@ -113,7 +117,8 @@ create table notes (
 - Check violation (SQLSTATE 23514) from zero or two task/note links: 400 before it can reach the store, no row.
 - Any other database error: 503 `{"error":"unavailable"}`; each request is one transaction, so nothing is left half-written.
 - Invalid body: 400 before any query; no row and no audit event.
-- Deleting a record cascades its tasks and notes in the same transaction; a failure rolls the whole delete back. The cascaded task/note deletes and their audit inserts run as the table owner, as in #57's REC-05, so they work only while the owner bypasses RLS (hosting gate #30); the REC-17 test asserts those audit events so a hosting change that breaks this fails the build.
+- Deleting a record cascades its tasks and notes (and, for a contact or company, sets the deal links to null) in the same transaction; a failure rolls the whole delete back. The cascaded deletes and updates and their audit inserts run as the table owner, as in #57's REC-05, so they work only while the owner bypasses RLS (hosting gate #30); both REC-26 tests (deal delete; contact and company delete) assert those audit events so a hosting change that breaks this fails the build.
+- Adding `contacts_id_workspace_key` fails only if `contacts` is missing (#57 not merged); the migration then fails and nothing is applied, which is why `Depends on: #57`.
 - Missing audit actor (a bug): the insert fails and the whole request rolls back (ADR-0010).
 
 ## Alternatives
