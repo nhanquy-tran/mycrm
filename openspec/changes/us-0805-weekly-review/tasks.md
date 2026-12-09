@@ -3,12 +3,14 @@
 - [ ] Same migration: function `list_review_workspaces(week date)` (security definer, `set search_path = ''`, at most 10 ids, execute revoked from public and granted to `mycrm_app`).
 
 ## Claim
-- [ ] Claim statement with two modes (job, run now) as in design.md; the job never claims a `done`, `skipped`, fresh `running` or 3-attempt row.
+- [ ] Claim statement with two modes (job, run now) as in design.md; the job never claims a `done`, `skipped`, fresh `running`, recently `failed` or 3-attempt row.
+- [ ] Run steps: transaction 1 (claim, `admit`, reads) commits; router call outside any transaction; transaction 2 (proposals, `done`); transaction 3 records `failed` or `skipped`.
 
 ## API (memory)
 - [ ] Task `memory.review` with its input and output validators in `memory/review.ts`.
-- [ ] `runPlaybookReview`, `runPlaybookReviewTick`, `registerPlaybookHandler`, `playbookReviewRoutes`; export from `memory/index.ts`.
-- [ ] Mount the route in `apps/api/src/app.ts`; register the handler in `apps/api/src/main.ts`; add the `./memory` export to `apps/api/package.json`.
+- [ ] `runPlaybookReview`, `runPlaybookReviewTick`, `applyPlaybookProposal`, `playbookReviewRoutes`; export from `memory/index.ts`.
+- [ ] Add the `memory.playbook` case to the `settings` dispatcher in `customisation/handler.ts` (#186), calling `applyPlaybookProposal` through memory's `index.ts`.
+- [ ] Mount the route in `apps/api/src/app.ts`; add the `./memory` export to `apps/api/package.json`. No new handler registration.
 
 ## Worker
 - [ ] Add the `memory-review` job to `apps/worker/src/main.ts`, with the router from `createCaptureRouter`.
