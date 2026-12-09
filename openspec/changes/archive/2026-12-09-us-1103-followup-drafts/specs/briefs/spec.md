@@ -24,6 +24,12 @@ The task input SHALL contain no email address and style samples SHALL come only 
 - **THEN** each address reaches the recorded input as `[email]` and no `@` remains in it
 - Test: `apps/api/src/capabilities/briefs/followup.test.ts`
 
+#### Scenario: BRF-21 addresses in the deal name, stage and contact name are masked
+- **GIVEN** a deal name, stage name and contact first name that contain email addresses
+- **WHEN** a draft is requested
+- **THEN** each address reaches the recorded input as `[email]`, no `@` remains in it, and the returned `to` is still the contact email
+- Test: `apps/api/src/capabilities/briefs/followup.test.ts`
+
 ### Requirement: BRF-22 A draft works with no notes and no sent mail
 When the deal has no notes or the member has sent no mail, the draft SHALL still be produced with empty lists.
 

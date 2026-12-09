@@ -164,6 +164,21 @@ describe("follow-up drafts", () => {
     expect(sent).toContain("Re: quote for [email]");
   });
 
+  it("BRF-21 addresses in the deal name, stage and contact name are masked", async () => {
+    context.mockResolvedValue(
+      ctx({ dealName: "Quote for bob@x.com", stageName: "Waiting on carol@y.test", contactFirstName: "ann@x.com" }),
+    );
+
+    const res = await draft();
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { to: string }).to).toBe("ann@x.com");
+    const [, input] = run.mock.calls[0] ?? [];
+    const sent = JSON.stringify(input);
+    expect(sent).not.toContain("@");
+    expect(sent).toContain("Quote for [email]");
+    expect(sent).toContain("Waiting on [email]");
+  });
+
   it("BRF-22 empty context still drafts", async () => {
     context.mockResolvedValue(ctx({ notes: [] }));
     sentStyle.mockResolvedValue([]);

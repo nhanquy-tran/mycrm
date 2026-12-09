@@ -80,9 +80,9 @@ export type DraftResult = { ok: true; draft: FollowUpDraft } | { ok: false };
 
 export function followUpInput(ctx: DealFollowUpContext, samples: { subject: string; snippet: string }[]): FollowUpInput {
   return {
-    dealName: ctx.dealName,
-    stageName: ctx.stageName,
-    contactFirstName: ctx.contactFirstName,
+    dealName: maskEmails(ctx.dealName),
+    stageName: ctx.stageName === null ? null : maskEmails(ctx.stageName),
+    contactFirstName: ctx.contactFirstName === null ? null : maskEmails(ctx.contactFirstName),
     notes: ctx.notes.slice(0, MAX_NOTES).map((n) => ({ date: n.createdAt.slice(0, 10), text: maskEmails(n.body).slice(0, NOTE_CUT) })),
     styleSamples: samples.slice(0, MAX_SAMPLES).map((s) => ({
       subject: maskEmails(s.subject).slice(0, SAMPLE_CUT),
