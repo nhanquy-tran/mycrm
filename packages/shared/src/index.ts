@@ -74,3 +74,21 @@ export type HistoryPage = { items: HistoryEntry[]; next: string | null };
 
 export type ExclusionKind = "domain" | "address" | "label";
 export type ExclusionRuleView = { id: string; kind: ExclusionKind; value: string; createdAt: string };
+
+export type ActionClass =
+  | "read"
+  | "internal_write"
+  | "record_create"
+  | "merge"
+  | "stage_move"
+  | "external_send"
+  | "delete"
+  | "settings";
+export type AutonomyLevel = "suggest" | "do_and_tell" | "do_silently" | "off";
+export type Admission = {
+  decision: "run" | "propose" | "refuse";
+  level: AutonomyLevel | null;
+  notify: boolean;
+  reason: string;
+};
+export type AutonomySettingView = { actionClass: ActionClass; level: AutonomyLevel; source: "default" | "set" };
