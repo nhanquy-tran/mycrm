@@ -174,7 +174,7 @@ function toEvent(item: Json): CalendarEventInput | null {
   const sourceId = str(item.id);
   if (!sourceId) return null;
   if (item.status === "cancelled") {
-    return { sourceId, status: "cancelled", summary: null, allDay: false, startsAt: null, endsAt: null };
+    return { sourceId, status: "cancelled", summary: null, allDay: false, startsAt: null, endsAt: null, attendees: [] };
   }
   const point = (v: unknown): { at: Date; allDay: boolean } | null => {
     const o = (v ?? {}) as Json;
@@ -193,7 +193,22 @@ function toEvent(item: Json): CalendarEventInput | null {
     allDay: start.allDay,
     startsAt: start.at,
     endsAt: end.at,
+    attendees: attendeeAddresses(item),
   };
+}
+
+const MAX_ATTENDEES = 200;
+
+function attendeeAddresses(item: Json): string[] {
+  const found = new Set<string>();
+  const add = (v: unknown) => {
+    const email = typeof v === "string" ? v.trim().toLowerCase() : "";
+    if (email !== "") found.add(email);
+  };
+  for (const a of list(item.attendees)) add(a.email);
+  const organizer = item.organizer;
+  if (typeof organizer === "object" && organizer !== null) add((organizer as Json).email);
+  return [...found].slice(0, MAX_ATTENDEES);
 }
 
 export async function syncCalendar(

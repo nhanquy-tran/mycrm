@@ -13,6 +13,7 @@ export type CalendarEventInput = {
   allDay: boolean;
   startsAt: Date | null;
   endsAt: Date | null;
+  attendees?: string[];
 };
 
 export type CaptureSyncStore = {
@@ -68,12 +69,12 @@ export function captureSyncStore(pool: pg.Pool): CaptureSyncStore {
     async upsertCalendarEvent(workspaceId, accountEmail, e) {
       await whileConnected(workspaceId, accountEmail, (c) =>
         c.query(
-          `insert into capture_calendar_events (workspace_id, account_email, source_id, status, summary, all_day, starts_at, ends_at)
-           values ($1, $2, $3, $4, $5, $6, $7, $8)
+          `insert into capture_calendar_events (workspace_id, account_email, source_id, status, summary, all_day, starts_at, ends_at, attendees)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            on conflict (workspace_id, account_email, source_id)
            do update set status = excluded.status, summary = excluded.summary, all_day = excluded.all_day,
-             starts_at = excluded.starts_at, ends_at = excluded.ends_at, synced_at = now()`,
-          [workspaceId, accountEmail, e.sourceId, e.status, e.summary, e.allDay, e.startsAt, e.endsAt],
+             starts_at = excluded.starts_at, ends_at = excluded.ends_at, attendees = excluded.attendees, synced_at = now()`,
+          [workspaceId, accountEmail, e.sourceId, e.status, e.summary, e.allDay, e.startsAt, e.endsAt, e.attendees ?? []],
         ),
       );
     },

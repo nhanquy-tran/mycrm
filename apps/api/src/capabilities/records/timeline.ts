@@ -25,7 +25,7 @@ export type TimelineSources = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AT_FORMAT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}$/;
-const KINDS = ["mail", "note", "change"] as const;
+const KINDS = ["mail", "meeting", "note", "change"] as const;
 const MAX_ADDRESSES = 500;
 
 const sourceId = (e: TimelineEntryView): string => e.id.slice(e.kind.length + 1);
@@ -80,12 +80,14 @@ export function mountTimeline(app: Hono<AppEnv>, sources: TimelineSources): void
         if (!record) return c.json({ error: "not_found" }, 404);
         const addresses = [...new Set(record.emails.map((e) => e.trim().toLowerCase()).filter((e) => e !== ""))];
         if (addresses.length > MAX_ADDRESSES) return c.json({ error: "unavailable" }, 503);
-        const [mail, notes, changes] = await Promise.all([
+        const domain = record.domain?.trim().toLowerCase() ?? "";
+        const [mail, meetings, notes, changes] = await Promise.all([
           sources.mail(ws, addresses, before, limit + 1),
+          sources.meetings(ws, { addresses, domains: domain === "" ? [] : [domain] }, before, limit + 1),
           sources.notes(ws, kind, id, before, limit + 1),
           sources.changes(ws, kind, id, before, limit + 1),
         ]);
-        const { entries, more } = mergeTimeline([mail, notes, changes], limit);
+        const { entries, more } = mergeTimeline([mail, meetings, notes, changes], limit);
         const last = entries[entries.length - 1];
         return c.json({ entries, next: more && last ? encodeCursor(keyOf(last)) : null });
       } catch {
@@ -106,12 +108,15 @@ export function pgTimelineSources(pool: pg.Pool): TimelineSources {
           kind === "contacts"
             ? "select email from contacts where id = $1"
             : kind === "companies"
-              ? `select ct.email from companies co left join contacts ct on ct.company_id = co.id
+              ? `select ct.email, co.domain from companies co left join contacts ct on ct.company_id = co.id
                  where co.id = $1 order by ct.email limit ${MAX_ADDRESSES * 4 + 1}`
               : "select ct.email from deals d left join contacts ct on ct.id = d.contact_id where d.id = $1";
-        const rows = (await c.query(sql, [id])).rows as { email: string | null }[];
+        const rows = (await c.query(sql, [id])).rows as { email: string | null; domain?: string | null }[];
         if (rows.length === 0) return null;
-        return { emails: rows.map((r) => r.email).filter((e): e is string => e !== null) };
+        return {
+          emails: rows.map((r) => r.email).filter((e): e is string => e !== null),
+          domain: rows[0]?.domain ?? null,
+        };
       });
     },
     mail: (ws, addresses, before, limit) => listReleasedMail(pool, ws, addresses, before, limit),
