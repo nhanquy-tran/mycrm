@@ -1,4 +1,91 @@
-import type { ActorKind, AuditEventView, InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
+import type {
+  ActorKind,
+  AuditEventView,
+  CompanyView,
+  ContactView,
+  InvitationView,
+  MeResponse,
+  WorkspaceRole,
+} from "@mycrm/shared";
+
+export type RecordsResult<T> = { kind: "ok"; value: T } | { kind: "not_found" } | { kind: "error"; message: string };
+export type RecordsPage<T> = { items: T[]; next: string | null };
+export type ContactInput = {
+  firstName?: string;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  title?: string | null;
+  companyId?: string | null;
+};
+export type CompanyInput = { name?: string; domain?: string | null };
+
+export type RecordsApi = {
+  listContacts: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<ContactView>>>;
+  getContact: (id: string) => Promise<RecordsResult<ContactView>>;
+  createContact: (input: ContactInput) => Promise<RecordsResult<ContactView>>;
+  updateContact: (id: string, input: ContactInput) => Promise<RecordsResult<ContactView>>;
+  listCompanies: (cursor?: string | null) => Promise<RecordsResult<RecordsPage<CompanyView>>>;
+  getCompany: (id: string) => Promise<RecordsResult<CompanyView>>;
+  createCompany: (input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
+  updateCompany: (id: string, input: CompanyInput) => Promise<RecordsResult<CompanyView>>;
+};
+
+const RECORDS_ERRORS: Record<number, string> = {
+  400: "Check the fields and try again.",
+  403: "Your role can't change records.",
+  409: "A company with this name already exists.",
+  503: "mycrm is unavailable right now. Please try again shortly.",
+};
+
+export function createRecordsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): RecordsApi {
+  async function call<T>(
+    path: string,
+    init: RequestInit,
+    okStatuses: number[],
+    parse: (body: unknown) => T,
+  ): Promise<RecordsResult<T>> {
+    try {
+      const res = await fetchFn(path, { credentials: "same-origin", ...init });
+      if (res.status === 404) return { kind: "not_found" };
+      if (!okStatuses.includes(res.status)) {
+        return { kind: "error", message: RECORDS_ERRORS[res.status] ?? "Something went wrong. Please try again." };
+      }
+      return { kind: "ok", value: parse(await res.json()) };
+    } catch {
+      return { kind: "error", message: "Something went wrong. Please try again." };
+    }
+  }
+  const send = (method: string, body: unknown): RequestInit => ({
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const list = <T>(table: "contacts" | "companies", cursor: string | null | undefined) =>
+    call<RecordsPage<T>>(
+      `/api/records/${table}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+      {},
+      [200],
+      (body) => {
+        const b = body as Record<string, unknown>;
+        const items = b[table];
+        if (!Array.isArray(items)) throw new Error("bad page");
+        return { items: items as T[], next: typeof b.next === "string" ? b.next : null };
+      },
+    );
+  const one = <T>(path: string, init: RequestInit, ok: number[]) => call<T>(path, init, ok, (body) => body as T);
+  const url = (table: string, id?: string) => `/api/records/${table}${id === undefined ? "" : `/${encodeURIComponent(id)}`}`;
+  return {
+    listContacts: (cursor) => list<ContactView>("contacts", cursor),
+    getContact: (id) => one<ContactView>(url("contacts", id), {}, [200]),
+    createContact: (input) => one<ContactView>(url("contacts"), send("POST", input), [201]),
+    updateContact: (id, input) => one<ContactView>(url("contacts", id), send("PATCH", input), [200]),
+    listCompanies: (cursor) => list<CompanyView>("companies", cursor),
+    getCompany: (id) => one<CompanyView>(url("companies", id), {}, [200]),
+    createCompany: (input) => one<CompanyView>(url("companies"), send("POST", input), [201]),
+    updateCompany: (id, input) => one<CompanyView>(url("companies", id), send("PATCH", input), [200]),
+  };
+}
 
 export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };
 export type InvitationResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
