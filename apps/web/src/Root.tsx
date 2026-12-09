@@ -1,18 +1,33 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, createInvitationsApi, type ApiClient, type InvitationsApi } from "./api";
+import {
+  createApiClient,
+  createInvitationsApi,
+  createRecordsApi,
+  type ApiClient,
+  type InvitationsApi,
+  type RecordsApi,
+} from "./api";
 import { AcceptInvitePage } from "./AcceptInvitePage";
 import { AuditPage } from "./AuditPage";
+import { CompaniesPage } from "./CompaniesPage";
+import { ContactsPage } from "./ContactsPage";
 import { MembersPage } from "./MembersPage";
 import { SignInPage } from "./SignInPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
-export type RootProps = { api?: ApiClient; invitations?: InvitationsApi; navigate?: (path: string) => void };
+export type RootProps = {
+  api?: ApiClient;
+  invitations?: InvitationsApi;
+  records?: RecordsApi;
+  navigate?: (path: string) => void;
+};
 
 type ShellState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; me: MeResponse };
 
 const defaultApi = createApiClient();
 const defaultInvitations = createInvitationsApi();
+const defaultRecords = createRecordsApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -76,7 +91,12 @@ function Shell({
   );
 }
 
-export function Root({ api = defaultApi, invitations = defaultInvitations, navigate = defaultNavigate }: RootProps) {
+export function Root({
+  api = defaultApi,
+  invitations = defaultInvitations,
+  records = defaultRecords,
+  navigate = defaultNavigate,
+}: RootProps) {
   const [location] = useState(() => ({
     path: window.location.pathname,
     error: new URLSearchParams(window.location.search).get("error"),
@@ -104,6 +124,20 @@ export function Root({ api = defaultApi, invitations = defaultInvitations, navig
     return (
       <Shell api={api} navigate={navigate}>
         {(me) => <AuditPage role={me.role} api={api} />}
+      </Shell>
+    );
+  }
+  if (/^\/contacts(\/|$)/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <ContactsPage path={location.path} role={me.role} records={records} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/companies(\/|$)/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate}>
+        {(me) => <CompaniesPage path={location.path} role={me.role} records={records} navigate={navigate} />}
       </Shell>
     );
   }
