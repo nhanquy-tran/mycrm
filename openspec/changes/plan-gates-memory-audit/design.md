@@ -1,0 +1,34 @@
+# Design
+
+- **Only `entitlements(parsePlan(plan))` from `apps/api/src/capabilities/plans/index.ts` decides.** No plan name is compared anywhere else. Routes read the plan with `getWorkspacePlan`; inside the claim transaction the tick reads `workspaces.plan` and passes it through `parsePlan`. Any read failure refuses (fail closed).
+- **Review, run now:** the route checks the plan after the admin role check and before `runPlaybookReview`, so a Free workspace creates no review row. Free: 403 `{"error":"plan_limit"}`. Plan read failure: 503 `unavailable`.
+- **Review, job:** `runPlaybookReview` takes an option `enforcePlan` that only `runPlaybookReviewTick` sets (other callers and tests keep their behaviour). With it, after `claimReview` and before `admit`, a Free workspace ends `skipped` with code `plan_limit` and no model call. The skipped row is deliberate: `list_review_workspaces` returns only workspaces with no row this week, at most 10, so unclaimed Free workspaces would fill the list and starve paying ones. Upgrading mid-week does not re-run the job that week; an admin can run it now. If the plan read throws, the transaction rolls back with the claim; the tick reports it, moves on, and retries next tick.
+- **Export route** lives in `apps/api/src/capabilities/audit/export.ts` (`streamAuditCsv`, `csvCell`), mounted by the audit routes as `GET /audit/export`. Check order: 401 (no session), 403 (not admin), 503 (plan unreadable), 403 `plan_limit`, 400 `invalid_request` (params), then the export. Plan before params so a refused plan learns nothing about parameters.
+- **Range:** `from` and `to` are both required ISO dates or timestamps (same parser as `GET /audit`); window is `from <= time < to`; `to` must be after `from` and at most 31 × 24 h later. Anything else is 400 before any query.
+- **Columns, fixed:** `time` (UTC, microseconds), `actor_kind`, `actor_id`, `action` (insert, update or delete), `record_type` (table), `record_id`. The SQL selects only those columns: not `changed_columns`, not user names or emails, never row values. Every cell goes through `csvCell`: quote when it holds a comma, quote, CR or LF (double the quotes), and prefix `'` when it starts with `=`, `+`, `-` or `@`. Header row first; CRLF line ends; `content-type: text/csv; charset=utf-8`; `content-disposition: attachment; filename="audit-<from>-<to>.csv"` (dates only); `cache-control: no-store`.
+- **Streaming:** ascending keyset batches of 1000 on `(occurred_at, id)`, each its own short workspace-scoped call (no long transaction); the next batch starts after the last row's key, so rows inserted during the export cannot duplicate or reorder earlier ones. Stop fetching when the client disconnects.
+- **Failure:** the first batch is read before headers are sent; if it fails the answer is 503 `unavailable`. A later batch failing aborts the response (the body errors, no clean end) so a truncated file is never mistaken for a complete one; no error text goes in the body.
+- **The export is recorded:** before the first batch, one `audit_events` row is inserted as the admin (`operation` `insert`, table `audit_export`, a fresh uuid as row id, `changed_columns` empty), as the refused-send event does for `send_guard`. If that insert fails the answer is 503 and nothing is streamed.
+- Wiring: Forms: None. Navigation: None (API only).
+
+## Data model
+None. No table, column, migration or grant changes; the export inserts into the existing `audit_events` (owner `workspaces`, forced RLS, append-only) and the review writes the existing `memory_reviews` row. Retention of `audit_export` events follows the audit log's.
+
+## Contracts
+`GET /audit/export` is new; `POST /playbook/review` gains a 403 `plan_limit` answer. Nothing in `packages/shared` changes and no installed extension calls either route.
+
+## Access
+- Read: admins of the workspace on Team; rows come through the workspace-scoped session, so forced `audit_events` RLS limits them to the session's workspace (WSP-84).
+- Write: one `audit_events` insert per export, as the session's admin; no other table is written.
+- Filter: the workspace comes from the session only; no parameter names a workspace.
+- Volume: 31 days can pass 1000 rows; reads are 1000-row keyset batches, nothing aggregates in memory, and the response is never buffered whole.
+- Access columns: none added; `workspaces.plan` is writable only by the operator command (PLN-07).
+
+## Failure modes
+Plan read, event insert and each batch read fail closed as above; no SQL, row or mail text in any error or log line.
+
+## Alternatives
+Returning the range as one JSON page was not chosen (31 days can be large). A plan check inside admission was not chosen: these are routes, not actions.
+
+## ADR impact
+Follows ADR-0010 (audit log) and ADR-0005 (role check). No new or changed ADR; the export stores nothing but one audit row and its columns carry no field values.
