@@ -55,24 +55,25 @@ The application role (`mycrm_app`) MUST NOT be able to update `workspaces.plan`;
 (test: `apps/api/src/capabilities/plans/plan.db.test.ts`)
 
 ### Requirement: PLN-08 A plan change is applied once and audited
-`setPlan` SHALL update the plan only `where plan is distinct from` the new plan, and the change MUST appear in the audit log (ADR-0010) as a `system` update on `workspaces` whose changed columns include `plan`.
+`setPlan` (in the workspaces capability, which owns the table) SHALL update the plan only `where plan is distinct from` the new plan, and the change MUST appear in the audit log (ADR-0010) as a `system` update on `workspaces` whose changed columns include `plan`.
 
 #### Scenario: PLN-08 changing the plan writes one audit event
 - **GIVEN** a `free` workspace
 - **WHEN** `setPlan` sets `pro`
 - **THEN** the plan is `pro` and one audit event exists with actor kind `system`, operation `update`, table `workspaces` and `plan` in its changed columns
-(test: `apps/api/src/capabilities/plans/set-plan.db.test.ts`)
+(test: `apps/api/src/capabilities/workspaces/set-plan.db.test.ts`)
 
 #### Scenario: PLN-09 setting the same plan writes nothing
 - **GIVEN** a `pro` workspace
 - **WHEN** `setPlan` sets `pro` twice
 - **THEN** both calls succeed as no-ops and no audit event is added
-(test: `apps/api/src/capabilities/plans/set-plan.db.test.ts`)
+(test: `apps/api/src/capabilities/workspaces/set-plan.db.test.ts`)
 
 ### Requirement: PLN-10 The operator command checks its input
 `npm run plan:set -- <workspace> <plan>` SHALL exit 1 without touching the database for a missing argument, a non-uuid workspace or a plan other than `free`, `pro`, `team`, and SHALL exit 1 for an unknown workspace.
 
 #### Scenario: PLN-10 bad arguments are refused before any query
+- **GIVEN** a pool whose query records every call
 - **WHEN** the command runs with no arguments, with `not-a-uuid pro`, and with `<uuid> gold`
 - **THEN** each prints usage, exits 1 and runs no query
 (test: `apps/api/src/capabilities/plans/cli.test.ts`)
@@ -81,7 +82,7 @@ The application role (`mycrm_app`) MUST NOT be able to update `workspaces.plan`;
 - **GIVEN** a uuid that matches no workspace
 - **WHEN** the command runs with plan `pro`
 - **THEN** it prints "workspace not found", exits 1 and no audit event is written
-(test: `apps/api/src/capabilities/plans/set-plan.db.test.ts`)
+(test: `apps/api/src/capabilities/plans/cli.db.test.ts`)
 
 ### Requirement: PLN-12 A database failure leaves the plan unchanged
 When the update fails, the command MUST exit 1 with a generic message and the plan MUST stay as it was.

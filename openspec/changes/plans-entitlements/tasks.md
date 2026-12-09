@@ -1,8 +1,11 @@
 # Tasks
 
 ## Database
-- [ ] Migration adding `workspaces.plan` with the check constraint and default `free` (`plan.db.test.ts`).
+- [ ] Migration adding `workspaces.plan` with the check constraint, default `free` and a column comment naming the workspaces capability (`setPlan`) as writer (`plan.db.test.ts`).
+
+## Workspaces capability
+- [ ] `apps/api/src/capabilities/workspaces/plan.ts`: `setPlan` (missing / unchanged / changed), exported from `workspaces/index.ts` (`set-plan.db.test.ts`).
 
 ## Plans capability
-- [ ] `apps/api/src/capabilities/plans/`: `entitlements`, `parsePlan`, `getWorkspacePlan`, `setPlan`, `index.ts` (`entitlements.test.ts`, `set-plan.db.test.ts`).
-- [ ] `cli.ts` running `setPlan` with argument checks and exit codes; `plan:set` script in `package.json` (`cli.test.ts`).
+- [ ] `apps/api/src/capabilities/plans/`: `entitlements`, `parsePlan`, `getWorkspacePlan`, `index.ts` (`entitlements.test.ts`, `plan.db.test.ts`).
+- [ ] `cli.ts`: argument checks, its own owner-role pool (with `error` listener, ended in `finally`), `setPlan` through the workspaces index, exit codes; `plan:set` script in `package.json` (`cli.test.ts`, `cli.db.test.ts`).
