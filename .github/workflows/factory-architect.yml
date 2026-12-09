@@ -3,22 +3,27 @@ name: "Factory 1: architect review"
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # Re-run the review by hand, e.g. after its pull_request run waited for approval: the spec PR's number.
+  workflow_dispatch:
+    inputs:
+      pr: { description: "Spec PR number", required: true }
 
 concurrency:
-  group: architect-${{ github.event.pull_request.number }}
+  group: architect-${{ github.event.pull_request.number || inputs.pr }}
   cancel-in-progress: true
 
 permissions:
   contents: read
   pull-requests: write
   issues: write
+  statuses: write
 
 jobs:
   architect:
-    if: startsWith(github.head_ref, 'spec/') && github.actor == github.repository_owner
+    if: (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'spec/')) && github.actor == github.repository_owner
     uses: nhanquy-tran/ai-factory/.github/workflows/architect.yml@v1
     with:
-      pr: ${{ format('{0}', github.event.pull_request.number) }}
+      pr: ${{ github.event.pull_request.number && format('{0}', github.event.pull_request.number) || inputs.pr }}
       head_ref: ${{ github.head_ref }}
       base_sha: ${{ github.event.pull_request.base.sha }}
       factory_ref: v1
