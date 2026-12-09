@@ -1,0 +1,59 @@
+import type pg from "pg";
+import { captureReader } from "../capture";
+import { evidenceTx } from "../evidence";
+import { applyAiValue } from "../records";
+import { withWorkspace } from "../workspaces";
+import { pgEntityResolver, type Resolved, type WrittenValue } from "./index";
+
+export class ItemNotFoundError extends Error {}
+export class ItemNotReleasedError extends Error {}
+
+const SENDER = /^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/;
+
+function parseSender(sender: string): { address: string; displayName: string | null } {
+  const m = SENDER.exec(sender);
+  if (!m) return { address: sender, displayName: null };
+  const name = (m[1] ?? "").trim();
+  return { address: m[2] ?? sender, displayName: name === "" ? null : name };
+}
+
+export async function resolveReleasedItem(pool: pg.Pool, input: { workspaceId: string; itemId: string }): Promise<Resolved> {
+  const { workspaceId, itemId } = input;
+  const item = await withWorkspace(pool, workspaceId, (client) => captureReader(client).getItem(itemId), { kind: "system", id: null });
+  if (!item) throw new ItemNotFoundError("capture item not found");
+  if (item.status !== "released") throw new ItemNotReleasedError("capture item is not released");
+
+  const { address, displayName } = parseSender(item.sender);
+  // ADR-0005: a system job with no autonomy setting; US-0701 replaces the marker with the admission call
+  const onWritten = async (client: pg.PoolClient, written: WrittenValue[]): Promise<void> => {
+    const evidence = evidenceTx(client);
+    for (const w of written) {
+      const target = { recordTable: w.recordTable, recordId: w.recordId, field: w.field };
+      const winner = await evidence.getWinningValue(workspaceId, target);
+      if (winner?.source === "person") continue;
+      await applyAiValue(
+        pool,
+        workspaceId,
+        {
+          ...target,
+          value: w.value,
+          sourceType: "message",
+          sourceId: item.sourceId,
+          quote: w.quote,
+          model: "rules",
+          task: "resolve-participant",
+          confidence: w.confidence,
+        },
+        { client, admitted: true },
+      );
+    }
+  };
+  return pgEntityResolver(pool).resolveParticipant({
+    workspaceId,
+    address,
+    displayName,
+    signature: item.snippet,
+    sender: item.sender,
+    onWritten,
+  });
+}

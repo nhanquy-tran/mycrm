@@ -5,8 +5,27 @@ import { withWorkspace } from "../workspaces";
 export { colleagueGuard } from "./colleague-guard";
 export type { GuardResult } from "./colleague-guard";
 
-export type ResolveInput = { workspaceId: string; address: string; displayName: string | null; signature: string | null };
-export type Resolved = { contactId: string; companyId: string | null };
+export type ResolveInput = {
+  workspaceId: string;
+  address: string;
+  displayName: string | null;
+  signature: string | null;
+  // the raw sender string, quoted as evidence for sender-derived values
+  sender?: string;
+  onWritten?: (client: pg.PoolClient, written: WrittenValue[]) => Promise<void>;
+};
+export type WrittenValue = {
+  recordTable: "contacts" | "companies";
+  recordId: string;
+  field: string;
+  value: string;
+  quote: string;
+  kind: "created" | "fill";
+  confidence: number;
+};
+export type Resolved = { contactId: string; companyId: string | null; written: WrittenValue[] };
+
+export { resolveReleasedItem, ItemNotFoundError, ItemNotReleasedError } from "./captured";
 
 export class InvalidAddressError extends Error {}
 
@@ -79,13 +98,49 @@ async function lock(client: pg.PoolClient, workspaceId: string, key: string): Pr
   await client.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [`${workspaceId}:${key}`]);
 }
 
-async function resolveCompany(client: pg.PoolClient, workspaceId: string, domain: string, signatureCompany: string | null): Promise<string | null> {
+type Collector = {
+  hook: boolean;
+  sender: string;
+  signatureCompany: string | null;
+  written: WrittenValue[];
+};
+
+const clip = (text: string): string => text.slice(0, MAX_LINE);
+
+function listCompany(c: Collector, recordId: string, field: "name" | "domain", value: string, fromSignature: boolean, kind: "created" | "fill"): void {
+  c.written.push({
+    recordTable: "companies",
+    recordId,
+    field,
+    value,
+    quote: clip(fromSignature && c.signatureCompany ? c.signatureCompany : c.sender),
+    kind,
+    confidence: fromSignature ? 0.8 : 1,
+  });
+}
+
+async function resolveCompany(
+  client: pg.PoolClient,
+  workspaceId: string,
+  domain: string,
+  signatureCompany: string | null,
+  c: Collector,
+): Promise<string | null> {
   const reader = recordsReader(client);
   const writer = recordsWriter(client);
   const byName = async (name: string, domainValue: string | null): Promise<string> => {
     await lock(client, workspaceId, `company-name:${name.toLowerCase()}`);
     const existing = await reader.findCompanyByName(name);
-    return existing ? existing.id : writer.insertCompany(workspaceId, name, domainValue);
+    if (existing) return existing.id;
+    const id = await writer.insertCompany(workspaceId, name, domainValue);
+    listCompany(c, id, "name", name, true, "created");
+    return id;
+  };
+  const created = async (name: string): Promise<string> => {
+    const id = await writer.insertCompany(workspaceId, name, domain);
+    listCompany(c, id, "name", name, false, "created");
+    listCompany(c, id, "domain", domain, false, "created");
+    return id;
   };
 
   if (isFreeMailDomain(domain)) return signatureCompany ? byName(signatureCompany, null) : null;
@@ -102,15 +157,18 @@ async function resolveCompany(client: pg.PoolClient, workspaceId: string, domain
     const short = shortName(domain);
     await lock(client, workspaceId, `company-name:${short.toLowerCase()}`);
     if (!(await reader.findCompanyByName(short))) {
-      companyId = await writer.insertCompany(workspaceId, short, domain);
+      companyId = await created(short);
     } else {
       await lock(client, workspaceId, `company-name:${domain}`);
       const full = await reader.findCompanyByName(domain);
       if (full) {
-        if (full.domain === null) await writer.fillCompanyDomain(full.id, domain);
+        if (full.domain === null) {
+          if (!c.hook) await writer.fillCompanyDomain(full.id, domain);
+          listCompany(c, full.id, "domain", domain, false, "fill");
+        }
         companyId = full.id;
       } else {
-        companyId = await writer.insertCompany(workspaceId, domain, domain);
+        companyId = await created(domain);
       }
     }
   }
@@ -128,6 +186,13 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
       const { address, local, domain } = normalise(input.address);
       const { workspaceId } = input;
       const signature = parseSignature(input.signature, input.displayName);
+      const collector: Collector = {
+        hook: input.onWritten !== undefined,
+        sender: input.sender ?? address,
+        signatureCompany: signature.company,
+        written: [],
+      };
+      const companyFromSignature = isFreeMailDomain(domain);
       return withWorkspace(
         pool,
         workspaceId,
@@ -137,18 +202,42 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
           const reader = recordsReader(client);
           const writer = recordsWriter(client);
 
-          const companyId = await resolveCompany(client, workspaceId, domain, signature.company);
+          const companyId = await resolveCompany(client, workspaceId, domain, signature.company, collector);
+
+          const listContact = (contactId: string, kind: "created" | "fill", need: { email: boolean; company: boolean; title: boolean }) => {
+            const push = (field: string, value: string, quote: string, confidence: number) =>
+              collector.written.push({ recordTable: "contacts", recordId: contactId, field, value, quote: clip(quote), kind, confidence });
+            if (need.email) push("email", address, collector.sender, 1);
+            if (need.company && companyId) {
+              if (companyFromSignature) push("companyId", companyId, signature.company ?? collector.sender, 0.8);
+              else push("companyId", companyId, collector.sender, 1);
+            }
+            if (need.title && signature.title) push("title", signature.title, signature.title, 0.8);
+          };
+          const fill = async (contactId: string) => {
+            const current = (await client.query("select email, company_id, title from contacts where id = $1", [contactId])).rows[0] as
+              | { email: string | null; company_id: string | null; title: string | null }
+              | undefined;
+            if (!collector.hook) await writer.fillContact(contactId, { email: address, companyId, title: signature.title });
+            if (current) {
+              listContact(contactId, "fill", { email: current.email === null, company: current.company_id === null, title: current.title === null });
+            }
+          };
+          const finish = async (contactId: string): Promise<Resolved> => {
+            if (input.onWritten) await input.onWritten(client, collector.written);
+            return { contactId, companyId, written: collector.written };
+          };
 
           const known = await client.query("select contact_id from entity_identities where kind = 'email' and value = $1", [address]);
           let contactId = (known.rows[0] as { contact_id: string } | undefined)?.contact_id ?? null;
           if (contactId) {
-            await writer.fillContact(contactId, { email: address, companyId, title: signature.title });
-            return { contactId, companyId };
+            await fill(contactId);
+            return finish(contactId);
           }
           const match = await reader.findContactByEmail(address);
           if (match) {
             contactId = match.id;
-            await writer.fillContact(contactId, { email: address, companyId, title: signature.title });
+            await fill(contactId);
           } else {
             const { first, last } = splitName(input.displayName, local);
             contactId = await writer.insertContact({
@@ -159,13 +248,14 @@ export function pgEntityResolver(pool: pg.Pool): { resolveParticipant(input: Res
               companyId,
               title: signature.title,
             });
+            listContact(contactId, "created", { email: true, company: true, title: true });
           }
           await client.query("insert into entity_identities (workspace_id, kind, value, contact_id) values ($1, 'email', $2, $3)", [
             workspaceId,
             address,
             contactId,
           ]);
-          return { contactId, companyId };
+          return finish(contactId);
         },
         { kind: "system", id: null },
       );
