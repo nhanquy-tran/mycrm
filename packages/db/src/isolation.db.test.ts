@@ -27,6 +27,14 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  invitations: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    const r = await c.query<{ id: string }>(
+      "insert into invitations (workspace_id, email, role, token_hash) values ($1, $2, 'member', $3) returning id",
+      [workspaceId, `${randomUUID()}@t.test`, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
 };
 
 const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);

@@ -4,7 +4,8 @@ import { getCookie } from "hono/cookie";
 import { errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 import type pg from "pg";
 import { withAppRole, withWorkspace } from "./context";
-import { createSession, lookupSession, signValue, tokenFromRequest, verifySignedValue, type SessionConfig } from "./session";
+import { parseInvite } from "./invitations";
+import { createSession, hashInviteToken, lookupSession, signValue, tokenFromRequest, verifySignedValue, type SessionConfig } from "./session";
 
 export type GoogleConfig = { clientId: string; clientSecret: string; publicUrl: string };
 export type GoogleKeys = JWTVerifyGetKey;
@@ -17,6 +18,8 @@ type SignInError =
   | "provider_error"
   | "invalid_token"
   | "email_unverified"
+  | "invite_invalid"
+  | "invite_email_mismatch"
   | "unavailable";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -72,7 +75,9 @@ function oauthCookie(value: string, maxAge: number, session: SessionConfig): str
   return parts.join("; ");
 }
 
-function readTransient(raw: string | undefined, secret: string): { state: string; nonce: string; verifier: string } | null {
+type Transient = { state: string; nonce: string; verifier: string; invite: { workspaceId: string; token: string } | null };
+
+function readTransient(raw: string | undefined, secret: string): Transient | null {
   if (!raw) return null;
   const value = verifySignedValue(raw, secret);
   if (value === null) return null;
@@ -87,7 +92,12 @@ function readTransient(raw: string | undefined, secret: string): { state: string
     ) {
       return null;
     }
-    return { state: p.state, nonce: p.nonce, verifier: p.verifier };
+    let invite: Transient["invite"] = null;
+    if (p.invite !== undefined) {
+      invite = typeof p.invite === "string" ? parseInvite(p.invite) : null;
+      if (!invite) return null;
+    }
+    return { state: p.state, nonce: p.nonce, verifier: p.verifier, invite };
   } catch {
     return null;
   }
@@ -106,11 +116,17 @@ export function googleRoutes(pool: pg.Pool, session: SessionConfig, google: Goog
   app.get("/auth/google/start", (c) => {
     const cfg = google.config;
     if (!cfg) return c.json({ error: "sign_in_unavailable" }, 503);
+    const rawInvite = c.req.query("invite");
+    if (rawInvite !== undefined && parseInvite(rawInvite) === null) {
+      return c.redirect(`${base}/sign-in?error=invite_invalid`, 302);
+    }
     const state = random(16);
     const nonce = random(16);
     const verifier = random(32);
     const exp = Date.now() + OAUTH_TTL_SECONDS * 1000;
-    const payload = Buffer.from(JSON.stringify({ state, nonce, verifier, exp })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({ state, nonce, verifier, exp, ...(rawInvite === undefined ? {} : { invite: rawInvite }) }),
+    ).toString("base64url");
     const query = new URLSearchParams({
       response_type: "code",
       client_id: cfg.clientId,
@@ -175,28 +191,51 @@ export function googleRoutes(pool: pg.Pool, session: SessionConfig, google: Goog
     if (claims.email_verified !== true) return fail("email_unverified");
 
     try {
-      const who = await withAppRole(pool, async (client) => {
-        const r = await client.query("select user_id, workspace_id from sign_in_with_identity('google', $1, $2, $3)", [
-          claims.sub,
-          claims.email,
-          claims.name ?? null,
-        ]);
-        return r.rows[0] as { user_id: string; workspace_id: string } | undefined;
-      });
-      if (!who) return fail("unavailable");
-
+      const invite = transient.invite;
       const token = tokenFromRequest(c.req.header("cookie"), session);
       const previous = token ? await lookupSession(pool, token, session) : null;
-      const created = await withWorkspace(pool, who.workspace_id, async (client) => {
+      const issue = async (client: pg.PoolClient, who: { user_id: string; workspace_id: string }) => {
         if (previous && previous.workspaceId === who.workspace_id) {
           await client.query("update sessions set revoked_at = now() where id = $1 and revoked_at is null", [
             previous.sessionId,
           ]);
         }
         return createSession(client, { userId: who.user_id, workspaceId: who.workspace_id }, session);
-      });
+      };
+
+      let created: Awaited<ReturnType<typeof createSession>> | undefined;
+      if (invite) {
+        // accepting and signing in share one transaction: a failed session leaves the invitation pending
+        created = await withWorkspace(pool, invite.workspaceId, async (client) => {
+          const r = await client.query("select user_id, workspace_id from accept_invitation($1, $2, 'google', $3, $4, $5)", [
+            invite.workspaceId,
+            hashInviteToken(invite.token, session.secret),
+            claims.sub,
+            claims.email,
+            claims.name ?? null,
+          ]);
+          const who = r.rows[0] as { user_id: string; workspace_id: string } | undefined;
+          if (!who) throw new Error("accept_invitation returned no row");
+          return issue(client, who);
+        });
+      } else {
+        const who = await withAppRole(pool, async (client) => {
+          const r = await client.query("select user_id, workspace_id from sign_in_with_identity('google', $1, $2, $3)", [
+            claims.sub,
+            claims.email,
+            claims.name ?? null,
+          ]);
+          return r.rows[0] as { user_id: string; workspace_id: string } | undefined;
+        });
+        if (!who) return fail("unavailable");
+        created = await withWorkspace(pool, who.workspace_id, (client) => issue(client, who));
+      }
       c.header("Set-Cookie", created.cookie, { append: true });
-    } catch {
+    } catch (err) {
+      const e = err as { code?: string; message?: string };
+      if (transient.invite && e.code === "P0001") {
+        if (e.message === "invite_invalid" || e.message === "invite_email_mismatch") return fail(e.message);
+      }
       return fail("unavailable");
     }
     return c.redirect(`${base}/`, 302);

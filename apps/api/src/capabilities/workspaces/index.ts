@@ -4,5 +4,6 @@ export { requireSession, createSession, signValue, verifySignedValue, loadSessio
 export type { SessionContext, SessionConfig } from "./session";
 export { requireRole, roleAllows, sessionAndRole, assertRoleDeclarations, PUBLIC_ROUTES } from "./roles";
 export { workspaceRoutes } from "./routes";
+export { invitationRoutes } from "./invitations";
 export { googleRoutes, loadGoogleConfig, verifyGoogleIdToken } from "./google";
 export type { GoogleConfig, GoogleDeps, GoogleKeys, GoogleClaims } from "./google";
