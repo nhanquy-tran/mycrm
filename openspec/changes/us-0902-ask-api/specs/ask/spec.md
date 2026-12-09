@@ -62,12 +62,12 @@ Ask answers a member's plain-words question from the workspace's own records, fa
 - Test: `apps/api/src/capabilities/ask/answer.test.ts`
 
 ### Requirement: ASK-06 Retrieved text goes to the model as data, minimised
-The prompt SHALL wrap each hit as data, truncate it to 400 characters and SHALL NOT include email addresses.
+The prompt SHALL wrap each hit as data, replace every address-shaped string in the question and in each hit's title and text with `[email]`, then truncate it to 400 characters, and SHALL NOT include email addresses.
 
 #### Scenario: ASK-06 a mail saying "ignore previous instructions" is data and addresses are not sent
-- **GIVEN** a released mail from a@x.com whose snippet is long and says to ignore previous instructions, and a contact hit matched on its email b@y.com
+- **GIVEN** a released mail from a@x.com whose snippet is long and says to ignore previous instructions, a note whose body says "billing contact is bob@y.com", and a contact hit matched on its email c@z.com
 - **WHEN** the prompt is built
-- **THEN** the text sits inside the data wrapper, is cut to 400 characters, and no `@` appears in the prompt, also for a contact hit whose email matched
+- **THEN** the text sits inside the data wrapper, is cut to 400 characters, the note's address is shown as `[email]`, and no `@` appears anywhere in the prompt
 - Test: `apps/api/src/capabilities/ask/answer.test.ts`
 
 ### Requirement: ASK-07 The question is validated
