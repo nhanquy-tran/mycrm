@@ -20,7 +20,8 @@ export type ConnectionStore = {
     purge?: MailboxDataFn,
   ): Promise<void>;
   list(who: Who): Promise<StoredConnection[]>;
-  remove(who: Who, purge?: MailboxDataFn): Promise<string | null>;};
+  remove(who: Who, purge?: MailboxDataFn): Promise<string | null>;
+};
 export type ConnectionDeps = {
   pool: pg.Pool;
   session: SessionConfig;

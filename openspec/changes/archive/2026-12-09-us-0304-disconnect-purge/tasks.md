@@ -23,4 +23,9 @@ Start only after #72 (and #69) are merged.
 ## 5. Wiring
 
 - [x] 5.1 `apps/api/src/main.ts`: pass the capture purge in the connection deps.
-- [ ] 5.2 Run `npm run check` and fix failures.
+- [x] 5.2 Run `npm run check` and fix failures.
+
+## 6. Review fixes (PR #149)
+
+- [x] 6.1 Sync writes (`setCursor`, `upsertCalendarEvent`, held mail inserts) take the purge's per-mailbox lock (`lockMailbox`, key `mailboxLockKey`) and write nothing once no connection uses the email; test `CAP-41 a sync that read its targets before the disconnect writes nothing back`.
+- [x] 6.2 `mailbox_email_in_use` answers only for `app.workspace_id`; test `CAP-43 the in-use check answers only about the current workspace`.

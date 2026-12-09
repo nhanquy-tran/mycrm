@@ -199,6 +199,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-22 a first sync with no cursor stores the current history id and enqueues nothing", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     const g = fakeGoogle((c) => (c.route === "profile" ? { emailAddress: address, historyId: "12345678901234567890" } : undefined));
 
     await syncGmail(gmailDeps(g.fetch), { workspaceId: ws, accountEmail: address }, "at-1");
@@ -212,6 +213,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-23 a sync with a cursor enqueues only the changes after it", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     await seedCursor(ws, address, "gmail", "1001");
     const g = fakeGoogle((c) =>
       c.route === "history" ? { history: [{ messagesAdded: [{ message: { id: "m3" } }] }], historyId: "1005" } : undefined,
@@ -230,6 +232,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-24 a failed fetch keeps the cursor and the next run resumes without duplicates", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     await seedCursor(ws, address, "gmail", "1001");
     const g = fakeGoogle((c, n) => {
       if (c.route !== "history") return undefined;
@@ -249,6 +252,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-24 an expired history id falls back to a bounded catch-up once", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     const updatedAt = new Date("2026-12-01T10:00:00Z");
     await seedCursor(ws, address, "gmail", "500", updatedAt);
     await pool.query("insert into capture_items (workspace_id, source_id, sender) values ($1, $2, 'ann@x.test')", [ws, `${address}:m1`]);
@@ -278,6 +282,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-25 the calendar channel stores events then advances its sync token", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     const runStart = new Date("2026-12-09T08:00:00Z");
     const g = fakeGoogle((c) => {
       if (c.route !== "calendar") return undefined;
@@ -300,6 +305,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-25 a failed calendar fetch keeps the token and a 410 Gone triggers one resync", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     await seedCursor(ws, address, "calendar", "T1");
     await seedEvent(ws, address, "e1", "e1 old");
     let failedOnce = false;
@@ -333,6 +339,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-21 a cancelled event becomes a tombstone and an all-day event is normalised", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     await seedCursor(ws, address, "calendar", "T1");
     await seedEvent(ws, address, "e1", "Secret meeting");
     const g = fakeGoogle((c) =>
@@ -361,6 +368,7 @@ describe.skipIf(!enabled)("continuous sync (database)", () => {
   it("CAP-26 two concurrent syncs of the same event keep one row", async () => {
     const ws = await newWorkspace();
     const address = email();
+    await connect(ws, address, "rt-sync");
     const s = store();
     const ev = (summary: string) => ({
       sourceId: "e1",

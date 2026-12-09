@@ -19,6 +19,14 @@ export type CaptureStore = {
 
 const SYSTEM: Actor = { kind: "system", id: null };
 
+export const insertHeldItemRow = (c: pg.PoolClient, workspaceId: string, item: CaptureItemInput) =>
+  c.query(
+    `insert into capture_items (workspace_id, source_id, sender, subject, snippet)
+     values ($1, $2, $3, $4, $5)
+     on conflict (workspace_id, source_id) do nothing`,
+    [workspaceId, item.sourceId, item.sender, item.subject, item.snippet],
+  );
+
 export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
   const hold = (workspaceId: string, sourceId: string, senderVerdict: string | null, threadVerdict: string | null, reason: string) =>
     withWorkspace(
@@ -35,18 +43,7 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter): CaptureStore {
 
   return {
     async insertHeldItem(workspaceId, item) {
-      await withWorkspace(
-        pool,
-        workspaceId,
-        (c) =>
-          c.query(
-            `insert into capture_items (workspace_id, source_id, sender, subject, snippet)
-             values ($1, $2, $3, $4, $5)
-             on conflict (workspace_id, source_id) do nothing`,
-            [workspaceId, item.sourceId, item.sender, item.subject, item.snippet],
-          ),
-        SYSTEM,
-      );
+      await withWorkspace(pool, workspaceId, (c) => insertHeldItemRow(c, workspaceId, item), SYSTEM);
     },
 
     async listHeldSourceIds(workspaceId, limit) {

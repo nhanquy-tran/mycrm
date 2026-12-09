@@ -105,9 +105,17 @@ async function mailboxEmailInUse(c: pg.PoolClient, workspaceId: string, email: s
   return r.rows[0]?.in_use === true;
 }
 
+export const mailboxLockKey = (workspaceId: string, email: string) => `${workspaceId}:${email}`;
+
+// Serialises a disconnect purge with sync writes for one mailbox. The in-use check is a separate statement, so its
+// snapshot is taken after the lock is granted and sees a purge that committed while this transaction waited.
+export async function lockMailbox(c: pg.PoolClient, workspaceId: string, email: string): Promise<boolean> {
+  await c.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [mailboxLockKey(workspaceId, email)]);
+  return mailboxEmailInUse(c, workspaceId, email);
+}
+
 async function purgeUnlessShared(c: pg.PoolClient, workspaceId: string, email: string, purge: MailboxDataFn): Promise<void> {
-  await c.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [`${workspaceId}:${email}`]);
-  if (await mailboxEmailInUse(c, workspaceId, email)) return;
+  if (await lockMailbox(c, workspaceId, email)) return;
   await purge(c, workspaceId, email);
 }
 

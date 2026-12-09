@@ -5,7 +5,8 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-import { mailboxDataImpact, purgeMailboxData } from "./index";
+import { listSyncTargets } from "../connections";
+import { captureSyncStore, mailboxDataImpact, purgeMailboxData, syncCalendar, syncGmail } from "./index";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
@@ -393,5 +394,61 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
     expect(await countsOf(ws, "a@x.com")).toEqual(gone);
     expect(await connectionOf(ws, v.user)).toBe("v@x.com");
     expect(await countsOf(ws, "v@x.com")).toEqual({ events: 2, held: 2, released: 0, cursors: 2 });
+  });
+
+  it("CAP-41 a sync that read its targets before the disconnect writes nothing back", async () => {
+    const ws = await newWorkspace();
+    const u = await newMember(ws);
+    const email = `race-${randomUUID()}@x.com`;
+    await connection(ws, u.user, email);
+    await fullSet(ws, email);
+    expect(await listSyncTargets(pool)).toContainEqual({ workspaceId: ws, userId: u.user, accountEmail: email });
+
+    // the first provider call lets the disconnect commit, then the sync goes on to write what it fetched
+    let disconnect: Promise<Response> | undefined;
+    const routes: string[] = [];
+    const google = (async (input: Parameters<typeof fetch>[0]) => {
+      disconnect ??= Promise.resolve(del(app(), u));
+      expect((await disconnect).status).toBe(200);
+      const path = new URL(String(input)).pathname;
+      if (path.includes("/calendar/")) {
+        routes.push("calendar");
+        return json({ items: [{ id: "e9", status: "confirmed", summary: "Late", start: { dateTime: "2026-12-10T09:00:00Z" }, end: { dateTime: "2026-12-10T10:00:00Z" } }], nextSyncToken: "s2" });
+      }
+      if (path.endsWith("/history")) {
+        routes.push("history");
+        return json({ history: [{ messagesAdded: [{ message: { id: "m9" } }] }], historyId: "h2" });
+      }
+      if (path.endsWith("/profile")) {
+        routes.push("profile");
+        return json({ emailAddress: email, historyId: "h3" });
+      }
+      routes.push("get");
+      return json({ id: "m9", snippet: "late mail", payload: { headers: [{ name: "From", value: "ann@x.test" }, { name: "Subject", value: "Late" }] } });
+    }) as typeof fetch;
+    const target = { workspaceId: ws, accountEmail: email };
+
+    await Promise.all([
+      syncGmail({ store: captureSyncStore(pool), fetch: google }, target, "at-1"),
+      syncCalendar({ store: captureSyncStore(pool), fetch: google }, target, "at-1"),
+    ]);
+
+    expect(routes).toContain("calendar");
+    expect(routes.some((r) => r === "history" || r === "profile")).toBe(true);
+    expect(await connectionOf(ws, u.user)).toBeUndefined();
+    expect(await countsOf(ws, email)).toEqual(gone);
+  });
+
+  it("CAP-43 the in-use check answers only about the current workspace", async () => {
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    const u = await newMember(b);
+    await connection(b, u.user, "inuse@x.com");
+    const inUse = async (c: pg.PoolClient, ws: string) =>
+      (await c.query<{ v: boolean }>("select public.mailbox_email_in_use($1, $2) as v", [ws, "inuse@x.com"])).rows[0]?.v;
+
+    await asApp(a, async (c) => expect(await inUse(c, b)).toBe(false));
+    await asApp(null, async (c) => expect(await inUse(c, b)).toBe(false));
+    await asApp(b, async (c) => expect(await inUse(c, b)).toBe(true));
   });
 });

@@ -17,6 +17,7 @@ as $$
   select exists (
     select 1 from public.mailbox_connections
     where workspace_id = p_workspace and account_email = p_email and provider = 'google'
+      and p_workspace = nullif(current_setting('app.workspace_id', true), '')::uuid
   )
 $$;
 

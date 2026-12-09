@@ -26,3 +26,10 @@
 - **Verdict:** test (not code, not spec). The scenario is checked as written.
 - **Change:** `purge.db.test.ts`: `n` and `countsOf` take an optional client (default `pool`). The two assertions inside `asApp` pass `c`, which is reset to the owner role so it can see both workspaces. No assertion was removed or loosened. Also ticked task 5.2 in `tasks.md`.
 - `npm run check`: typecheck, lint and 402 of 402 tests pass.
+
+## Review fixes (PR #149)
+
+- In-flight sync after a disconnect: `captureSyncStore` writes (cursor, calendar event, held mail) now run in a transaction that takes the same advisory lock as the purge (`lockMailbox` in `connections/store.ts`, exported from the connections index) and checks `mailbox_email_in_use` inside it; with no connection left it writes nothing (fail closed). `syncGmail` inserts held mail through the sync store instead of `pgCaptureStore`, so the guard covers it. New scenario and test: `CAP-41 a sync that read its targets before the disconnect writes nothing back`.
+- `sync.db.test.ts` CAP-21 to CAP-26: setup now connects the account first (`connect(ws, address, ...)`), because the sync store writes only for a connected mailbox. No assertion changed.
+- `0023_capture_purge.sql` (new in this PR, edited in place): `mailbox_email_in_use` also requires `p_workspace = app.workspace_id`; test `CAP-43 the in-use check answers only about the current workspace`.
+- `types.ts` brace formatting.
