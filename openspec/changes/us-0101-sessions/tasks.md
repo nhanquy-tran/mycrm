@@ -5,7 +5,7 @@
 
 ## 2. Database
 
-- [ ] 2.1 Add `packages/db/migrations/`NNNN_sessions.sql` (next free number on main at build time): `sessions` table, forced RLS, policies, grants and `session_lookup` (design, Data model). Check it with `node .factory/core/packs/node-postgres/rls-check.mjs packages/db/migrations`.
+- [x] 2.1 Add `packages/db/migrations/`NNNN_sessions.sql` (next free number on main at build time): `sessions` table, forced RLS, policies, grants and `session_lookup` (design, Data model). Check it with `node .factory/core/packs/node-postgres/rls-check.mjs packages/db/migrations`.
 
 ## 3. API
 

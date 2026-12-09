@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-export type WorkspaceRole = "admin" | "member" | "viewer";
+export type { WorkspaceRole } from "@mycrm/shared";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

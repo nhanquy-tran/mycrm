@@ -22,6 +22,8 @@ services:
     environment:
       DATABASE_URL: "postgres://mycrm:${POSTGRES_PASSWORD:-mycrm-dev-only}@db:5432/mycrm"
       PORT: "8080"
+      SESSION_SECRET: ${SESSION_SECRET:-mycrm-dev-only-session-secret-0000}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8090}
     depends_on: { migrate: { condition: service_completed_successfully } }
   worker:
     build: { context: ., target: worker }
