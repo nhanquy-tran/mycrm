@@ -1,5 +1,5 @@
 Depends on: #169, #171, #72
-Touches: decisions, apps/api/src/capabilities/decisions/index.ts, apps/api/src/capabilities/connections/index.ts, apps/api/src/capabilities/connections/google.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/main.ts, apps/worker/src/main.ts, packages/shared/src/index.ts
+Touches: decisions, packages/db/migrations, apps/api/src/capabilities/decisions/index.ts, apps/api/src/capabilities/connections/index.ts, apps/api/src/capabilities/connections/google.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/main.ts, apps/worker/src/main.ts, packages/shared/src/index.ts
 
 Story: US-0704
 Feature: F-07
@@ -14,9 +14,9 @@ US-0704: an admin wants nothing to leave the company without a person. `external
 ## What changes
 
 - `proposeSendMail` checks recipients and scope, calls `admit`, and stores a `send-mail` proposal with evidence.
-- `sendMailHandler` (the `external_send` handler, `payload.kind = 'send-mail'`, registered at start-up) re-checks, then writes an `outbound_mail` row; it sends nothing.
+- `sendMailHandler` (the `external_send` handler, `payload.kind = 'send-mail'`, registered at start-up) checks that the approver is the sender, re-checks scope and recipients, then writes an `outbound_mail` row; it sends nothing.
 - `deliverQueued` (worker job) sends queued rows once through the `MailSender` interface; `GmailSender` is the real adapter, a fake is used in tests.
-- `connections` exports a scope check and the send scope constant; `records` exports a contact-email lookup.
+- `connections` exports a scope check (backed by a narrow security-definer function) and the send scope constant; `records` exports a contact-email lookup.
 - Table `outbound_mail` and a proposed ADR-0012.
 
 ## Out of scope
