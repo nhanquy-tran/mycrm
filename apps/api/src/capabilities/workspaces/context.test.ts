@@ -61,7 +61,7 @@ function scanSource(text: string, file: string): Hit[] {
 const CONTEXT = "api/src/capabilities/workspaces/context.ts";
 // each entry: the one reason the file may do what the rule forbids
 const ALLOWLIST: Record<string, string[]> = {
-  "pool-call": [CONTEXT], // the helpers own pool.connect
+  "pool-call": [CONTEXT, "api/src/capabilities/decisions/proposals.fixtures.ts"], // the helpers own pool.connect; the fixture seeds users and workspaces as the owner in db tests
   "reset-role": [CONTEXT],
   "set-role": [CONTEXT], // set local role mycrm_app
   "set-session-authorization": [CONTEXT],

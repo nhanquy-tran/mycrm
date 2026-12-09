@@ -11,6 +11,7 @@ import {
 } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { requireRole, withWorkspace } from "../workspaces";
+import { inboxRoutes } from "./inbox-routes";
 
 const view = (actionClass: ActionClass, stored: AutonomyLevel | undefined): AutonomySettingView => ({
   actionClass,
@@ -69,6 +70,8 @@ export function decisionsRoutes(pool: pg.Pool): Hono<AppEnv> {
       return c.json({ error: "unavailable" }, 503);
     }
   });
+
+  app.route("/", inboxRoutes(pool));
 
   return app;
 }
