@@ -25,11 +25,11 @@
 - **THEN** both return `recipient_not_contact` (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
 
 ### Requirement: SAF-13 Malformed or smuggled addresses are invalid
-`guardRecipients` SHALL return `invalid_request`, without a lookup, for an empty entry, a line break, a comma or semicolon, more than one `<` or `>`, an `@` in the display name, an address that is not `local@domain`, no recipient, or more than 5 distinct addresses in total.
+`guardRecipients` SHALL return `invalid_request`, without a lookup, for an empty entry, a line break, a comma or semicolon, more than one `<` or `>`, an `@` in the display name, an address that is not `local@domain`, no recipient, more than 5 distinct addresses in total, or a missing or malformed actor.
 
 #### Scenario: SAF-13 smuggling forms are refused before any lookup
 - **GIVEN** a lookup that records its calls
-- **WHEN** `guardRecipients` runs for `ann@x.com, eve@y.com`, `"eve@y.com" <ann@x.com>`, `ann@x.com` followed by a line break and `Bcc: eve@y.com`, an empty list and six addresses
+- **WHEN** `guardRecipients` runs for `ann@x.com, eve@y.com`, `"eve@y.com" <ann@x.com>`, `ann@x.com` followed by a line break and `Bcc: eve@y.com`, an empty list, six addresses, no actor and an `agent` actor with no id
 - **THEN** each returns `invalid_request` and the lookup was never called (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
 
 ### Requirement: SAF-14 No way around the guard
@@ -41,12 +41,12 @@
 - **THEN** the first returns `recipient_not_contact`, the second `invalid_request`, and nothing is stored (test: `apps/api/src/capabilities/decisions/recipient-guard.test.ts`)
 
 ### Requirement: SAF-15 A refusal is audited without address text
-A refusal with `recipient_not_contact` SHALL write one `audit_events` row (table `send_guard`, the caller's actor, the reason as changed column) in the caller's transaction, and no address or mail text MUST be stored or logged.
+A refusal with `recipient_not_contact` SHALL write one `audit_events` row (table `send_guard`, the actor passed to the guard, the reason as changed column) in its own committed transaction, so it persists when the caller's transaction rolls back, and no address or mail text MUST be stored or logged.
 
-#### Scenario: SAF-15 a refused send leaves one audit row
-- **GIVEN** a stranger `eve@y.com` and a person actor
-- **WHEN** `proposeSendMail` is refused and its transaction commits
-- **THEN** one `audit_events` row exists for table `send_guard` with that actor and reason `recipient_not_contact`, and no column of it holds `eve@y.com` (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
+#### Scenario: SAF-15 a refused send leaves one audit row even when the caller rolls back
+- **GIVEN** a stranger `eve@y.com`, and a person actor and an `agent` actor each with an id
+- **WHEN** `proposeSendMail` is refused for each actor inside a workspace transaction that then rolls back
+- **THEN** two `audit_events` rows exist for table `send_guard` with reason `recipient_not_contact`, one recorded as `person` and one as `agent` with their ids, and no column of either holds `eve@y.com` (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
 
 ### Requirement: SAF-16 The guard fails closed
 `guardRecipients` MUST return `unavailable` and nothing verified when the contact lookup throws, and MUST NOT return ok when the audit insert of a refusal throws.
@@ -65,9 +65,17 @@ A refusal with `recipient_not_contact` SHALL write one `audit_events` row (table
 - **THEN** the stored `to_emails` equals `['ann@x.com']`, the guard ran in both steps and received `ann@x.com` at approval, the approval is rejected `recipient-unknown`, and the row stays `awaiting` (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
 
 ### Requirement: SAF-18 Contacts are per workspace
-The guard MUST count only contacts of the caller's workspace, and with no workspace set every send is refused.
+The guard MUST count only contacts of the caller's workspace, and with no workspace set it MUST return `unavailable` without a lookup, so every send is refused.
 
 #### Scenario: SAF-18 another workspace's contact does not count
 - **GIVEN** a contact `ann@x.com` in workspace B only
-- **WHEN** the guard runs as workspace A and with no workspace set, using the real lookup and the app role
-- **THEN** both return `recipient_not_contact` (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
+- **WHEN** the guard runs as workspace A, and then with no workspace set, using the real lookup and the app role
+- **THEN** the first returns `recipient_not_contact` and the second `unavailable`, and neither returns ok (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
+
+### Requirement: SAF-19 A failed check at approval leaves the proposal pending
+`sendMailHandler` SHALL reject the proposal as stale (`recipient-unknown`) only on `recipient_not_contact`; on `unavailable` or `invalid_request` it MUST throw a non-stale error so the proposal stays `pending`, nothing is queued and the approve route answers 503.
+
+#### Scenario: SAF-19 a lookup outage at approval does not reject the proposal
+- **GIVEN** a pending send proposal to the contact `ann@x.com` and a contact lookup that throws at approval
+- **WHEN** the sender approves
+- **THEN** the answer is 503 `handler_failed`, the proposal is still `pending` and the outbox row still `awaiting` (test: `apps/api/src/capabilities/decisions/recipient-guard.db.test.ts`)
