@@ -3,3 +3,4 @@ export type { FactInput, FactView, MemoryStore, MemoryTxStore, AssertOutcome, Me
 export { listFactsPage } from "./facts-read";
 export type { FactsPageQuery } from "./facts-read";
 export { factsRoutes } from "./facts.routes";
+export { factCorrectionRoutes } from "./corrections.routes";
