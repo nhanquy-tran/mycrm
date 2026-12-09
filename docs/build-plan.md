@@ -41,7 +41,7 @@ If checkpoint A misses: F-08 drops to its first three stories, F-10 to US-1003 o
 2. **Spec.** Spec writer agent writes `openspec/changes/<us-nnss>-<slug>/` (proposal naming the story and issue, design citing ADRs, tasks, delta spec with `CODE-nn` requirements and scenarios). Risk-high specs get the architect. Spec PR merged → issue `ready`.
 3. **Build.** Scheduler starts the build in a lane: test writer commit (tests name the requirement IDs, red), developer commit (green), gates (check, pack gates, trace, build, smoke), PR `<type>: <summary> (#issue)` with `Story:` and `Spec:`.
 4. **Review.** AI review (cross-family: Sonnet reviews DeepSeek, DeepSeek or Opus second stage reviews Claude on risk-high). High or medium findings → fix round.
-5. **Merge.** Merge queue, main stays green. Archive the change; the feature map status moves to `done`.
+5. **Merge.** `npx -y github:nhanquy-tran/ai-factory#v1 land <pr>`: updates from main once, waits for checks on that head, squash-merges; main stays green. Archive the change; the feature map status moves to `done`.
 6. **Trace.** `npm run trace` refreshes the matrix; the completion review per milestone checks gaps.
 
 Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actions); normal items with DeepSeek V4 Pro. Lane locks by capability (`Touches:`) so two lanes never edit the same module.
@@ -52,7 +52,7 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 |---|---|---|---|---|
 | U1 | Per-risk build model (`models.build_high` for risk:high on Claude via `CLAUDE_CODE_OAUTH_TOKEN`, already supported since v1.4.0; DeepSeek for normal); `max_parallel` up to 10; re-queue after a subscription-limit failure | Day 1 | AI Factory session | done: ai-factory v1.10.0 (`models.build_high`, 10 lanes, usage-limit hold); adopted 2026-12-09 |
 | U2 | `node-postgres` stack pack: SQL migration checks (numbered, applied never changed, destructive SQL needs `migration-approved`), workspace_id + RLS check within the same migration file with an explicit waiver comment, service Postgres in CI, platform notes | Day 1 (first) | AI Factory session | done: ai-factory v1.9.0, adopted 2026-12-09 |
-| U3 | Module and contract gates: import boundaries with ESLint `no-restricted-imports` (no new dependency); one owner module per table; OpenAPI contract as the single API source; lane lock per capability; rebase and recheck once at the gate before merge (private personal repos have no GitHub merge queue) | Day 2 | AI Factory session | lane lock done in v1.10.0; the rest needs owner approval |
+| U3 | Module and contract gates: static import-boundary check (no new dependency); one owner module per table; OpenAPI contract as the single API source; lane lock per capability; rebase and recheck once at the gate before merge (private personal repos have no GitHub merge queue) | Day 2 | AI Factory session | done: ai-factory v1.11.0 (module boundaries, table owners, `land` merge queue); adopted 2026-12-09 |
 | U4 | Spec waves from a product map, one wave (the next 1-2 days) at a time, never all items up front | Day 0 | Lead, by hand; factory later | in progress (manual) |
 | U5 | Product check: Docker Compose preview, Playwright smoke, screenshots on the PR; on risk:high and UI-touching PRs and nightly on main (5-10 min each) | Day 2 | AI Factory session | needs owner approval |
 | U6 | Security scans (done in v1.8.0); AI eval runner contract in the core (golden-set format, recorded provider); the golden data lives in mycrm | Day 4 | AI Factory session + mycrm | scans done; runner waiting for owner OK |
@@ -136,6 +136,7 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 
 ## 11. Log
 
+- 2026-12-09: U3 released (ai-factory v1.11.0); mycrm sets `modules.roots` and `owners: true`.
 - 2026-12-09: U1 released (ai-factory v1.10.0); mycrm sets `models.build_high` to Claude Sonnet 5.5 and 10 lanes (scheduler still off until the pilot). Owner set CLAUDE_CODE_OAUTH_TOKEN and DEEPSEEK_API_KEY.
 - 2026-12-09: U2 released (ai-factory v1.9.0, node-postgres pack plus the first-adoption fix); mycrm adopts `packs: [node-postgres]`. Wave-1 issues #2-#18 created.
 - 2026-12-09: AI Factory session reviewed U1-U6: agreed design changes above (U1 smaller since OAuth builds exist; no merge queue on personal repos; waves not bulk issues; U5 selective). It needs the owner's OK to cut releases in the public ai-factory repo.

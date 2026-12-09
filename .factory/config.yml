@@ -17,6 +17,9 @@ paths:
 tests:
   run: npx vitest run
   glob: ["**/*.test.ts", "**/*.test.tsx"]
+modules:
+  roots: [apps/api/src/capabilities, "packages/*/src"]   # each folder under a root is a capability; import only its index
+  owners: true   # every create table needs `-- owner: <capability>`; only the owner writes to it
 traceability: { id: '[A-Z]{3}-\d{2,}' }   # requirement IDs (EVD-03) must appear in a test name
 risk:
   # Capabilities that always get the architect and two review stages (feature map risk: high).
