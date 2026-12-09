@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MeResponse } from "@mycrm/shared";
-import { createApiClient, type ApiClient } from "./api";
+import { createApiClient, type ApiClient, type InvitationsApi } from "./api";
 import { SignInPage } from "./SignInPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
-export type RootProps = { api?: ApiClient; navigate?: (path: string) => void };
+export type RootProps = { api?: ApiClient; invitations?: InvitationsApi; navigate?: (path: string) => void };
 
 type ShellState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; me: MeResponse };
 

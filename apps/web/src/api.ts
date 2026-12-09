@@ -1,4 +1,18 @@
-import type { MeResponse } from "@mycrm/shared";
+import type { InvitationView, MeResponse, WorkspaceRole } from "@mycrm/shared";
+
+export type CreatedInvitation = { id: string; email: string; role: WorkspaceRole; expiresAt: string; link: string };
+export type InvitationResult<T> = { kind: "ok"; value: T } | { kind: "error"; message: string };
+
+export type InvitationsApi = {
+  createInvitation: (email: string, role: WorkspaceRole) => Promise<InvitationResult<CreatedInvitation>>;
+  listInvitations: () => Promise<InvitationResult<InvitationView[]>>;
+  revokeInvitation: (id: string) => Promise<InvitationResult<null>>;
+};
+
+export function createInvitationsApi(): InvitationsApi {
+  const notImplemented = () => Promise.reject(new Error("not implemented"));
+  return { createInvitation: notImplemented, listInvitations: notImplemented, revokeInvitation: notImplemented };
+}
 
 export type MeResult = { kind: "ok"; me: MeResponse } | { kind: "unauthenticated" } | { kind: "error" };
 
