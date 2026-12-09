@@ -68,7 +68,7 @@ Lanes: risk-high items build with Claude Sonnet 5.5 (subscription token in Actio
 | O3 | `gh secret set DEEPSEEK_API_KEY -R nhanquy-tran/mycrm` (cap the key at $50) | owner | done 2026-12-09 |
 | O4 | `CLAUDE_API_KEY` (paid API fallback, cap $80) | owner | not needed: reviews, architect and risk-high builds use the subscription token; add it only if subscription limits stall lanes |
 | O5 | `FACTORY_TOKEN` (PAT with repo and workflow scopes) | owner | optional: the private repo's CI has `workflow_dispatch` and builds dispatch it; add it only if factory PRs show no CI |
-| O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only | owner | open, needed by day 1 afternoon |
+| O6 | Google Cloud OAuth client (Gmail read, Calendar read; test users) and Microsoft Entra app (Mail.Read, Calendars.Read); put IDs and secrets in a local `.env` only; steps in `docs/setup/oauth.md` | owner | open, needed by day 1 afternoon |
 | O7 | A test mailbox with realistic sales mail for the day-5 walk-through | owner | open, needed by day 5 |
 | O8 | Approve any migration that drops, renames or retypes (`migration-approved`) | owner | as needed |
 
