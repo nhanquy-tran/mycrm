@@ -28,4 +28,4 @@ US-0502: when a member fixes a value, the AI must never overwrite it, even when 
 
 - New: `packages/db/migrations/NNNN_person_edits.sql`.
 - Changed: `apps/api/src/capabilities/evidence/` (store, index exports); `evidence_delete_for_record()` (replaced, not a new function). No `app.ts` or shared index edit.
-- Order: builds after #64 (ledger) and #96 (record-delete trigger), so this migration can replace #96's function.
+- Order: builds after #64 (ledger) and #96 (record-delete trigger), so this migration can replace #96's function. #67 (review queue) also replaces that function: this change and #67 build one after the other, never in parallel, and whichever builds second rebases on the first's migration and keeps its delete.
