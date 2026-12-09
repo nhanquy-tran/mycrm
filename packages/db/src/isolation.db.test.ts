@@ -1,0 +1,79 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { checkIsolation, requireDatabaseUrl, tenantTables, type Finding, type IsolationFixtures } from "./testing";
+
+const url = requireDatabaseUrl(process.env);
+
+const ensureWorkspace = (c: pg.PoolClient, id: string) =>
+  c.query("insert into workspaces (id, name) values ($1, 'Isolation') on conflict (id) do nothing", [id]);
+
+const ensureMember = async (c: pg.PoolClient, workspaceId: string): Promise<string> => {
+  await ensureWorkspace(c, workspaceId);
+  const userId = randomUUID();
+  await c.query("insert into users (id, email) values ($1, $2)", [userId, `${userId}@t.test`]);
+  await c.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [workspaceId, userId]);
+  return userId;
+};
+
+// One fixture per tenant table, inserted as the owner; later changes add their own entry here.
+const fixtures: IsolationFixtures = {
+  workspace_members: async (c, workspaceId) => [workspaceId, await ensureMember(c, workspaceId)],
+  sessions: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    const r = await c.query<{ id: string }>(
+      "insert into sessions (workspace_id, user_id, token_hash, expires_at) values ($1, $2, $3, now() + interval '1 day') returning id",
+      [workspaceId, userId, randomUUID()],
+    );
+    return r.rows[0]?.id;
+  },
+};
+
+const show = (f: Finding[]) => f.map((x) => `${x.table} [${x.check}] ${x.detail}`);
+const catalogChecks = ["fixture", "allowlist", "rls-enabled", "rls-forced", "policy", "owner", "role"];
+
+describe.skipIf(!url)("workspace isolation (every tenant table in public)", () => {
+  let pool: pg.Pool;
+  let findings: Finding[];
+
+  beforeAll(async () => {
+    pool = new pg.Pool({ connectionString: url, max: 2 });
+    findings = await checkIsolation(pool, { fixtures });
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  const only = (...checks: string[]) => show(findings.filter((f) => checks.includes(f.check)));
+
+  it("WSP-60 every tenant table in public has a fixture", async () => {
+    const tables = await tenantTables(pool);
+    expect(tables).toEqual(expect.arrayContaining(["workspace_members", "sessions"]));
+    expect(only("fixture", "allowlist")).toEqual([]);
+  });
+
+  it("WSP-61 every tenant table in public passes the catalog checks", () => {
+    expect(only(...catalogChecks)).toEqual([]);
+  });
+
+  it("WSP-62 workspace A cannot read workspace B rows", () => {
+    expect(only("select")).toEqual([]);
+  });
+
+  it("WSP-63 inserting a row for workspace B is denied", () => {
+    expect(only("insert")).toEqual([]);
+  });
+
+  it("WSP-64 update and delete of B rows affect nothing", () => {
+    expect(only("update", "delete")).toEqual([]);
+  });
+
+  it("WSP-64 moving a row to another workspace is denied", () => {
+    expect(only("move")).toEqual([]);
+  });
+
+  it("WSP-65 unset and empty workspace see nothing", () => {
+    expect(only("unset")).toEqual([]);
+  });
+});
