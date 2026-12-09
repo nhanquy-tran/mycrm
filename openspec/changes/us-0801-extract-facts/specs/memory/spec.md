@@ -63,13 +63,13 @@ A router error `provider_error` or `record_failed`, or a memory error `memory_un
 - **THEN** the failing provider and the failing database throw `ExtractionUnavailableError` with a message free of mail text, leave no fact or evidence row for the item (the database case rolled back the first fact too) and leave the item `pending`; the closed budget makes no provider request, writes no fact or evidence, reports `extract skipped` with code `cap_reached`, and the item is `resolved`
 - Test: `apps/api/src/capabilities/entity-resolution/captured-facts.db.test.ts`
 
-### Requirement: MEM-17 Writes are admitted: propose stores a proposal and refuse writes nothing
-`extractMailFacts` MUST call `admit` for `internal_write` as the `system` actor before the model call and again on the write transaction before any write. On `refuse` it MUST write nothing, and when the first answer refuses it MUST make no model call. On `propose` it SHALL store one pending `internal_write` proposal with the item's `source_id` as evidence and dedupe key `memory.extract:<source_id>`, and write no fact or evidence. In both cases the item resolves.
+### Requirement: MEM-17 Writes are admitted: propose stores an approvable proposal and refuse writes nothing
+`extractMailFacts` MUST call `admit` for `internal_write` as `system` before the model call and again on the write transaction. On `refuse` it MUST write nothing, with no model call when the first answer refuses. On `propose` it SHALL store one pending proposal deduped by the item's `source_id` and write no fact; approving it SHALL run the handler of `registerFactHandler`, which writes the facts and evidence as `run` does. Either way the item resolves.
 
 #### Scenario: MEM-17 off writes nothing, suggest stores one proposal, the default stores facts
 - **GIVEN** workspace A with the `internal_write` level `off`, workspace B at `suggest`, and workspace C at the default, each with a released item and a recorded output of two facts
-- **WHEN** `extractMailFacts` runs for each item, and runs a second time for B's item
-- **THEN** A makes no provider request, has no new fact, evidence or proposal row and reports `extract skipped` with code `not_admitted`; B has exactly one pending `internal_write` proposal whose summary holds no mail text, and no new fact or evidence row, after both runs; C stores its two facts; and all three return without throwing
+- **WHEN** `extractMailFacts` runs for each item, runs a second time for B's item, and then a member of B approves B's proposal through the decisions approve call
+- **THEN** A makes no provider request, has no new fact, evidence or proposal row and reports `extract skipped` with code `not_admitted`; B has exactly one pending `internal_write` proposal whose summary holds no mail text, and no new fact or evidence row, after both runs; C stores its two facts; all three return without throwing; and after the approval B has two active `ai` facts whose evidence rows cite the item's `source_id`, and the proposal is `done`
 - Test: `apps/api/src/capabilities/memory/extract.db.test.ts`
 
 ### Requirement: MEM-18 A retry does not duplicate evidence or facts

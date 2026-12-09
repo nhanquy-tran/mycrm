@@ -9,6 +9,7 @@
 - **Admission** (ADR-0005, `admit` from #166 through `decisions/index.ts`, class `internal_write`, actor `system`):
   - Before the model call, one `admit` in a short workspace transaction. `refuse` (any reason, including `unavailable`): no model call, nothing written, the item resolves and the report gets `extract skipped workspace=<id> item=<id> code=not_admitted`.
   - In the write transaction, `admit` again on the same client; this answer decides. `run`: write facts and evidence. `propose`: store one proposal through the decisions proposal insert (#169) on the same client, with class `internal_write`, source type message, source id the item's `source_id`, dedupe key `memory.extract:<source_id>`, summary `<n> facts about a contact from mail` (no mail text) and payload `{ contactId, validFrom, model, facts }` (the kept facts with quotes; #169 never returns or logs payload). No fact or evidence is written; the item resolves; a retry returns the same proposal. `refuse`: roll back, skip as above.
+- **Approval handler**: `registerFactHandler` registers one handler for class `internal_write` with #169's registry, called once in the API start-up next to #169's route wiring (registering twice throws, #169). On approval #169 has already run `admit` with the person actor; the handler runs on the passed client and dispatches on `payload.kind`. Kind `memory.facts` (the kind this change stores) re-validates the payload as data (contact id a uuid, 1 to 5 facts passing the output filter's length rules, confidence 0 to 1, `validFrom` an ISO time), then does exactly the `run` path below: evidence lookup or insert with the proposal's `source_id`, then `assertFact` with source `ai`. A contact deleted since the proposal: nothing is written and the handler returns. Any other kind or a malformed payload: the handler throws, so #169 answers `handler_failed` and the proposal stays pending (fail closed). The handler never calls the router or anything outside the database.
 - **Evidence**: for each kept fact under `run`, the transaction form's `findValue` looks up a row on the contact with field `"fact:" + predicate`, the item's `source_id` and the same value; if found it is reused, otherwise `insertValue` adds one with value = object, source type message, the quote, model from the router result, task `memory.extract` and the confidence. The evidence id goes to `assertFact`, which already requires it to belong to the fact's subject.
 - **Evidence field form**: `insertValue` (both forms, one shared check) and the new `findValue` (transaction form only) accept `fact:<predicate>` on `contacts`, `companies` and `deals` when the predicate is 1-60 chars, trimmed and lower-case, no control characters. The review-queue write, the person edit, the winner read and the pool-form list keep the `RECORD_FIELDS` check and reject it, so a fact field never reaches the review queue, history or person edits. `findValue` takes `{ recordTable, recordId, field, sourceId, value }`, filters `workspace_id` and returns the oldest match or null.
 - **Concurrency**: `findValue` sees only committed rows and this transaction's own, so it does not stop two concurrent runs of one item; `field_values` has no unique index (migration 0013). Safety comes from the `facts_one_active` unique index (migration 0032): the second transaction's `assertFact` fails with `conflict`, the whole transaction rolls back including its evidence, `ExtractionUnavailableError` goes to the capture store, and the retry reuses the winner's evidence row and gets `unchanged`.
@@ -22,7 +23,7 @@
 
 - **Closed budget skips, it does not hold** (architect finding 2, option a). `cap_reached` and `budget_unavailable` resolve the item without facts. Mail released while the budget is closed never gets facts; this item has no backfill. Option b (a per-item extraction marker) needs a migration and is left out.
 - **Propose stores a proposal, refuse writes nothing**, both resolving the item, so a workspace with `internal_write` off or at `suggest` is not re-extracted every lease. This replaces the earlier "throw `NotAdmittedError` and hold" wording, so this change no longer uses that error.
-- **Owner decision needed: the approval handler.** #169 allows one handler per action class, and `internal_write` will also be proposed by the AI value writer (#168's hold, which #169 replaces). Whoever registers the `internal_write` handler must dispatch on the payload kind. This change registers no handler; approving a fact proposal answers #169's no-handler error and the proposal stays pending (fail safe). The owner should decide which item owns the shared `internal_write` handler.
+- **This change owns the `internal_write` approval handler** (architect round 2, option a). #169 allows one handler per action class, so the handler dispatches on `payload.kind`. A later `internal_write` proposer (for example the AI value writer once #168's hold becomes a proposal) adds its kind to this dispatch instead of registering its own; until then other kinds throw and stay pending. Flagged for the owner: if a shared handler should live in `decisions` instead, that is a later change to #169's registry.
 
 ## Wiring
 
@@ -31,7 +32,7 @@ Forms: none. Navigation: none. No UI.
 ## Access
 
 - Read: the extractor reads only the item it was given, by RLS under the workspace; `findValue` reads rows of the contact.
-- Write: the `system` actor inserts `field_values`, `facts` and, under `propose`, `proposals` rows as `mycrm_app` under the workspace policy; `facts` still only changes `valid_to` and `retired_at`.
+- Write: the `system` actor inserts `field_values`, `facts` and, under `propose`, `proposals` rows as `mycrm_app` under the workspace policy; on approval the handler writes `field_values` and `facts` on #169's transaction with the approving person as actor; `facts` still only changes `valid_to` and `retired_at`.
 - Filter: every query filters `workspace_id` (RLS) and the contact id.
 - Volume: at most 5 facts per item and one evidence lookup per fact; no table-wide read.
 - Access columns: none new; `subject_type` and `subject_id` stay insert-only.
@@ -42,13 +43,14 @@ None. No new table or column; existing `facts`, `field_values` and `proposals` r
 
 ## Contracts
 
-New exports from `memory`: `extractMailFacts`, `ExtractionUnavailableError`. The evidence transaction form gains `findValue`. The capture item view gains a received time. `resolveReleasedItem` takes an AI router option; the worker is the only caller. No shared package change, no device API, no extension impact.
+New exports from `memory`: `extractMailFacts`, `ExtractionUnavailableError`, `registerFactHandler`. Proposal payload `{ kind: "memory.facts", contactId, validFrom, model, facts }`, read only by the handler. The evidence transaction form gains `findValue`. The capture item view gains a received time. `resolveReleasedItem` takes an AI router option; the worker is the only caller. No shared package change, no device API, no extension impact.
 
 ## Failure modes
 
 - Provider down, call record failing, memory store failing or a concurrent conflict: no facts, item retried 3 times, then pending until the next lease (fail closed, rule 7).
 - Budget cap reached or budget gate unreadable: no provider call, no facts, item resolves with a skipped line.
 - Admission refuses (including `unavailable`): no model call or nothing written, item resolves with a skipped line. Admission proposes: one proposal, no fact.
+- Approval handler fails (malformed payload, unknown kind, database error): #169 rolls back and the proposal stays pending; a deleted contact ends the proposal with nothing written.
 - Invalid or filtered output: nothing written for the dropped parts, code reported without text.
 - Database error mid-write or audit actor unset: the whole item rolls back.
 - Mail text is never in an error, report line or log; egress rows hold no content (AIR-42).
@@ -63,7 +65,7 @@ New exports from `memory`: `extractMailFacts`, `ExtractionUnavailableError`. The
 
 ## Order against other changes
 
-The change us-1003-custom-fields also modifies EVD-71 (it adds `custom.<key>` for person edits and the winner read, and rejects custom fields in the value insert). The two clauses do not conflict (different prefixes; `fact:` is accepted by the value insert and the new lookup only). Build order does not matter; whichever merges second restates EVD-71 with both clauses when it archives. The change us-0702-decision-inbox (#169) provides the proposal insert this change calls, so it is in `Depends on`.
+The change us-1003-custom-fields also modifies EVD-71 (it adds `custom.<key>` for person edits and the winner read, and rejects custom fields in the value insert). The two clauses do not conflict (different prefixes; `fact:` is accepted by the value insert and the new lookup only). Build order does not matter; whichever merges second restates EVD-71 with both clauses when it archives. The change us-0702-decision-inbox (#169) provides the proposal insert and the handler registry this change uses, so it is in `Depends on`. #199 (merge moves facts) stays in `Depends on` because its issue requires it to land before the first fact writer: a merge built before it would delete the removed contact's extracted facts. This change adds no backfill; the re-derivation that us-0802-merge-moves-facts mentions is not part of it.
 
 ## ADR impact
 

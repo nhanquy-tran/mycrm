@@ -10,5 +10,5 @@
 - Build after #168 and #169 merge: `admit` comes from `decisions/index.ts` (#166), the proposal insert from #169.
 - The concurrent-run test expects the loser to throw `ExtractionUnavailableError` (memory `conflict`) and its rerun to return `unchanged`.
 - The MEM-11 test reads the wrapped data through one helper so #217 (injection guard) changes that helper only.
-- No `internal_write` approval handler is registered here (owner decision, see design "Lead decisions").
+- This change owns the `internal_write` approval handler; later `internal_write` proposers add a payload kind to its dispatch (see design "Lead decisions").
 - Use only requirement IDs MEM-10..19.
