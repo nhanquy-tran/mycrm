@@ -14,8 +14,8 @@ US-0203: the owner sees active deals and key contacts soon after connecting, bef
 ## What changes
 
 - `listFirstValue(client)` in `records` (exported from its `index.ts`): up to 10 active deals and up to 10 key contacts, read in SQL.
-- `GET /onboarding/first-value` (`firstValueRoutes`): combines that read with the caller's backfill job start time into `FirstValueView` (ready, elapsed seconds, within target, deals, contacts).
-- `FirstValuePanel`, rendered by `ConnectionsPage` below `BackfillPanel`; it polls while the backfill is running and shows the two lists.
+- `GET /onboarding/first-value` (`firstValueRoutes`): combines that read with the caller's backfill job start time and status into `FirstValueView` (ready, elapsed seconds, within target, backfill status, deals, contacts).
+- `FirstValuePanel`, rendered by `ConnectionsPage` below `BackfillPanel`; it polls that one route while not ready or the backfill is running and shows the two lists.
 - Three view types for it in `packages/shared/src/index.ts`.
 
 ## Out of scope

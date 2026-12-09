@@ -16,13 +16,13 @@
 - **WHEN** `listFirstValue` runs
 - **THEN** the order is A (dealCount 2), B (dealCount 1), C (dealCount 0)
 
-### Requirement: ONB-32 The view reports readiness and time since the import started
-`GET /onboarding/first-value` SHALL return `ready` true when either list is non-empty, `elapsedSeconds` from the caller's backfill start to the request clock (null without a job), and `withinTarget` true only when ready and `elapsedSeconds` is at most 900.
+### Requirement: ONB-32 The view reports readiness, backfill status and time since the import started
+`GET /onboarding/first-value` SHALL return `ready` true when either list is non-empty, `elapsedSeconds` from the caller's backfill start to the request clock (null without a job), `withinTarget` true only when ready and `elapsedSeconds` is at most 900, and `backfillStatus` as the job's `running` or `done` (null without a job).
 
-#### Scenario: ONB-32 readiness and the 15-minute target
-- **GIVEN** a backfill started 900 seconds ago with one deal, one started 901 seconds ago with one deal, and one started 60 seconds ago with no deals or contacts
+#### Scenario: ONB-32 readiness, backfill status and the 15-minute target
+- **GIVEN** a running backfill started 900 seconds ago with one deal, a done backfill started 901 seconds ago with one deal, a running backfill started 60 seconds ago with no deals or contacts, and an active connection with no backfill row and one deal
 - **WHEN** each is requested
-- **THEN** they return `withinTarget` true, false and false, and `ready` true, true and false, with `elapsedSeconds` 900, 901 and 60
+- **THEN** they return `withinTarget` true, false, false and false, `ready` true, true, false and true, `elapsedSeconds` 900, 901, 60 and null, and `backfillStatus` `running`, `done`, `running` and null
 
 ### Requirement: ONB-33 Every failure has an HTTP answer
 The route SHALL answer 401 without a session, 404 `not_connected` without an active Google connection, and 503 `unavailable` on a database failure, and MUST NOT return partial data on failure.
@@ -49,20 +49,20 @@ A contact's `fullName` SHALL be its first name, followed by a space and its last
 - **THEN** the full names are "Ana" and "Bao Tran", Ana's email is null, and the deal is returned with null `companyName` and `stageName`
 
 ### Requirement: ONB-36 The panel shows the lists and the time to value
-`FirstValuePanel` SHALL show the deals and contacts when ready, "Ready N minutes after you connected" when `withinTarget`, and "Nothing yet; we are still reading your mail" when not ready, and MUST render nothing on `not_connected`.
+`FirstValuePanel` SHALL show the deals and contacts when ready, "Ready, N minutes since you connected" when `withinTarget`, and "Nothing yet; we are still reading your mail" when not ready, and MUST render nothing on `not_connected`.
 
 #### Scenario: ONB-36 ready, not ready and not connected
 - **GIVEN** a client resolving a ready view within target with two deals and one contact, then a not-ready view, and separately `not_connected`
 - **WHEN** the panel renders in each case
-- **THEN** it shows both lists and "Ready 4 minutes after you connected", then the waiting text, and renders nothing for `not_connected`
+- **THEN** it shows both lists and "Ready, 4 minutes since you connected", then the waiting text, and renders nothing for `not_connected`
 
 ### Requirement: ONB-37 The panel polls until ready and the import is done
-`FirstValuePanel` SHALL poll every 5 seconds while not ready or while the backfill is running, and stop when ready and done or on unmount.
+`FirstValuePanel` SHALL call only `GET /onboarding/first-value`, every 5 seconds while the view is not ready or `backfillStatus` is `running`, and stop when ready with `backfillStatus` `done` or null, or on unmount.
 
 #### Scenario: ONB-37 polling stops when ready and done
-- **GIVEN** fake timers and clients resolving not ready, then ready with the backfill running, then ready with it done
-- **WHEN** 20 seconds pass and the panel then unmounts
-- **THEN** the first-value client was called three times at 0, 5 and 10 seconds, and no later call occurs
+- **GIVEN** fake timers and a client resolving not ready with `backfillStatus` `running`, then ready with `running`, then ready with `done`; and separately a client resolving ready with `backfillStatus` null
+- **WHEN** 20 seconds pass and each panel then unmounts
+- **THEN** the first client was called three times at 0, 5 and 10 seconds, the second once at 0, no backfill client is called, and no later call occurs
 
 ### Requirement: ONB-38 A failed load keeps the lists and offers Retry
 A failed load SHALL show an alert "We can't load your first records right now" with a Retry button, keep any lists already shown, and stop polling until Retry.
