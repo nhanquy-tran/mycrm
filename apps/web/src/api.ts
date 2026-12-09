@@ -32,13 +32,35 @@ export type AutonomyApi = {
 };
 
 export function createAutonomyApi(fetchFn: typeof fetch = (...args) => fetch(...args)): AutonomyApi {
-  void fetchFn;
   return {
     list: async () => {
-      throw new Error("not implemented");
+      try {
+        const res = await fetchFn("/api/settings/autonomy", { credentials: "same-origin" });
+        if (res.status !== 200) return { kind: "error" };
+        const body = (await res.json()) as { settings?: unknown };
+        if (!Array.isArray(body?.settings)) return { kind: "error" };
+        return { kind: "ok", settings: body.settings as AutonomySettingView[] };
+      } catch {
+        return { kind: "error" };
+      }
     },
-    update: async () => {
-      throw new Error("not implemented");
+    update: async (actionClass, level) => {
+      try {
+        const res = await fetchFn("/api/settings/autonomy", {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ actionClass, level }),
+        });
+        if (res.status === 200) return { kind: "ok", setting: (await res.json()) as AutonomySettingView };
+        if (res.status === 400) {
+          const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+          return { kind: "error", reason: body?.error === "exceeds_plan" ? "exceeds_plan" : "failed" };
+        }
+        return { kind: "error", reason: res.status === 403 ? "forbidden" : "failed" };
+      } catch {
+        return { kind: "error", reason: "failed" };
+      }
     },
   };
 }
