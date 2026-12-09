@@ -45,7 +45,7 @@ When either check returns verdict `hold`, `processHeldItem` SHALL leave the item
 - **THEN** the first stays `held` with `held_reason` `sender` and the provider received no thread call for it; the second stays `held` with `held_reason` `thread`; neither row has a `released_at`
 
 ### Requirement: CAP-06 A classifier failure keeps the item held
-If either check fails for any reason other than a verdict, `processHeldItem` SHALL leave the item `held` with the reason recorded and MUST NOT release it.
+If either check fails for any reason other than a verdict (including `input_invalid`), `processHeldItem` SHALL leave the item `held` with the reason recorded and MUST NOT release it.
 
 #### Scenario: CAP-06 an outage, invalid output and cap denial all stay held
 - **GIVEN** three held items and a router scripted to return `provider_error` for the first, `invalid_output` for the second and `cap_reached` for the third
@@ -61,9 +61,17 @@ A held item SHALL stay eligible for `processHeldItem` and MUST be releasable on 
 - **THEN** the item becomes `released` with both verdicts `allow`, and there is still exactly one row for the source id
 
 ### Requirement: CAP-08 One queue item per provider message id
-The database SHALL allow at most one `capture_items` row per `(workspace_id, source_id)`, so the same mail is never queued twice.
+The database SHALL allow at most one `capture_items` row per `(workspace_id, source_id)`, so the same mail is never queued twice. `insertHeldItem` for a source already queued MUST NOT throw and MUST leave the existing row unchanged.
 
 #### Scenario: CAP-08 two concurrent inserts for the same source keep one row
 - **GIVEN** no item for source id `m1` in workspace A
 - **WHEN** two transactions insert `(A, m1)` concurrently
-- **THEN** exactly one commits and the other fails on the unique constraint, leaving one row
+- **THEN** exactly one commits and the other fails on the unique constraint, leaving one row; and after `processHeldItem` releases it, a further `insertHeldItem` for `(A, m1)` returns without error and the row is still `released` with its verdicts unchanged
+
+### Requirement: CAP-09 A mail with no subject or snippet can still be released
+`processHeldItem` SHALL pass an empty string to `check-thread` for a null `subject` or `snippet`, and the `check-thread` input validator MUST accept empty strings, so a mail without a subject or snippet is classified rather than held forever.
+
+#### Scenario: CAP-09 a held item with null subject and snippet is released when both checks allow
+- **GIVEN** a held item in workspace A with `subject` and `snippet` both null, and a router whose `check-sender` and `check-thread` both return `allow`
+- **WHEN** `processHeldItem` runs for the item
+- **THEN** the thread call received `{ subject: "", snippet: "" }`, and the row has status `released` with both verdicts `allow` and no `held_reason`
