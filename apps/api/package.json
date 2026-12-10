@@ -2,7 +2,7 @@
   "name": "@mycrm/api",
   "private": true,
   "type": "module",
-  "exports": { "./audit": "./src/capabilities/audit/index.ts", "./connections": "./src/capabilities/connections/index.ts", "./decisions": "./src/capabilities/decisions/index.ts", "./capture": "./src/capabilities/capture/index.ts", "./entity-resolution": "./src/capabilities/entity-resolution/index.ts","./memory": "./src/capabilities/memory/index.ts", "./onboarding":"./src/capabilities/onboarding/index.ts", "./records": "./src/capabilities/records/index.ts" },
+  "exports": { "./audit": "./src/capabilities/audit/index.ts", "./connections": "./src/capabilities/connections/index.ts", "./decisions": "./src/capabilities/decisions/index.ts", "./capture": "./src/capabilities/capture/index.ts", "./import": "./src/capabilities/import/index.ts", "./entity-resolution":"./src/capabilities/entity-resolution/index.ts","./memory": "./src/capabilities/memory/index.ts", "./onboarding":"./src/capabilities/onboarding/index.ts", "./records": "./src/capabilities/records/index.ts" },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "dev": "tsx watch src/main.ts",
