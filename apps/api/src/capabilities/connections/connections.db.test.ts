@@ -5,7 +5,11 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
+import { purgeMailboxData } from "../capture";
+import { removeProposalQuotes } from "../decisions";
+import { removeQuotesForSources } from "../evidence";
 import { readRefreshToken } from "./index";
+import { createConnectionStore } from "./store";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
@@ -144,6 +148,47 @@ describe.skipIf(!enabled)("mailbox connections (database)", () => {
     expect(decryptSecret(key, stored, aad(ws, user))).toBe("rt-abc");
     expect(() => decryptSecret(key, stored, aad(ws, randomUUID()))).toThrow();
     expect(() => decryptSecret(key, stored, aad(randomUUID(), user))).toThrow();
+  });
+
+  it("CAP-73 reconnecting with another account deletes the old account's quotes", async () => {
+    const { ws, user } = await newWorkspace();
+    const who = { workspaceId: ws, userId: user };
+    const row = (accountEmail: string) => ({
+      accountEmail,
+      scopes: [GMAIL, CAL],
+      refreshTokenCiphertext: encryptSecret(key, `rt-${accountEmail}`, aad(ws, user)),
+    });
+    const purge = (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
+      purgeMailboxData(client, workspaceId, accountEmail, { evidence: removeQuotesForSources, decisions: removeProposalQuotes });
+    const store = createConnectionStore(pool);
+    const quoteRow = async (value: string) =>
+      (await pool.query("select value, quote, quote_removed_at from field_values where workspace_id = $1 and value = $2", [ws, value])).rows[0];
+    const seedQuote = (value: string, sourceId: string, quote: string) =>
+      pool.query(
+        `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
+         values ($1, 'contacts', $2, 'email', $3, 'message', $4, $5, 'test-model', 'extract-contact', 0.9)`,
+        [ws, randomUUID(), value, sourceId, quote],
+      );
+
+    await store.upsert(who, row("a@x.test"), purge);
+    await pool.query(
+      `insert into capture_items (workspace_id, source_id, sender, subject, status, kind, released_at)
+       values ($1, 'a@x.test:m1', 'ann@x.test', 'Done', 'released', 'business', now())`,
+      [ws],
+    );
+    await seedQuote("value-a", "a@x.test:m1", "quote from a");
+    await store.upsert(who, row("c@x.test"), purge);
+    await seedQuote("value-c", "c@x.test:m1", "quote from c");
+
+    expect((await rowsOf(ws, user)).map((r) => r.account_email)).toEqual(["c@x.test"]);
+    const afterFirst = await quoteRow("value-a");
+    expect(afterFirst).toMatchObject({ value: "value-a", quote: null });
+    expect(afterFirst.quote_removed_at).not.toBeNull();
+
+    await store.upsert(who, row("c@x.test"), purge);
+
+    expect(await quoteRow("value-a")).toEqual(afterFirst);
+    expect(await quoteRow("value-c")).toMatchObject({ quote: "quote from c", quote_removed_at: null });
   });
 
   it("ONB-06 reconnect replaces the token and revokes the superseded one", async () => {

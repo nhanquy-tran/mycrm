@@ -2,14 +2,19 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createPool } from "@mycrm/db";
 import { encryptSecret } from "@mycrm/shared/secrets";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { listSyncTargets } from "../connections";
-import { captureSyncStore, mailboxDataImpact, purgeMailboxData, syncCalendar, syncGmail } from "./index";
+import { removeProposalQuotes } from "../decisions";
+import { removeQuotesForSources } from "../evidence";
+import { captureSyncStore, mailboxDataImpact, purgeMailboxData, syncCalendar, syncGmail, type QuoteRemovers } from "./index";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
+
+const removers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalQuotes };
+const codeOf = (e: unknown) => (e as { code?: string } | null)?.code;
 
 const PUBLIC_URL = "http://localhost:8090";
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL });
@@ -41,7 +46,9 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
     return json({ access_token: `ya29.${code}`, refresh_token: `rt-${code}`, scope: `openid email ${GMAIL} ${CAL}`, id_token: idToken(code) });
   }) as typeof fetch;
 
-  const app = (purge: typeof purgeMailboxData = purgeMailboxData) =>
+  const realPurge = (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
+    purgeMailboxData(client, workspaceId, accountEmail, removers);
+  const app = (purge: typeof realPurge = realPurge) =>
     createApp({
       dbReady: async () => true,
       workspaces: { pool, session: sessionConfig },
@@ -182,6 +189,129 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
     await pool.query("delete from workspaces where id = any($1)", [workspaces]);
     await pool.query("delete from users where id = any($1)", [users]);
     await pool.end();
+  });
+
+  const mailItem = (ws: string, sourceId: string, status: "held" | "released") =>
+    asOwner(
+      `insert into capture_items (workspace_id, source_id, sender, subject, status, kind, released_at)
+       values ($1, $2, 'ann@x.test', 'Hello', $3, 'business', case when $3 = 'released' then now() else null end)`,
+      [ws, sourceId, status],
+    );
+  const itemId = async (ws: string, sourceId: string) =>
+    String((await pool.query("select id from capture_items where workspace_id = $1 and source_id = $2", [ws, sourceId])).rows[0]?.id);
+  const fieldValue = (ws: string, sourceId: string, value: string, quote: string) =>
+    asOwner(
+      `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
+       values ($1, 'contacts', $2, 'email', $3, 'message', $4, $5, 'test-model', 'extract-contact', 0.9)`,
+      [ws, randomUUID(), value, sourceId, quote],
+    );
+  const proposal = (ws: string, sourceId: string, quote: string) =>
+    asOwner(
+      `insert into proposals (workspace_id, action_class, summary, source_type, source_id, evidence_quote)
+       values ($1, 'internal_write', 'Update the contact', 'message', $2, $3)`,
+      [ws, sourceId, quote],
+    );
+  const valueRow = async (ws: string, value: string) =>
+    (await pool.query("select value, quote, quote_removed_at from field_values where workspace_id = $1 and value = $2", [ws, value])).rows[0];
+  const proposalRow = async (ws: string, sourceId: string) =>
+    (await pool.query("select status, reject_reason, evidence_quote, quote_removed_at from proposals where workspace_id = $1 and source_id = $2", [
+      ws,
+      sourceId,
+    ])).rows[0];
+
+  // runs `run` in one transaction as mycrm_app in workspace ws, with `fn` owned by a role that is not superuser and has no bypassrls
+  const withNonBypassOwner = async (fn: string, ws: string, run: (c: pg.PoolClient) => Promise<void>) => {
+    const role = `nobypass_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query(`create role ${role} nologin nosuperuser nobypassrls`);
+      await c.query(
+        `do $$ declare f regprocedure; begin
+           for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                     where n.nspname = 'public' and p.proname = '${fn}' loop
+             execute format('alter function %s owner to ${role}', f);
+           end loop;
+         end $$`,
+      );
+      const owners = await c.query("select pg_get_userbyid(proowner) as o from pg_proc where proname = $1", [fn]);
+      expect(owners.rows.map((r) => r.o)).toEqual([role]);
+      await c.query("set local role mycrm_app");
+      await c.query("select set_config('app.workspace_id', $1, true)", [ws]);
+      await c.query("select set_config('app.actor_kind', 'system', true)");
+      await run(c);
+    } finally {
+      await c.query("rollback").catch(() => undefined);
+      c.release();
+    }
+  };
+
+  it("CAP-73 a purge deletes the account's quotes and keeps the values", async () => {
+    const ws = await newWorkspace();
+    await mailItem(ws, "a@x.test:m1", "released");
+    await mailItem(ws, "b@x.test:m1", "released");
+    const uuidA = await itemId(ws, "a@x.test:m1");
+    await fieldValue(ws, "a@x.test:m1", "value-a", "quote from a");
+    await fieldValue(ws, "b@x.test:m1", "value-b", "quote from b");
+    await proposal(ws, uuidA, "proposal quote from a");
+
+    await withWorkspace(pool, ws, (c) => purgeMailboxData(c, ws, "a@x.test", removers), { kind: "system", id: null });
+
+    expect(await valueRow(ws, "value-a")).toMatchObject({ value: "value-a", quote: null });
+    expect((await valueRow(ws, "value-a")).quote_removed_at).not.toBeNull();
+    expect(await proposalRow(ws, uuidA)).toMatchObject({ status: "rejected", reject_reason: "source-removed", evidence_quote: null });
+    expect(await valueRow(ws, "value-b")).toMatchObject({ value: "value-b", quote: "quote from b", quote_removed_at: null });
+  });
+
+  it("CAP-75 a failing remover leaves everything in place and logs no mail text", async () => {
+    const ws = await newWorkspace();
+    await mailItem(ws, "a@x.test:m1", "held");
+    await cursors(ws, "a@x.test");
+    const quote = `secret quote ${randomUUID()}`;
+    await fieldValue(ws, "a@x.test:m1", "value-a", quote);
+    const failing: QuoteRemovers = {
+      evidence: async () => {
+        throw new Error(`remover broke on ${quote}`);
+      },
+      decisions: async () => 0,
+    };
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    try {
+      await expect(withWorkspace(pool, ws, (c) => purgeMailboxData(c, ws, "a@x.test", failing), { kind: "system", id: null })).rejects.toThrow();
+      const logged = spies.flatMap((s) => s.mock.calls.flat()).map(String).join("\n");
+      expect(logged).not.toContain(quote);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+
+    expect((await valueRow(ws, "value-a")).quote).toBe(quote);
+    expect(await countsOf(ws, "a@x.test")).toMatchObject({ held: 1, cursors: 2 });
+  });
+
+  it("CAP-75 a function owner without bypassrls makes the purge and the exclusion fail", async () => {
+    for (const fn of ["evidence_remove_quotes", "decisions_remove_proposal_quotes"]) {
+      const ws = await newWorkspace();
+      await mailItem(ws, "a@x.test:m1", "held");
+      await cursors(ws, "a@x.test");
+      const uuid = await itemId(ws, "a@x.test:m1");
+      await fieldValue(ws, "a@x.test:m1", "value-a", "quote from a");
+      await proposal(ws, uuid, "proposal quote from a");
+
+      await withNonBypassOwner(fn, ws, async (c) => {
+        await c.query("savepoint purge_try");
+        const code = await purgeMailboxData(c, ws, "a@x.test", removers).then(() => null, codeOf);
+        expect(code, fn).toBe("42501");
+        await c.query("rollback to savepoint purge_try");
+        await c.query("reset role");
+        const q = (sql: string) => c.query(sql, [ws]).then((r) => r.rows);
+        expect(await q("select quote from field_values where workspace_id = $1")).toEqual([{ quote: "quote from a" }]);
+        expect(await q("select status, evidence_quote from proposals where workspace_id = $1")).toEqual([
+          { status: "pending", evidence_quote: "proposal quote from a" },
+        ]);
+        expect(await q("select source_id from capture_items where workspace_id = $1")).toEqual([{ source_id: "a@x.test:m1" }]);
+        expect(await q("select account_email from capture_sync_state where workspace_id = $1")).toHaveLength(2);
+      });
+    }
   });
 
   it("CAP-40 another workspace, no workspace and released mail cannot be deleted", async () => {
