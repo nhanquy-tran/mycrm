@@ -61,12 +61,12 @@ function scanSource(text: string, file: string): Hit[] {
 const CONTEXT = "api/src/capabilities/workspaces/context.ts";
 // each entry: the one reason the file may do what the rule forbids
 const ALLOWLIST: Record<string, string[]> = {
-  "pool-call": [CONTEXT], // the helpers own pool.connect
+  "pool-call": [CONTEXT, "api/src/capabilities/workspaces/plan.ts"], // helpers own pool.connect; setPlan is an operator-only owner-role write (mycrm_app has no update grant on workspaces.plan)
   "reset-role": [CONTEXT],
   "set-role": [CONTEXT], // set local role mycrm_app
   "set-session-authorization": [CONTEXT],
   "set-app-setting": [CONTEXT], // set_config('app.workspace_id', ...)
-  "create-pool-import": ["api/src/main.ts", "worker/src/main.ts"], // entry points build the owner pool
+  "create-pool-import": ["api/src/main.ts", "worker/src/main.ts", "api/src/capabilities/plans/cli.ts"], // entry points build the owner pool; plan:set is an operator command entry point
   "pg-import": [],
 };
 
