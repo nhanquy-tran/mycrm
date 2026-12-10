@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import type pg from "pg";
+import { removeQuotesForSources } from "../evidence";
 import { withWorkspace } from "../workspaces";
+import { listFactsPage } from "./facts-read";
 import { enabled, makeAi, makeProvider, useMemoryDb, wrapped } from "./extract-kit.test";
 import { makeGatedProvider, makeReviewKit, reply, weekStart } from "./review-kit.test";
 import { runPlaybookReview, runPlaybookReviewTick } from "./index";
@@ -71,6 +73,27 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
     expect((req?.user ?? "").replace(/<data>[\s\S]*<\/data>/, "")).not.toContain(mail[0]);
     expect(await kit.proposals(ws)).toHaveLength(1);
     expect((await kit.reviews(ws))[0]).toMatchObject({ status: "done", proposed: 1 });
+  });
+
+  it("CAP-70 removal nulls the quote, keeps the value and is idempotent", async () => {
+    const ws = await mem.newWorkspace();
+    const c = await mem.contact(ws);
+    const f = await kit.seedFact(ws, c, "budget");
+    const sourceId = String(
+      (await mem.pool().query("select source_id from field_values where workspace_id = $1 and quote = $2", [ws, f.quote])).rows[0]?.source_id,
+    );
+    await kit.setLevel(ws, "suggest");
+
+    await withWorkspace(mem.pool(), ws, (client) => removeQuotesForSources(client, [sourceId]), SYSTEM);
+
+    const page = await listFactsPage(mem.pool(), ws, { subjectType: "contacts", subjectId: c });
+    const entry = page.items.find((e) => e.id === f.id);
+    expect(entry).toMatchObject({ object: f.object, source: "ai", quote: null });
+
+    const provider = makeProvider(() => reply({ section: "approach", body: "Lead with a short call", factIds: [f.id] }));
+    await runPlaybookReview(mem.pool(), makeAi(provider), { workspaceId: ws, actor: SYSTEM });
+
+    expect(await kit.proposals(ws)).toHaveLength(0);
   });
 
   it("MEM-51 a week without facts makes no model call", async () => {

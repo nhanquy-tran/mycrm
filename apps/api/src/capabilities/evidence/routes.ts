@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type pg from "pg";
 import type { FieldEvidenceView, HistoryEntry } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
@@ -36,7 +36,7 @@ const toEntry = (r: HistoryRow): HistoryEntry =>
         value: r.value,
         sourceType: r.source_type as Extract<HistoryEntry, { kind: "ai" }>["sourceType"],
         sourceId: r.source_id ?? "",
-        quote: r.quote ?? "",
+        quote: r.quote,
         model: r.model ?? "",
         task: r.task ?? "",
         confidence: Number(r.confidence),
@@ -47,6 +47,7 @@ const toEntry = (r: HistoryRow): HistoryEntry =>
 const toView =(r: EvidenceView): FieldEvidenceView => ({
   value: r.value,
   quote: r.quote,
+  quoteRemoved: r.quote === null,
   model: r.model,
   task: r.task,
   sourceType: r.sourceType as FieldEvidenceView["sourceType"],
@@ -57,7 +58,7 @@ const toView =(r: EvidenceView): FieldEvidenceView => ({
 export function evidenceRoutes(pool: pg.Pool, store: EvidenceStore = pgEvidenceStore(pool)): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
-  app.get("/evidence/value", async (c) => {
+  const valueRoute = (many: boolean) => async (c: Context<AppEnv>) => {
     c.header("cache-control", "no-store");
     const recordTable = c.req.query("recordTable") ?? "";
     const recordId = c.req.query("recordId") ?? "";
@@ -72,12 +73,16 @@ export function evidenceRoutes(pool: pg.Pool, store: EvidenceStore = pgEvidenceS
     }
     try {
       const rows = await store.listValues(c.get("session").workspaceId, { recordTable, recordId, field });
+      if (many) return c.json({ values: rows.map(toView) });
       const newest = rows[0];
       return c.json({ value: newest ? toView(newest) : null });
     } catch {
       return c.json({ error: "unavailable" }, 503);
     }
-  });
+  };
+
+  app.get("/evidence/value", valueRoute(false));
+  app.get("/evidence/values", valueRoute(true));
 
   app.get("/records/:table/:id/fields/:field/history", async (c) => {
     c.header("cache-control", "no-store");
