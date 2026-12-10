@@ -5,7 +5,7 @@ import { connectionHasScope, readRefreshToken } from "@mycrm/api/connections";
 import { createGmailSender, runDeliveryTick } from "@mycrm/api/decisions";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, NotAdmittedError, resolveReleasedItem } from "@mycrm/api/entity-resolution";
 import { runSummariseTick } from "@mycrm/api/meetings";
-import { purgeExpiredBatches } from "@mycrm/api/import";
+import { purgeExpiredBatches, runHubspotSyncTick } from "@mycrm/api/import";
 import { runPlaybookReviewTick } from "@mycrm/api/memory";
 import { runBackfillTick } from "@mycrm/api/onboarding";
 import { existingContactEmails, runDealProposeTick, runStageProposeTick } from "@mycrm/api/records";
@@ -51,6 +51,10 @@ jobs.push({ name: "meeting-summarise", run: () => runSummariseTick({ pool, ai, r
 jobs.push({ name: "memory-review", run: () => runPlaybookReviewTick(pool, ai, { report: (line) => console.warn(line) }) });
 
 jobs.push({ name: "import-purge", run: async () => void (await purgeExpiredBatches(pool)) });
+jobs.push({
+  name: "hubspot-sync",
+  run: () => runHubspotSyncTick({ pool, encryptionKey: config.encryptionKey, fetch, report: (line) => console.warn(line) }),
+});
 
 const refusalPool = createPool(config.databaseUrl, { max: 2, connectionTimeoutMillis: 2000 });
 const sender = google

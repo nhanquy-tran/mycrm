@@ -196,3 +196,5 @@ f14792decfa9fdf49954d5290e6542a00aa24166:apps/api/evals/recordings/extract.json:
 f14792decfa9fdf49954d5290e6542a00aa24166:apps/api/evals/recordings/extract.json:generic-api-key:973
 f14792decfa9fdf49954d5290e6542a00aa24166:apps/api/evals/recordings/extract.json:generic-api-key:983
 f14792decfa9fdf49954d5290e6542a00aa24166:apps/api/evals/recordings/extract.json:generic-api-key:993
+679cf8deb6f3b855058942dd405d7ae5d282e690:apps/api/src/capabilities/import/hubspot-sync.test.ts:generic-api-key:113
+679cf8deb6f3b855058942dd405d7ae5d282e690:apps/api/src/capabilities/import/hubspot-sync.test.ts:generic-api-key:120
