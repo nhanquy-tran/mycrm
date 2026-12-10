@@ -504,43 +504,36 @@ describe.skipIf(!enabled)("stage move proposals (database)", () => {
   });
 
   it("REC-99 the 50-pair limit and old mail are respected and a failing workspace is skipped", async () => {
-    const lock = await pool.connect();
-    try {
-      await lock.query("select pg_advisory_lock(hashtext('mycrm-global-sweep'))");
-      const a = await newWorkspace();
-      const b = await newWorkspace();
-      const stageNew = await newStage(a, "New", 0);
-      await newStage(a, "Negotiation", 1);
-      const deal = await newDeal(a, "Acme rollout", stageNew, await newContact(a));
-      const recent: string[] = [];
-      for (let i = 1; i <= 60; i++) recent.push(await seedItem(a, { ageMinutes: i })); // newest first: ages 1..60 minutes
-      const old = await seedItem(a, { ageMinutes: 8 * 24 * 60 }); // 8 days > the 7-day window
-      const provider = makeProvider(() => NO);
-      const lines: string[] = [];
-      const visited: string[] = [];
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    const stageNew = await newStage(a, "New", 0);
+    await newStage(a, "Negotiation", 1);
+    const deal = await newDeal(a, "Acme rollout", stageNew, await newContact(a));
+    const recent: string[] = [];
+    for (let i = 1; i <= 60; i++) recent.push(await seedItem(a, { ageMinutes: i })); // newest first: ages 1..60 minutes
+    const old = await seedItem(a, { ageMinutes: 8 * 24 * 60 }); // 8 days > the 7-day window
+    const provider = makeProvider(() => NO);
+    const lines: string[] = [];
+    const visited: string[] = [];
 
-      await runStageProposeTick({
-        pool,
-        ai: makeAi(provider),
-        report: (line: string) => lines.push(line),
-        listWorkspaces: () => Promise.resolve([b, a]),
-        propose: (p, ai, ws, opts) => {
-          visited.push(ws);
-          if (ws === b) return Promise.reject(new StoreDownError("secret mail text"));
-          return proposeStageMoves(p, ai, ws, opts);
-        },
-      });
+    await runStageProposeTick({
+      pool,
+      ai: makeAi(provider),
+      report: (line: string) => lines.push(line),
+      listWorkspaces: () => Promise.resolve([b, a]),
+      propose: (p, ai, ws, opts) => {
+        visited.push(ws);
+        if (ws === b) return Promise.reject(new StoreDownError("secret mail text"));
+        return proposeStageMoves(p, ai, ws, opts);
+      },
+    });
 
-      expect(visited).toEqual([b, a]);
-      expect(provider.requests).toHaveLength(50);
-      expect(await count("stage_checks", a)).toBe(50);
-      for (const id of recent.slice(0, 50)) expect(await check(a, id, deal), id).toMatchObject({ outcome: "none" });
-      for (const id of [...recent.slice(50), old]) expect(await check(a, id, deal), id).toBeUndefined();
-      expect(lines.some((l) => l.includes("StoreDownError"))).toBe(true);
-      for (const l of lines) expect(l).not.toContain("secret mail text");
-    } finally {
-      await lock.query("select pg_advisory_unlock(hashtext('mycrm-global-sweep'))").catch(() => undefined);
-      lock.release();
-    }
+    expect(visited).toEqual([b, a]);
+    expect(provider.requests).toHaveLength(50);
+    expect(await count("stage_checks", a)).toBe(50);
+    for (const id of recent.slice(0, 50)) expect(await check(a, id, deal), id).toMatchObject({ outcome: "none" });
+    for (const id of [...recent.slice(50), old]) expect(await check(a, id, deal), id).toBeUndefined();
+    expect(lines.some((l) => l.includes("StoreDownError"))).toBe(true);
+    for (const l of lines) expect(l).not.toContain("secret mail text");
   });
 });

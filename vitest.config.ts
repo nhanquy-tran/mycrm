@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    projects: ["packages/*", "apps/*", "scripts"],
+    projects: ["packages/*", "apps/*", "apps/api/vitest.sweeps.config.ts", "scripts"],
     coverage: {
       provider: "v8",
       include: ["apps/*/src/**", "packages/*/src/**"],
