@@ -19,12 +19,12 @@ The database SHALL give `import_batches` an `undone_at` column and `import_rows`
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-39 Created records that were edited or linked stay and are listed
-A record created by the batch SHALL be kept, with reason `edited` or `linked`, when after locking it a person has edited any field, or a note, task or deal references it, or field evidence, a memory fact, a stage check or a linked transcript exists for it; a record already deleted SHALL be reported `record_missing`.
+A record created by the batch SHALL be kept, with reason `edited` or `linked`, when after locking it a person has edited any field, or a note, task or deal references it, or field evidence, a memory fact, a custom value, a stage check or a linked transcript exists for it; a record already deleted SHALL be reported `record_missing`.
 
 #### Scenario: IMP-39 edited and linked contacts stay
-- **GIVEN** an applied batch of created contacts: one edited by a person, one with a note, one with a deal, one with a memory fact, one with a stage check on its deal, one with a linked transcript, one untouched, and one already deleted
+- **GIVEN** an applied batch of created contacts: one edited by a person, one with a note, one with a deal, one with a memory fact, one with a custom value, one with a stage check on its deal, one with a linked transcript, one untouched, and one already deleted
 - **WHEN** an admin undoes the batch
-- **THEN** only the untouched contact is deleted, the edited, noted, dealt, memory-fact, stage-check and transcript-linked ones stay and are listed with reasons `edited` and `linked`, the deleted one is `record_missing`, the memory fact, stage check and transcript still exist, and the counts are `{ deleted: 1, restored: 0, kept: 6, missing: 1 }`
+- **THEN** only the untouched contact is deleted, the edited, noted, dealt, memory-fact, stage-check and transcript-linked ones stay and are listed with reasons `edited` and `linked`, the deleted one is `record_missing`, the memory fact, custom value, stage check and transcript still exist, and the counts are `{ deleted: 1, restored: 0, kept: 7, missing: 1 }`
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-40 Changed values come back unless changed since
@@ -38,12 +38,12 @@ For an `update` row, each field of `written_fields` SHALL be restored to its pre
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-41 A company created by the batch is removed only when unused
-A company listed in `created_company` SHALL be deleted only after the batch's records are processed and only if no contact, deal, note or task references it, no field evidence or memory fact exists for it, and nobody edited it; otherwise it SHALL stay and be listed.
+A company listed in `created_company` SHALL be deleted only after the batch's records are processed and only if no contact, deal, note or task references it, no field evidence, memory fact or custom value exists for it, and nobody edited it; otherwise it SHALL stay and be listed.
 
 #### Scenario: IMP-41 an unused company goes, a shared one stays
-- **GIVEN** an applied deals batch that created companies `Acme`, `Beta` and `Gamma`, where after the apply a person's contact was linked to `Beta` and a memory fact was stored for `Gamma`
+- **GIVEN** an applied deals batch that created companies `Acme`, `Beta`, `Gamma` and `Delta`, where after the apply a person's contact was linked to `Beta` and a memory fact was stored for `Gamma` and a custom value for `Delta`
 - **WHEN** an admin undoes the batch
-- **THEN** `Acme` is deleted, `Beta` and `Gamma` stay with the memory fact intact and are listed with reason `linked`
+- **THEN** `Acme` is deleted, `Beta`, `Gamma` and `Delta` stay with the memory fact and custom value intact and are listed with reason `linked`
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-42 A batch is undone at most once
