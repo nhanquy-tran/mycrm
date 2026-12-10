@@ -1,5 +1,6 @@
 export { admit } from "./admit";
 export type { AdmitRequest, AgentTokenActor } from "./admit";
+export { lowerStoredLevels } from "./plan-cap";
 export { listProposals, parseProposalQuery } from "./proposal-list";
 export type { ProposalPage, ProposalQuery, ProposalQueryResult } from "./proposal-list";
 export { rejectProposal } from "./reject";

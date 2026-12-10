@@ -9,5 +9,5 @@ export { workspaceRoutes } from "./routes";
 export { invitationRoutes } from "./invitations";
 export { googleRoutes, loadGoogleConfig, verifyGoogleIdToken } from "./google";
 export type { GoogleConfig, GoogleDeps, GoogleKeys, GoogleClaims } from "./google";
-export { setPlan } from "./plan";
+export { inOwnerTransaction, setPlan } from "./plan";
 export type { SetPlanResult } from "./plan";

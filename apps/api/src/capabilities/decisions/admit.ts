@@ -8,6 +8,8 @@ import {
   type Admission,
   type AutonomyLevel,
 } from "@mycrm/shared";
+import { entitlements, parsePlan } from "../plans";
+import { maxLevelFor } from "./plan-cap";
 
 export type AgentTokenActor = { kind: "agent_token"; tokenId: string };
 export type AdmitRequest = { workspaceId: string; actor: Actor | AgentTokenActor; actionClass: string };
@@ -16,6 +18,7 @@ type Row = {
   tenant: string | null;
   role: string | null;
   level: string | null;
+  plan: string | null;
   token_id: string | null;
   token_live: boolean | null;
   token_scopes: string[] | null;
@@ -66,6 +69,7 @@ export async function admit(client: Pick<pg.PoolClient, "query">, request: Admit
       `select nullif(current_setting('app.workspace_id', true), '') as tenant,
               m.role as role,
               (select level from autonomy_settings where workspace_id = $1 and action_class = $3) as level,
+              (select plan from workspaces where id = $1) as plan,
               t.id as token_id,
               (t.revoked_at is null and t.expires_at > now()) as token_live,
               t.scopes as token_scopes,
@@ -79,7 +83,11 @@ export async function admit(client: Pick<pg.PoolClient, "query">, request: Admit
     if (!row || row.tenant !== request.workspaceId) return refuse("workspace_mismatch");
     const actionClass = ACTION_CLASSES.find((c) => c === request.actionClass);
     if (!actionClass) return refuse("unknown_class");
-    const level = capLevel(actionClass, (row.level as AutonomyLevel | null) ?? DEFAULT_AUTONOMY[actionClass]);
+    const stored = row.level as AutonomyLevel | null;
+    let level = capLevel(actionClass, stored ?? DEFAULT_AUTONOMY[actionClass]);
+    if (stored && level === "do_silently" && maxLevelFor(entitlements(parsePlan(row.plan))) !== "do_silently") {
+      level = "do_and_tell";
+    }
 
     if (actor.kind === "agent_token") {
       if (!row.token_id || !row.token_live) return refuse("token_invalid");
