@@ -19,7 +19,7 @@ export type CaptureStore = {
   resolvePendingItems(workspaceId: string, limit: number): Promise<void>;
 };
 
-export type ItemResolver = (workspaceId: string, itemId: string) => Promise<void>;
+export type ItemResolver = (workspaceId: string, itemId: string) => Promise<void | { extractionSkipped: string }>;
 
 export type CaptureStoreOptions = {
   resolver?: ItemResolver;

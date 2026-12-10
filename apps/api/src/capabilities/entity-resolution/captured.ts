@@ -25,7 +25,7 @@ export async function resolveReleasedItem(
   pool: pg.Pool,
   input: { workspaceId: string; itemId: string },
   options: ResolveReleasedOptions = {},
-): Promise<Resolved> {
+): Promise<Resolved & { extractionSkipped?: string }> {
   const { workspaceId, itemId } = input;
   const item = await withWorkspace(pool, workspaceId, (client) => captureReader(client).getItem(itemId), { kind: "system", id: null });
   if (!item) throw new ItemNotFoundError("capture item not found");
