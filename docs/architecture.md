@@ -2,7 +2,7 @@
 
 How mycrm is put together: the context, the modules and their rules, how a request and an AI call flow, and how it is deployed. Decisions behind it are in [decisions/](decisions/README.md); what each part must do is in `openspec/specs/`.
 
-Status: day 1 of the build (9 Dec 2026). Parts marked *(planned)* arrive with later milestones in [build-plan.md](build-plan.md).
+Status: P0 (F-01 to F-14) and P1 (F-15 to F-17) built, 10 Dec 2026. Microsoft 365 mail (#18) and the hosting gate (#30) are on hold; see [build-plan.md](build-plan.md).
 
 ## 1. Context
 
@@ -11,6 +11,7 @@ flowchart LR
   user([Small-business user<br/>browser]) -->|HTTPS| mycrm[mycrm]
   agent([Claude / ChatGPT<br/>over MCP]) -->|OAuth + scoped token| mycrm
   mycrm -->|OIDC sign-in, Gmail + Calendar read| google[Google]
+  mycrm -->|read-only sync| hubspot[HubSpot]
   mycrm -.->|planned: Graph mail + calendar| ms[Microsoft 365]
   mycrm -->|classify, extract, synthesise| llm[Model providers<br/>Anthropic · OpenAI-compatible · Ollama]
 ```
@@ -25,7 +26,7 @@ npm workspaces, TypeScript strict, one repository:
 |---|---|---|
 | `apps/web` | React + Vite single-page app; routes by path; talks only to `/api` | `@mycrm/shared` |
 | `apps/api` | Hono HTTP API on Node; all business rules; one folder per capability | `@mycrm/db`, `@mycrm/ai`, `@mycrm/shared` |
-| `apps/worker` | Background jobs on Postgres (sync, 90-day onboarding backfill, extraction, briefs); runs each job independently so one failure does not stop the rest | `@mycrm/db`, `@mycrm/ai` |
+| `apps/worker` | Background jobs on Postgres (mail and HubSpot sync, 90-day onboarding backfill, extraction and its backfill, briefs, meeting summaries, import purge); runs each job independently so one failure does not stop the rest | `@mycrm/db`, `@mycrm/ai` |
 | `packages/db` | SQL migrations, migration runner, pool, per-request workspace context | `pg` |
 | `packages/ai` | The AI router (ADR-0007): task registry, providers, cost cap, egress log | none outside the router |
 | `packages/shared` | Types shared by web and API, secret helper (ADR-0009) | none |
@@ -37,15 +38,20 @@ Every folder directly under `apps/api/src/capabilities/` and `packages/*/src/` i
 ```mermaid
 flowchart TB
   subgraph api[apps/api/src/capabilities]
-    workspaces[workspaces<br/>F-01 users, members, roles, sessions, sign-in]
-    audit[audit<br/>F-01 audit log]
-    connections[connections<br/>F-02 mailbox connect]
-    capture[capture *planned*<br/>F-03]
-    records[records *planned*<br/>F-04..F-06]
-    decisions[decisions *planned*<br/>F-07]
-    memory[memory *planned*<br/>F-08]
-    ask[ask, briefs, customisation *planned*<br/>F-09..F-11]
-    mcp[agent-surface *planned*<br/>F-12]
+    workspaces[workspaces<br/>F-01 users, members, roles, sessions, sign-in, plan]
+    audit[audit<br/>F-01 audit log, export]
+    connections[connections, onboarding<br/>F-02 mailbox and HubSpot connect, interview]
+    capture[capture<br/>F-03]
+    er[entity-resolution<br/>F-04]
+    evidence[evidence<br/>F-05]
+    records[records<br/>F-06]
+    decisions[decisions<br/>F-07 admission, proposals, outbox]
+    memory[memory<br/>F-08]
+    ask[ask, briefs, customisation<br/>F-09..F-11]
+    mcp[agent-surface<br/>F-12]
+    plans[plans<br/>F-15]
+    import[import<br/>F-16 CSV import, HubSpot sync]
+    meetings[meetings<br/>F-17]
   end
   subgraph ai[packages/ai/src]
     router[router]
@@ -57,8 +63,8 @@ flowchart TB
     context[workspace context<br/>withWorkspace]
     migrations[(migrations)]
   end
-  workspaces & audit & connections & capture & records & decisions & memory & ask & mcp --> context
-  capture & records & memory & ask & mcp --> router
+  workspaces & audit & connections & capture & er & evidence & records & decisions & memory & ask & mcp & plans & import & meetings --> context
+  capture & records & memory & ask & mcp & meetings --> router
   router --> providers & cost & egress
 ```
 
@@ -66,8 +72,30 @@ Rules, enforced by the factory gates (node-postgres pack, `modules` in `.factory
 
 1. **Import only an index.** Code outside a capability imports only its `index.ts`; deep imports fail the gate.
 2. **One owner per table.** Each `create table` has `-- owner: <capability>` on the line before; only that capability inserts, updates or deletes. Others call its index. Reads are free.
-3. **One admission function** (ADR-0005, planned in F-07): every action by a person, the AI or an agent is checked for workspace, role, token scopes and autonomy level in one place.
+3. **One admission function** (ADR-0005, `decisions/admit`): every action by a person, the AI or an agent is checked for workspace, role, token scopes and autonomy level in one place.
 4. **One AI router** (ADR-0007): no model SDK or model host is called outside `packages/ai`; a lint rule enforces it.
+
+### Tables by owner
+
+Only the owner capability writes these tables (rule 2). `ai-settings`, `ai-usage`, `ai-egress` and `ask`, `briefs` own no table; `plans` reads `workspaces.plan`, which `workspaces` writes.
+
+| Owner | Tables |
+|---|---|
+| workspaces | workspaces, users, workspace_members, sessions, user_identities, invitations |
+| audit | audit_events |
+| connections | mailbox_connections, hubspot_connections |
+| onboarding | onboarding_backfills |
+| capture | capture_items, capture_sync_state, capture_calendar_events, capture_exclusions |
+| entity-resolution | entity_identities, merge_suggestions |
+| evidence | field_values, person_edits, review_items |
+| records | companies, contacts, deals, pipeline_stages, tasks, notes, saved_views, deal_threads, stage_checks |
+| decisions | autonomy_settings, proposals, outbound_mail |
+| memory | facts, playbook_versions, memory_reviews |
+| customisation | custom_field_definitions, custom_field_values |
+| agent-surface | agent_tokens |
+| import | import_batches, import_rows, hubspot_sync_state, hubspot_links |
+| meetings | transcripts, transcript_segments, transcript_summaries |
+| packages/ai (cost, egress, providers) | ai_budgets, ai_spend_months, ai_egress_log, ai_provider_settings |
 
 The MCP server (`agent-surface`, #192) is stateless JSON-RPC over streamable HTTP at `POST /mcp`; every tool call signs in with an agent token and goes through the admission function.
 
@@ -110,6 +138,16 @@ sequenceDiagram
 ```
 
 The provider comes from the workspace resolver (`packages/ai/src/providers/settings.ts`): a workspace with no row in `ai_provider_settings` uses the platform Anthropic provider; a workspace with a row uses its own provider, with the API key stored as AES-256-GCM ciphertext bound to the workspace id. If the key does not decrypt or the endpoint is refused, the run fails with `provider_error` and never falls back to the platform provider. Admins manage the row through `/api/settings/ai-provider`.
+
+### P1 flows
+
+- **Entity resolution** (`entity-resolution`, #73): turns released mail participants into contacts and companies by address and domain, never merging colleagues at one domain, and stores merge suggestions with a reason and score. It also runs the extraction backfill (below).
+- **Plans** (`plans`, F-15): `workspaces.plan` is `free`, `pro` or `team`, set only by the operator CLI (`plans/cli.ts`); there is no payment provider. One `entitlements(plan)` function decides limits. `admit()` caps a stored autonomy level by plan (free: no `do_silently`), a downgrade lowers stored levels in the same transaction, the weekly memory review needs Pro and the audit CSV export needs Team. A plan that cannot be read refuses (503).
+- **CSV import** (`import`, F-16): a dry run maps and matches the file and stores only `import_batches` and `import_rows` (no record writes); a preview expires after 24 hours and the worker purges it (ADR-0014). Apply claims the batch, writes 500 rows per transaction with a savepoint per row, never overwrites a field a person edited, and keeps undo data for 30 days (ADR-0015). Undo works for 7 days, admin only, and keeps any record that was edited or linked since.
+- **HubSpot sync** (`connections` holds the encrypted token, `import` runs the sync): a person-authorised, read-only copy admitted as the connecting admin, so autonomy levels do not apply. The worker pages each object type by a `(modified date, hs_object_id)` cursor, comparing ids as numbers, and keeps the origin in `hubspot_links`. A missing or demoted admin pauses sync with `owner_missing` until someone reconnects. A record a person deleted is never recreated. mycrm never writes to HubSpot.
+- **Meetings** (`meetings`, F-17): members upload exports only (WebVTT for Meet and Teams, Fireflies JSON, Granola text); there are no live connectors. A worker summarises each transcript through the router with a 10-minute lease and at most 3 attempts; every point cites segment start times. Fact extraction is admitted as the AI, so autonomy levels apply; proposals hold segment positions, never transcript text. Deleting a transcript deletes its summary and every quote taken from it (ADR-0013).
+- **Source removed** (US-0302): a mailbox purge or sender exclusion deletes the quotes taken from that mail (`field_values.quote`, `proposals.evidence_quote`) and the mail text in proposal payloads, in the same transaction; the value stays and the web app shows "source removed" (ADR-0004).
+- **Extraction backfill** (US-0801): mail whose extraction was skipped because the AI budget was closed is marked `extraction_skipped`; a worker job re-runs it when the budget reopens (at most 20 items per workspace per tick, oldest first, within 30 days), and never for purged or excluded mail.
 
 ## 3. Deployment view
 

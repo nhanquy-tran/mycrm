@@ -52,7 +52,7 @@ features:
     items: 16
     stories:
       - { id: US-0301, as: member, want: "personal, internal and excluded mail never reaches the CRM", so: "my private mail stays private", status: planned }
-      - { id: US-0302, as: member, want: "exclusion rules by domain, address and label", so: "I decide what the CRM may read", status: planned }
+      - { id: US-0302, as: member, want: "exclusion rules by domain, address and label", so: "I decide what the CRM may read", status: done }
       - { id: US-0303, as: admin, want: "mail held in a queue until the sender and thread checks pass, and kept held if a check fails", so: "a classifier outage never leaks mail into records", status: planned }
       - { id: US-0304, as: member, want: "new mail and calendar events synced continuously", so: "records stay current without effort", status: planned }
 
@@ -121,10 +121,10 @@ features:
     risk: high
     items: 18
     stories:
-      - { id: US-0801, as: member, want: "facts about people and deals kept with the time they were true", so: "I can ask what was true last month", status: planned }
+      - { id: US-0801, as: member, want: "facts about people and deals kept with the time they were true", so: "I can ask what was true last month", status: done }
       - { id: US-0802, as: member, want: "a contradicted fact retired, not overwritten", so: "history is never lost", status: planned }
       - { id: US-0803, as: member, want: "my corrections to become trusted facts", so: "the CRM learns from me", status: planned }
-      - { id: US-0804, as: owner, want: "a company playbook memory (who we sell to, how, our stages)", so: "the AI works the way we sell", status: planned }
+      - { id: US-0804, as: owner, want: "a company playbook memory (who we sell to, how, our stages)", so: "the AI works the way we sell", status: done }
       - { id: US-0805, as: owner, want: "a weekly 'what I learned' review to approve", so: "memory improves itself under my control", status: planned }
 
   - id: F-09
@@ -216,8 +216,8 @@ features:
     risk: normal
     items: 6
     stories:
-      - { id: US-1501, as: owner, want: "a free plan with unlimited people, capture and evidence", so: "I can start without paying", status: planned }
-      - { id: US-1502, as: owner, want: "Pro and Team plans with limits enforced and usage shown", so: "I know what I get and what I use", status: planned }
+      - { id: US-1501, as: owner, want: "a free plan with unlimited people, capture and evidence", so: "I can start without paying", status: done }
+      - { id: US-1502, as: owner, want: "Pro and Team plans with limits enforced and usage shown", so: "I know what I get and what I use", status: done }
 
   - id: F-16
     name: Import and coexistence
@@ -228,8 +228,8 @@ features:
     risk: normal
     items: 8
     stories:
-      - { id: US-1601, as: owner, want: "CSV import (with Pipedrive and HubSpot templates) with dry run and undo", so: "I bring my spreadsheet safely", status: planned }
-      - { id: US-1602, as: owner, want: "read-only HubSpot sync", so: "I can try mycrm beside HubSpot", status: planned }
+      - { id: US-1601, as: owner, want: "CSV import (with Pipedrive and HubSpot templates) with dry run and undo", so: "I bring my spreadsheet safely", status: done }
+      - { id: US-1602, as: owner, want: "read-only HubSpot sync", so: "I can try mycrm beside HubSpot", status: done }
 
   - id: F-17
     name: Meeting transcripts
@@ -240,7 +240,7 @@ features:
     risk: normal
     items: 6
     stories:
-      - { id: US-1701, as: member, want: "transcripts from Google Meet, Teams, Fireflies or Granola turned into summaries linked to the minute", so: "meetings update the CRM", status: planned }
+      - { id: US-1701, as: member, want: "transcripts from Google Meet, Teams, Fireflies or Granola turned into summaries linked to the minute", so: "meetings update the CRM", status: done }
 
 later:
   - own meeting recorder and voice notes

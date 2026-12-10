@@ -10,3 +10,4 @@ Status: proposed (spec writer, #294)
 
 ## Retention
 - Preview rows: 24 hours. Batch rows (counts and mapping, no cell text) go with them in the same delete. A later commit change may keep a committed batch longer and must update this ADR.
+- Amended by ADR-0015: an applied batch is kept 30 days for undo.
