@@ -81,7 +81,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const map = YAML.parse(readFileSync(join(root, "docs/product/feature-map.yml"), "utf8"));
   const specs = readDirs(join(root, "openspec/specs"), "spec.md");
   const changes = readDirs(join(root, "openspec/changes"), "proposal.md");
-  const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter((f) => /\.test\.tsx?$/.test(f));
+  const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter((f) => /\.(test|e2e)\.tsx?$/.test(f));
   const tests = files.map((file) => ({ file, text: readFileSync(join(root, file), "utf8") }));
   const result = analyse({ map, specs, changes, tests });
   writeFileSync(join(root, "docs/traceability/matrix.md"), render(result));

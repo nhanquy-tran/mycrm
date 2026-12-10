@@ -20,7 +20,12 @@ docker compose up -d db
 DATABASE_URL=postgres://mycrm:mycrm-dev-only@localhost:5432/mycrm npm run db:migrate
 npm run check      # typecheck, lint, tests
 npm run build
+npx playwright install chromium   # once
+npm run e2e:stack  # end-to-end journeys (ADR-0016) in a throwaway Compose project
+npm run e2e        # the same against a running stack (E2E_BASE_URL, default http://localhost:8090)
 ```
+
+Busy ports: set `MYCRM_WEB_PORT` and `MYCRM_DB_PORT` for both Compose and the journeys.
 
 ## Where things are
 

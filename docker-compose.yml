@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mycrm-dev-only}
       POSTGRES_DB: mycrm
     volumes: [db-data:/var/lib/postgresql/data]
-    ports: ["5432:5432"]
+    ports: ["${MYCRM_DB_PORT:-5432}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mycrm"]
       interval: 2s
@@ -39,7 +39,7 @@ services:
     depends_on: { migrate: { condition: service_completed_successfully } }
   web:
     build: { context: ., target: web }
-    ports: ["8090:80"]
+    ports: ["${MYCRM_WEB_PORT:-8090}:80"]
     depends_on: [api]
 volumes:
   db-data:

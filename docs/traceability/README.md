@@ -23,7 +23,7 @@ Feature F-05 ─► Story US-0501 ─► Build item (issue #42) ─► Spec (Ope
 | Requirement | `CODE-nn` (for example `EVD-03`) | `openspec/specs/<capability>/spec.md` as `### Requirement: EVD-03 ...` | Numbers are never reused, even when a requirement is removed |
 | Architecture | `ADR-nnnn` | `docs/decisions/` | `design.md` cites the ADRs it relies on |
 | Code | PR `#n` | PR title `<type>: <summary> (#issue)`, body `Closes #issue`, `Story: US-nnss`, `Spec: <change>` | The PR template asks for all three |
-| Test | test name | `*.test.ts(x)` | Each test's name contains the requirement ID it checks |
+| Test | test name | `*.test.ts(x)`, end-to-end journeys `e2e/*.e2e.ts` (ADR-0016) | Each test's name contains the requirement ID it checks |
 | Release | `vX.Y.Z` | Git tag + GitHub release | Release notes list the stories and CRs it ships |
 | Deployment | `D-yyyymmdd-n` | `docs/traceability/deployments.md` | Which release went where, by whom, with rollback notes |
 | Change request | `CR-nnn` | GitHub issue labelled `change-request` | Names the F, US and requirement IDs it changes; becomes a new build item |
