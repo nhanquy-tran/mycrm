@@ -31,9 +31,24 @@ export type AuditQuery = {
   limit: number;
 };
 
+// the six export columns plus the row key; `time` is UTC microsecond text and `id` the bigint as text, together the keyset cursor
+export type AuditExportRow = {
+  id: string;
+  time: string;
+  actor_kind: ActorKind;
+  actor_id: string | null;
+  action: "insert" | "update" | "delete";
+  record_type: string;
+  record_id: string;
+};
+
+export type AuditExportQuery = { from: Date; to: Date; after?: { occurredAt: string; id: string }; limit: number };
+
 export type AuditStore = {
   // returns up to query.limit + 1 events, newest first; the route derives nextCursor
   list(workspaceId: string, query: AuditQuery): Promise<AuditEventView[]>;
+  // from <= time < to, oldest first by (occurred_at, id), after the cursor, at most query.limit rows
+  exportBatch(workspaceId: string, query: AuditExportQuery): Promise<AuditExportRow[]>;
 };
 
 const DEFAULT_LIMIT = 50;
@@ -104,6 +119,9 @@ function parseQuery(q: Record<string, string | undefined>): AuditQuery | null {
 
 export function pgAuditStore(pool: pg.Pool): AuditStore {
   return {
+    async exportBatch() {
+      throw new Error("not implemented");
+    },
     async list(workspaceId, query) {
       const params: unknown[] = [];
       const where: string[] = [];

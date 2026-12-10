@@ -9,3 +9,7 @@ export async function getWorkspacePlan(pool: pg.Pool, workspaceId: string): Prom
   });
   return parsePlan(rows[0]?.plan);
 }
+
+export async function getWorkspacePlanWith(client: pg.PoolClient): Promise<Plan> {
+  throw new Error(`not implemented: ${typeof client}`);
+}
