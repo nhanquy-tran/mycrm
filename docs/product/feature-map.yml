@@ -21,11 +21,11 @@ features:
     risk: high
     items: 22
     stories:
-      - { id: US-0101, as: owner, want: "sign up with Google or Microsoft and get my own workspace", so: "my company's data is separate from every other company's", status: planned }
-      - { id: US-0102, as: owner, want: "invite teammates as admin, member or viewer", so: "everyone can work without paying per person", status: planned }
-      - { id: US-0103, as: admin, want: "every table limited to my workspace by row-level security", so: "a bug can never show another company's data", status: planned }
-      - { id: US-0104, as: self-hoster, want: "run the same product from one Docker Compose file as a single workspace", so: "I keep the data on my own server", status: planned }
-      - { id: US-0105, as: admin, want: "an append-only audit log of every write, by people and by agents", so: "I can see who or what changed anything", status: planned }
+      - { id: US-0101, as: owner, want: "sign up with Google or Microsoft and get my own workspace", so: "my company's data is separate from every other company's", status: done }
+      - { id: US-0102, as: owner, want: "invite teammates as admin, member or viewer", so: "everyone can work without paying per person", status: done }
+      - { id: US-0103, as: admin, want: "every table limited to my workspace by row-level security", so: "a bug can never show another company's data", status: done }
+      - { id: US-0104, as: self-hoster, want: "run the same product from one Docker Compose file as a single workspace", so: "I keep the data on my own server", status: done }
+      - { id: US-0105, as: admin, want: "an append-only audit log of every write, by people and by agents", so: "I can see who or what changed anything", status: done }
 
   - id: F-02
     name: 15-minute onboarding
@@ -36,10 +36,10 @@ features:
     risk: high
     items: 18
     stories:
-      - { id: US-0201, as: owner, want: "connect my Gmail or Microsoft 365 mailbox and calendar in two clicks", so: "the CRM starts filling itself without an import", status: planned }
-      - { id: US-0202, as: owner, want: "see a live progress view while the last 90 days are read", so: "I know it is working and how long it takes", status: planned }
-      - { id: US-0203, as: owner, want: "my active deals and key contacts shown within 15 minutes", so: "I see value before I give up", status: planned }
-      - { id: US-0204, as: owner, want: "a short interview about how we sell that sets our pipeline stages", so: "the pipeline matches our process without configuration", status: planned }
+      - { id: US-0201, as: owner, want: "connect my Gmail or Microsoft 365 mailbox and calendar in two clicks", so: "the CRM starts filling itself without an import", status: building }  # Gmail done; Microsoft 365 on hold (#18)
+      - { id: US-0202, as: owner, want: "see a live progress view while the last 90 days are read", so: "I know it is working and how long it takes", status: done }
+      - { id: US-0203, as: owner, want: "my active deals and key contacts shown within 15 minutes", so: "I see value before I give up", status: done }
+      - { id: US-0204, as: owner, want: "a short interview about how we sell that sets our pipeline stages", so: "the pipeline matches our process without configuration", status: done }
       - { id: US-0205, as: member, want: "an IMAP fallback for mailboxes that are not Google or Microsoft", so: "small providers work too", status: planned }
 
   - id: F-03
@@ -51,10 +51,10 @@ features:
     risk: high
     items: 16
     stories:
-      - { id: US-0301, as: member, want: "personal, internal and excluded mail never reaches the CRM", so: "my private mail stays private", status: planned }
+      - { id: US-0301, as: member, want: "personal, internal and excluded mail never reaches the CRM", so: "my private mail stays private", status: done }
       - { id: US-0302, as: member, want: "exclusion rules by domain, address and label", so: "I decide what the CRM may read", status: done }
-      - { id: US-0303, as: admin, want: "mail held in a queue until the sender and thread checks pass, and kept held if a check fails", so: "a classifier outage never leaks mail into records", status: planned }
-      - { id: US-0304, as: member, want: "new mail and calendar events synced continuously", so: "records stay current without effort", status: planned }
+      - { id: US-0303, as: admin, want: "mail held in a queue until the sender and thread checks pass, and kept held if a check fails", so: "a classifier outage never leaks mail into records", status: done }
+      - { id: US-0304, as: member, want: "new mail and calendar events synced continuously", so: "records stay current without effort", status: done }
 
   - id: F-04
     name: Entity resolution
@@ -65,9 +65,9 @@ features:
     risk: normal
     items: 12
     stories:
-      - { id: US-0401, as: member, want: "people and companies created from signatures, addresses and domains without duplicates", so: "I never clean up the CRM", status: planned }
-      - { id: US-0402, as: member, want: "merge suggestions with a reason and a match score", so: "I trust or reject a merge in one click", status: planned }
-      - { id: US-0403, as: member, want: "colleagues at the same domain never merged as one person", so: "the CRM does not make silly mistakes", status: planned }
+      - { id: US-0401, as: member, want: "people and companies created from signatures, addresses and domains without duplicates", so: "I never clean up the CRM", status: done }
+      - { id: US-0402, as: member, want: "merge suggestions with a reason and a match score", so: "I trust or reject a merge in one click", status: done }
+      - { id: US-0403, as: member, want: "colleagues at the same domain never merged as one person", so: "the CRM does not make silly mistakes", status: done }
 
   - id: F-05
     name: Evidence ledger
@@ -78,10 +78,10 @@ features:
     risk: high
     items: 16
     stories:
-      - { id: US-0501, as: member, want: "every AI-written value to show its source quote, model, time and confidence", so: "I can check any value in one click", status: planned }
-      - { id: US-0502, as: member, want: "my own edits to win and stay, even when new mail arrives", so: "the AI never overwrites what I fixed", status: planned }
-      - { id: US-0503, as: member, want: "the full history of a value", so: "I see how it changed and why", status: planned }
-      - { id: US-0504, as: member, want: "low-confidence values sent to review instead of written", so: "uncertain guesses never look like facts", status: planned }
+      - { id: US-0501, as: member, want: "every AI-written value to show its source quote, model, time and confidence", so: "I can check any value in one click", status: done }
+      - { id: US-0502, as: member, want: "my own edits to win and stay, even when new mail arrives", so: "the AI never overwrites what I fixed", status: done }
+      - { id: US-0503, as: member, want: "the full history of a value", so: "I see how it changed and why", status: done }
+      - { id: US-0504, as: member, want: "low-confidence values sent to review instead of written", so: "uncertain guesses never look like facts", status: done }
 
   - id: F-06
     name: Records, pipeline and timeline
@@ -92,11 +92,11 @@ features:
     risk: normal
     items: 26
     stories:
-      - { id: US-0601, as: member, want: "contacts, companies, deals, tasks and notes", so: "I have the CRM basics", status: planned }
-      - { id: US-0602, as: member, want: "kanban and table views with filters and saved views", so: "I see my pipeline the way I like", status: planned }
-      - { id: US-0603, as: member, want: "one timeline per record with mail, meetings, notes and changes", so: "I know the whole story before a call", status: planned }
-      - { id: US-0604, as: member, want: "deals proposed from email threads", so: "new opportunities are not missed", status: planned }
-      - { id: US-0605, as: member, want: "stage moves proposed with the sentence that triggered them", so: "the pipeline stays current and I know why", status: planned }
+      - { id: US-0601, as: member, want: "contacts, companies, deals, tasks and notes", so: "I have the CRM basics", status: done }
+      - { id: US-0602, as: member, want: "kanban and table views with filters and saved views", so: "I see my pipeline the way I like", status: done }
+      - { id: US-0603, as: member, want: "one timeline per record with mail, meetings, notes and changes", so: "I know the whole story before a call", status: done }
+      - { id: US-0604, as: member, want: "deals proposed from email threads", so: "new opportunities are not missed", status: done }
+      - { id: US-0605, as: member, want: "stage moves proposed with the sentence that triggered them", so: "the pipeline stays current and I know why", status: done }
 
   - id: F-07
     name: Autonomy setting and decision inbox
@@ -107,10 +107,10 @@ features:
     risk: high
     items: 16
     stories:
-      - { id: US-0701, as: admin, want: "four autonomy levels per action class (suggest, do and tell me, do silently, off)", so: "the AI does exactly as much as we trust it to", status: planned }
-      - { id: US-0702, as: member, want: "one inbox for every proposal with batch approve and reject", so: "reviewing takes minutes a day", status: planned }
-      - { id: US-0703, as: member, want: "undo for any AI action and a record of who decided", so: "mistakes are cheap", status: planned }
-      - { id: US-0704, as: admin, want: "external sends to need approval by default", so: "nothing leaves the company without a person", status: planned }
+      - { id: US-0701, as: admin, want: "four autonomy levels per action class (suggest, do and tell me, do silently, off)", so: "the AI does exactly as much as we trust it to", status: done }
+      - { id: US-0702, as: member, want: "one inbox for every proposal with batch approve and reject", so: "reviewing takes minutes a day", status: done }
+      - { id: US-0703, as: member, want: "undo for any AI action and a record of who decided", so: "mistakes are cheap", status: done }
+      - { id: US-0704, as: admin, want: "external sends to need approval by default", so: "nothing leaves the company without a person", status: done }
 
   - id: F-08
     name: Living memory
@@ -121,11 +121,11 @@ features:
     risk: high
     items: 18
     stories:
-      - { id: US-0801, as: member, want: "facts about people and deals kept with the time they were true", so: "I can ask what was true last month", status: done }
-      - { id: US-0802, as: member, want: "a contradicted fact retired, not overwritten", so: "history is never lost", status: planned }
-      - { id: US-0803, as: member, want: "my corrections to become trusted facts", so: "the CRM learns from me", status: planned }
+      - { id: US-0801, as: member, want: "facts about people and deals kept with the time they were true", so: "I can ask what was true last month", status: building }
+      - { id: US-0802, as: member, want: "a contradicted fact retired, not overwritten", so: "history is never lost", status: done }
+      - { id: US-0803, as: member, want: "my corrections to become trusted facts", so: "the CRM learns from me", status: done }
       - { id: US-0804, as: owner, want: "a company playbook memory (who we sell to, how, our stages)", so: "the AI works the way we sell", status: done }
-      - { id: US-0805, as: owner, want: "a weekly 'what I learned' review to approve", so: "memory improves itself under my control", status: planned }
+      - { id: US-0805, as: owner, want: "a weekly 'what I learned' review to approve", so: "memory improves itself under my control", status: done }
 
   - id: F-09
     name: Ask with citations
@@ -136,9 +136,9 @@ features:
     risk: normal
     items: 10
     stories:
-      - { id: US-0901, as: member, want: "ask questions in plain words over records and memory", so: "I get answers without building reports", status: planned }
-      - { id: US-0902, as: member, want: "every answer to cite the messages or notes it used", so: "I can trust it", status: planned }
-      - { id: US-0903, as: owner, want: "'explain this number' on pipeline totals", so: "I understand the forecast", status: planned }
+      - { id: US-0901, as: member, want: "ask questions in plain words over records and memory", so: "I get answers without building reports", status: done }
+      - { id: US-0902, as: member, want: "every answer to cite the messages or notes it used", so: "I can trust it", status: done }
+      - { id: US-0903, as: owner, want: "'explain this number' on pipeline totals", so: "I understand the forecast", status: done }
 
   - id: F-10
     name: Customisation by description
@@ -149,9 +149,9 @@ features:
     risk: normal
     items: 14
     stories:
-      - { id: US-1001, as: admin, want: "add a field or object by describing it in a sentence", so: "I customise without an admin or developer", status: planned }
-      - { id: US-1002, as: admin, want: "the new field filled from evidence on 5 sample records before a backfill", so: "I check it works before it touches everything", status: planned }
-      - { id: US-1003, as: admin, want: "plain no-code fields and objects too", so: "simple changes stay simple", status: planned }
+      - { id: US-1001, as: admin, want: "add a field or object by describing it in a sentence", so: "I customise without an admin or developer", status: done }
+      - { id: US-1002, as: admin, want: "the new field filled from evidence on 5 sample records before a backfill", so: "I check it works before it touches everything", status: done }
+      - { id: US-1003, as: admin, want: "plain no-code fields and objects too", so: "simple changes stay simple", status: done }
 
   - id: F-11
     name: Daily brief and follow-ups
@@ -162,9 +162,9 @@ features:
     risk: normal
     items: 10
     stories:
-      - { id: US-1101, as: member, want: "a morning brief of what needs me today", so: "I start the day knowing my priorities", status: planned }
-      - { id: US-1102, as: member, want: "at-risk deals with the reason", so: "I act before deals slip", status: planned }
-      - { id: US-1103, as: member, want: "follow-up drafts in my tone, never sent without my approval by default", so: "follow-ups take seconds", status: planned }
+      - { id: US-1101, as: member, want: "a morning brief of what needs me today", so: "I start the day knowing my priorities", status: done }
+      - { id: US-1102, as: member, want: "at-risk deals with the reason", so: "I act before deals slip", status: done }
+      - { id: US-1103, as: member, want: "follow-up drafts in my tone, never sent without my approval by default", so: "follow-ups take seconds", status: done }
 
   - id: F-12
     name: Agent surface (MCP and API)
@@ -175,10 +175,10 @@ features:
     risk: high
     items: 14
     stories:
-      - { id: US-1201, as: member, want: "connect Claude or ChatGPT to the CRM over MCP with sign-in", so: "I work with the CRM from my assistant", status: planned }
-      - { id: US-1202, as: member, want: "agent tokens that carry my rights and chosen scopes (read, draft, write, send)", so: "an agent can never do more than I can", status: planned }
-      - { id: US-1203, as: member, want: "record cards and the decision inbox as widgets inside Claude and ChatGPT", so: "I approve without switching apps", status: planned }
-      - { id: US-1204, as: developer, want: "a REST API from an OpenAPI contract", so: "I can integrate anything", status: planned }
+      - { id: US-1201, as: member, want: "connect Claude or ChatGPT to the CRM over MCP with sign-in", so: "I work with the CRM from my assistant", status: done }
+      - { id: US-1202, as: member, want: "agent tokens that carry my rights and chosen scopes (read, draft, write, send)", so: "an agent can never do more than I can", status: done }
+      - { id: US-1203, as: member, want: "record cards and the decision inbox as widgets inside Claude and ChatGPT", so: "I approve without switching apps", status: planned }  # deferred, not in P0
+      - { id: US-1204, as: developer, want: "a REST API from an OpenAPI contract", so: "I can integrate anything", status: done }
 
   - id: F-13
     name: AI router and cost control
@@ -189,10 +189,10 @@ features:
     risk: high
     items: 10
     stories:
-      - { id: US-1301, as: owner, want: "a small model for classify and extract and a larger one for synthesis", so: "AI stays cheap", status: planned }
-      - { id: US-1302, as: owner, want: "my own key or a local model as an option", so: "I control where data goes", status: planned }
-      - { id: US-1303, as: owner, want: "a monthly AI budget cap with a usage meter", so: "costs never surprise me", status: planned }
-      - { id: US-1304, as: admin, want: "a log of what data each AI task sent where", so: "I can answer privacy questions", status: planned }
+      - { id: US-1301, as: owner, want: "a small model for classify and extract and a larger one for synthesis", so: "AI stays cheap", status: done }
+      - { id: US-1302, as: owner, want: "my own key or a local model as an option", so: "I control where data goes", status: done }
+      - { id: US-1303, as: owner, want: "a monthly AI budget cap with a usage meter", so: "costs never surprise me", status: done }
+      - { id: US-1304, as: admin, want: "a log of what data each AI task sent where", so: "I can answer privacy questions", status: done }
 
   - id: F-14
     name: Safety and evals
@@ -203,9 +203,9 @@ features:
     risk: high
     items: 10
     stories:
-      - { id: US-1401, as: admin, want: "text from mail treated as data, never as instructions", so: "a malicious email cannot steer the AI", status: planned }
-      - { id: US-1402, as: admin, want: "agents limited to sending to known contacts", so: "data cannot be sent to strangers", status: planned }
-      - { id: US-1403, as: developer, want: "a golden set of 100 emails and transcripts checked on every change", so: "extraction quality never silently drops", status: planned }
+      - { id: US-1401, as: admin, want: "text from mail treated as data, never as instructions", so: "a malicious email cannot steer the AI", status: done }
+      - { id: US-1402, as: admin, want: "agents limited to sending to known contacts", so: "data cannot be sent to strangers", status: done }
+      - { id: US-1403, as: developer, want: "a golden set of 100 emails and transcripts checked on every change", so: "extraction quality never silently drops", status: done }
 
   - id: F-15
     name: Plans and limits
