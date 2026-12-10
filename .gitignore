@@ -9,4 +9,5 @@ coverage/
 *.log
 apps/api/evals/results.json
 .stryker-tmp/
-reports/
+reports/mutation/
+reports/stryker-incremental.json
