@@ -24,12 +24,55 @@ describe.skipIf(!enabled)("autonomy settings routes (database)", () => {
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
-  const newWorkspace = async () => {
+  const newWorkspace = async (plan = "free") => {
     const ws = randomUUID();
     workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Autonomy routes')", [ws]);
+    await pool.query("insert into workspaces (id, name, plan) values ($1, 'Autonomy routes', $2)", [ws, plan]);
     return { ws, admin: await addUser(ws, "admin"), member: await addUser(ws, "member") };
   };
+
+  // A pool whose clients reject any statement matching `fails`, so one read can fail while the rest work.
+  const failing = (real: pg.Pool, fails: RegExp): pg.Pool =>
+    new Proxy(real, {
+      get(target, prop) {
+        if (prop === "connect") {
+          return async () => {
+            const client = await target.connect();
+            const run = client.query.bind(client) as (...args: unknown[]) => Promise<unknown>;
+            (client as unknown as { query: unknown }).query = (...args: unknown[]) =>
+              typeof args[0] === "string" && fails.test(args[0]) ? Promise.reject(new Error("read failed")) : run(...args);
+            return client;
+          };
+        }
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+
+  const levelOf = async (ws: string, actionClass: string) =>
+    (
+      await pool.query<{ level: string }>("select level from autonomy_settings where workspace_id = $1 and action_class = $2", [
+        ws,
+        actionClass,
+      ])
+    ).rows[0]?.level;
+
+  const auditCount = async (ws: string) =>
+    Number(
+      (
+        await pool.query<{ n: number }>(
+          "select count(*)::int as n from audit_events where workspace_id = $1 and table_name = 'autonomy_settings'",
+          [ws],
+        )
+      ).rows[0]?.n,
+    );
+
+  const sendVia = (appPool: pg.Pool, method: string, cookie: string, body: unknown) =>
+    createApp({ dbReady: async () => true, workspaces: { pool: appPool, session } }).request("/settings/autonomy", {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
 
   const send = (method: string, cookie: string | null, body?: unknown) =>
     createApp({ dbReady: async () => true, workspaces: { pool, session } }).request("/settings/autonomy", {
@@ -94,6 +137,44 @@ describe.skipIf(!enabled)("autonomy settings routes (database)", () => {
     const plan = await send("PUT", admin.cookie, { actionClass: "external_send", level: "do_and_tell" });
     expect(plan.status).toBe(400);
     expect(await plan.json()).toMatchObject({ error: "exceeds_plan" });
+    expect(await count(ws)).toBe(0);
+  });
+
+  it("PLN-13 free refuses do_silently and pro accepts it", async () => {
+    const free = await newWorkspace("free");
+    const pro = await newWorkspace("pro");
+    const auditBefore = await auditCount(free.ws);
+
+    const refused = await send("PUT", free.admin.cookie, { actionClass: "merge", level: "do_silently" });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: "plan_limit" });
+    expect(await count(free.ws)).toBe(0);
+    expect(await auditCount(free.ws)).toBe(auditBefore);
+
+    const accepted = await send("PUT", pro.admin.cookie, { actionClass: "merge", level: "do_silently" });
+    expect(accepted.status).toBe(200);
+    expect(await levelOf(pro.ws, "merge")).toBe("do_silently");
+  });
+
+  it("PLN-14 lowering is always allowed and needs no plan read", async () => {
+    const { ws, admin } = await newWorkspace("free");
+    await pool.query("insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'merge', 'do_silently')", [ws]);
+    const broken = failing(pool, /select plan from workspaces/i);
+
+    for (const level of ["suggest", "do_and_tell", "off"]) {
+      const res = await sendVia(broken, "PUT", admin.cookie, { actionClass: "merge", level });
+      expect(res.status, level).toBe(200);
+      expect(await levelOf(ws, "merge")).toBe(level);
+    }
+  });
+
+  it("PLN-15 an unreadable plan answers 503", async () => {
+    const { ws, admin } = await newWorkspace("pro");
+    const broken = failing(pool, /select plan from workspaces/i);
+
+    const res = await sendVia(broken, "PUT", admin.cookie, { actionClass: "merge", level: "do_silently" });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: "unavailable" });
     expect(await count(ws)).toBe(0);
   });
 });
