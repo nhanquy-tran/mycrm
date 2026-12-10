@@ -659,6 +659,50 @@ Every status change of an `outbound_mail` row made by delivery SHALL be audited 
 - **WHEN** `removeProposalQuotes` runs as A with both keys of `m1` twice, and as `mycrm_app` three direct updates on A's `m2` proposal set `evidence_quote` to other text, set it null with `quote_removed_at`, and reject it with `reject_reason` `source-removed`
 - **THEN** A's pending `m1` proposal is `rejected` with `reject_reason` stored as `source-removed` (read back from the row) and quote null, the approved one keeps its status and decision with quote null, the `m2` proposal and B's are untouched, the second run changes 0 rows, and each of the three direct updates fails and leaves the `m2` proposal pending with its quote (test: `apps/api/src/capabilities/decisions/remove-quotes.db.test.ts`)
 
+### Requirement: PLN-13 A level above the plan is refused with 403 plan_limit
+`PUT /settings/autonomy` SHALL answer 403 `plan_limit` and write nothing when the level is `do_silently` and `entitlements` of the workspace's plan does not allow it; `off`, `suggest` and `do_and_tell` MUST be accepted on every plan without reading the plan.
+
+#### Scenario: PLN-13 free refuses do_silently and pro accepts it
+- **GIVEN** an admin of a free workspace and an admin of a pro workspace
+- **WHEN** each sends PUT `merge` `do_silently`
+- **THEN** the free admin gets 403 `plan_limit` with no row and no audit event, the pro admin gets 200 (test: `apps/api/src/capabilities/decisions/routes.test.ts`)
+
+#### Scenario: PLN-14 lowering is always allowed and needs no plan read
+- **GIVEN** a free workspace with `merge` stored at `do_silently` and a plan read that fails
+- **WHEN** the admin sends PUT `merge` `suggest`, then `do_and_tell`, then `off`
+- **THEN** each answers 200 and the stored level follows (test: `apps/api/src/capabilities/decisions/routes.test.ts`)
+
+#### Scenario: PLN-15 an unreadable plan answers 503
+- **GIVEN** a plan read that fails
+- **WHEN** an admin sends PUT `merge` `do_silently`
+- **THEN** the answer is 503 `unavailable` and no row is written (test: `apps/api/src/capabilities/decisions/routes.test.ts`)
+
+### Requirement: PLN-16 admit caps a stored level at the plan's highest level
+`admit` SHALL read the stored level and the workspace plan in the same statement and, when the stored level is above the plan's highest allowed level, MUST use that highest level, for people, agents and agent tokens; an unknown or missing plan counts as `free`, and a failing read MUST refuse with `unavailable`.
+
+#### Scenario: PLN-16 a stored do_silently on free runs as do_and_tell
+- **GIVEN** `merge` stored at `do_silently` and a plan of `free`, `pro`, then `gold` and null
+- **WHEN** `admit` runs for an agent each time
+- **THEN** free, gold and null answer run with `notify: true` and level `do_and_tell`, pro answers run with `notify: false` (test: `apps/api/src/capabilities/decisions/admit.test.ts`)
+
+#### Scenario: PLN-17 defaults are not capped and a read failure refuses
+- **GIVEN** a free workspace with no rows, then a query that throws
+- **WHEN** `admit` runs for `read` as an agent
+- **THEN** the first answer is run with level `do_silently` and the second is refuse `unavailable` (test: `apps/api/src/capabilities/decisions/admit.test.ts`)
+
+#### Scenario: PLN-18 a downgrade never leaves more autonomy on
+- **GIVEN** a pro workspace with `merge` at `do_silently` whose plan is then set to `free` directly in the database, with no lowering
+- **WHEN** `admit` runs for `merge`
+- **THEN** it answers run with `notify: true` (test: `apps/api/src/capabilities/decisions/plan-cap.db.test.ts`)
+
+### Requirement: PLN-19 lowerStoredLevels lowers only this workspace's levels above the plan
+`lowerStoredLevels(client, workspaceId, plan)` SHALL set every stored `do_silently` of that workspace to `do_and_tell` when the plan does not allow `do_silently`, set `updated_by` to null, change no other row and return the number lowered; for a plan that allows it, it MUST change nothing.
+
+#### Scenario: PLN-19 only the downgraded workspace's rows are lowered
+- **GIVEN** workspaces A and B, each with `merge` at `do_silently` and `stage_move` at `suggest`
+- **WHEN** `lowerStoredLevels` runs for A with `free`, then for A with `pro`
+- **THEN** the first returns 1 and A's `merge` is `do_and_tell`, the second returns 0, A's `stage_move` and all of B's rows are unchanged (test: `apps/api/src/capabilities/decisions/plan-cap.db.test.ts`)
+
 ### Requirement: CAP-80 Removing a mail's source text scrubs proposal payloads
 `removeProposalPayloads` SHALL, for current-workspace `message` proposals whose `source_id` or `payload.items[*].sourceId` is a given key (item uuid or `account:messageid`), replace `payload` with `{"kind": <kind>, "sourceRemoved": true}` in every status and reject those still `pending` with reason `source-removed`. Other statuses MUST keep their decision. A second run, no workspace or an empty list MUST change 0 rows.
 
@@ -698,3 +742,18 @@ The removal MUST wait for the proposal row lock, so a removal that overlaps an a
 - **GIVEN** a pending `memory.facts` proposal from mail `m1`, and a transaction that has locked it with `select ... for update` to approve it
 - **WHEN** `removeProposalPayloads` starts on another connection for `m1`'s keys, and the approving transaction then sets the proposal `done` and commits
 - **THEN** the removal completes after the commit, the proposal is `done` (not rejected) with the tombstone payload, and no column of the proposal holds the fact quotes (test: `apps/api/src/capabilities/decisions/remove-payloads.db.test.ts`)
+
+### Requirement: MTG-45 Deleting a transcript also deletes the quotes copied into proposals
+On transcript delete a decisions-owned definer function SHALL set `evidence_quote` null with `quote_removed_at` on that workspace's proposals citing the transcript and reject the `pending` ones with `source-removed`; decided ones keep their status. Such a proposal MUST NOT hold transcript text in `payload`. Other sources and workspaces MUST stay unchanged, and if the function fails (42501 included) the delete MUST roll back.
+
+#### Scenario: MTG-45 pending proposals are rejected, decided ones lose their quote, and no transcript text remains
+- **GIVEN** transcript T1 in workspace A with a pending and an approved `memory.facts` proposal citing it (each fact holding T1's id and a start second), a proposal citing a message with T1's id as source id, a proposal of workspace B with that source id, and transcript T2 that no proposal cites
+- **WHEN** the uploader deletes T1 and T2, and then the table owner updates the approved proposal's `payload`
+- **THEN** both deletes succeed without SQLSTATE 23514, the pending proposal is `rejected` with reason `source-removed` and the approved one stays `approved`, both have `evidence_quote` null and `quote_removed_at` set, neither `evidence_quote` nor `payload` of any proposal contains T1's segment text, the message and B proposals are unchanged, the audit rows hold no quote text, and the `payload` update fails with SQLSTATE 23514
+- Test: `apps/api/src/capabilities/meetings/evidence-delete.db.test.ts`
+
+#### Scenario: MTG-45 a function owner without bypass keeps the transcript and its quotes
+- **GIVEN** a transcript with a pending proposal citing it, and the decisions function owned by a role with neither superuser nor `bypassrls`
+- **WHEN** the uploader deletes the transcript
+- **THEN** the delete fails with SQLSTATE 42501, and the transcript, its segments, its evidence and the pending proposal with its quote are unchanged
+- Test: `apps/api/src/capabilities/meetings/evidence-delete.db.test.ts`

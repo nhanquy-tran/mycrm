@@ -4,6 +4,7 @@ import { recordRefusedSend } from "@mycrm/api/audit";
 import { connectionHasScope, readRefreshToken } from "@mycrm/api/connections";
 import { createGmailSender, runDeliveryTick } from "@mycrm/api/decisions";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, NotAdmittedError, resolveReleasedItem } from "@mycrm/api/entity-resolution";
+import { runSummariseTick } from "@mycrm/api/meetings";
 import { purgeExpiredBatches, runHubspotSyncTick } from "@mycrm/api/import";
 import { runPlaybookReviewTick } from "@mycrm/api/memory";
 import { runBackfillTick } from "@mycrm/api/onboarding";
@@ -46,6 +47,7 @@ jobs.push({ name: "capture-release", run: () => runReleaseTick({ pool, store: re
 jobs.push({ name: "capture-resolve", run: () => runResolveTick({ pool, store: releaseStore }) });
 jobs.push({ name: "deal-propose", run: () => runDealProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
 jobs.push({ name: "stage-propose", run: () => runStageProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
+jobs.push({ name: "meeting-summarise", run: () => runSummariseTick({ pool, ai, report: (line) => console.warn(line) }) });
 jobs.push({ name: "memory-review", run: () => runPlaybookReviewTick(pool, ai, { report: (line) => console.warn(line) }) });
 
 jobs.push({ name: "import-purge", run: async () => void (await purgeExpiredBatches(pool)) });

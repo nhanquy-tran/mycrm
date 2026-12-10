@@ -101,6 +101,7 @@ serve({
     workspaces: { pool, session, mode },
     google,
     aiUsage,
+    plans: aiUsage,
     aiEgress,
     connections,
     agentTokens,
@@ -111,6 +112,7 @@ serve({
     briefs,
     ask,
     memory,
+    meetings: { ai },
     customisation,
     routes: (app) => {
       app.use("/briefs/deals/*", (c, next) => requestWorkspace.run(c.get("session").workspaceId, next));

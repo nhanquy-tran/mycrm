@@ -25,6 +25,7 @@ type HistoryRow = {
   task: string | null;
   confidence: string | null;
   edited_by: string | null;
+  start_seconds: number | null;
   ts: string;
 };
 
@@ -40,11 +41,13 @@ const toEntry = (r: HistoryRow): HistoryEntry =>
         model: r.model ?? "",
         task: r.task ?? "",
         confidence: Number(r.confidence),
+        startSeconds: r.start_seconds,
         createdAt: r.ts,
       }
     : { id: r.id, kind: "person", value: r.value, editedBy: r.edited_by, createdAt: r.ts };
 
-const toView =(r: EvidenceView): FieldEvidenceView => ({
+const toView = (r: EvidenceView): FieldEvidenceView => ({
+  ...(r.startSeconds !== undefined && { startSeconds: r.startSeconds }),
   value: r.value,
   quote: r.quote,
   quoteRemoved: r.quote === null,
@@ -114,11 +117,11 @@ export function evidenceRoutes(pool: pg.Pool, store: EvidenceStore = pgEvidenceS
       and ($4::text is null or (created_at, id) < ($4::timestamptz, $5::uuid))`;
     const sql = `select * from (
       (select id, 'ai' as kind, value, source_type, source_id, quote, model, task, confidence::text as confidence,
-              null::uuid as edited_by, created_at, ${TIME_SQL} as ts
+              null::uuid as edited_by, start_seconds, created_at, ${TIME_SQL} as ts
          from field_values where ${where} order by created_at desc, id desc limit $6)
       union all
       (select id, 'person' as kind, value, null, null, null, null, null, null,
-              edited_by, created_at, ${TIME_SQL} as ts
+              edited_by, null::integer, created_at, ${TIME_SQL} as ts
          from person_edits where ${where} order by created_at desc, id desc limit $6)
     ) h order by created_at desc, id desc limit $6`;
     try {

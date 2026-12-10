@@ -15,6 +15,7 @@ import {
 
 import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
+import { planRoutes } from "./capabilities/plans";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
 import { agentTokenRoutes, apiV1Routes, mcpRoutes, type AgentTokenDeps, type ApiV1Deps, type McpDeps } from "./capabilities/agent-surface";
@@ -31,7 +32,7 @@ import { factCorrectionRoutes, factsRoutes, playbookRoutes, playbookReviewRoutes
 import { customisationRoutes, type CustomisationDeps } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 import { askRoutes, type AskDeps } from "./capabilities/ask";
-import { meetingRoutes, type MeetingDeps } from "./capabilities/meetings";
+import { listEventSummaries, meetingRoutes, type MeetingDeps } from "./capabilities/meetings";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -41,6 +42,7 @@ export type Deps = {
   google?: GoogleDeps;
   audit?: { store?: AuditStore };
   aiUsage?: AiUsageDeps;
+  plans?: AiUsageDeps;
   aiEgress?: AiEgressDeps;
   connections?: ConnectionDeps;
   agentTokens?: AgentTokenDeps;
@@ -82,6 +84,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", auditRoutes(deps.workspaces.pool, deps.workspaces.session, deps.audit?.store));
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google, deps.workspaces.mode ?? "multi"));
     if (deps.aiUsage) app.route("/", aiUsageRoutes(deps.aiUsage));
+    if (deps.plans) app.route("/", planRoutes(deps.plans));
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.agentTokens) app.route("/", agentTokenRoutes(deps.agentTokens));
@@ -100,7 +103,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
       app.route("/", playbookReviewRoutes(deps.memory));
     }
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool, { evidence: removeQuotesForSources, decisions: removeProposalSourceText })));
-    app.route("/", recordsRoutes(deps.workspaces.pool));
+    const recordsPool = deps.workspaces.pool;
+    app.route("/", recordsRoutes(recordsPool, (ws, ids) => listEventSummaries(recordsPool, ws, ids)));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
     app.route("/", importRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));

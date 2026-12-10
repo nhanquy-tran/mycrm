@@ -6,8 +6,8 @@ const WS = "11111111-1111-4111-8111-111111111111";
 const agent: Actor = { kind: "agent", id: "22222222-2222-4222-8222-222222222222" };
 const person: Actor = { kind: "person", id: "33333333-3333-4333-8333-333333333333" };
 
-// The single statement admit issues returns one row: the tenant setting, the person's role and the stored level.
-type Row = { tenant: string | null; role: string | null; level: string | null };
+// The single statement admit issues returns one row: the tenant setting, the person's role, the stored level and the workspace plan.
+type Row = { tenant: string | null; role: string | null; level: string | null; plan?: string | null };
 const stub = (row: Row | (() => Row)) => ({
   query: async () => ({ rows: [typeof row === "function" ? row() : row] }),
 });
@@ -42,7 +42,7 @@ describe("decisions admit", () => {
 
   it("DEC-02 each level gives its decision and a change applies at once", async () => {
     let level = "suggest";
-    const client = stub(() => ({ tenant: WS, role: null, level })) as never;
+    const client = stub(() => ({ tenant: WS, role: null, level, plan: "pro" })) as never;
     const seen = [];
     for (const l of ["suggest", "do_and_tell", "do_silently", "off"]) {
       level = l;
@@ -88,5 +88,29 @@ describe("decisions admit", () => {
       actionClass: "shred",
     });
     expect(unknown).toMatchObject({ decision: "refuse", reason: "unknown_class" });
+  });
+
+  it("PLN-16 a stored do_silently on free runs as do_and_tell", async () => {
+    const answer = (plan: string | null) =>
+      admit(stub({ tenant: WS, role: null, level: "do_silently", plan }) as never, {
+        workspaceId: WS,
+        actor: agent,
+        actionClass: "merge",
+      });
+    for (const plan of ["free", "gold", null]) {
+      expect(await answer(plan), String(plan)).toMatchObject({ decision: "run", level: "do_and_tell", notify: true });
+    }
+    expect(await answer("pro")).toMatchObject({ decision: "run", level: "do_silently", notify: false });
+  });
+
+  it("PLN-17 defaults are not capped and a read failure refuses", async () => {
+    const first = await admit(stub({ tenant: WS, role: null, level: null, plan: "free" }) as never, {
+      workspaceId: WS,
+      actor: agent,
+      actionClass: "read",
+    });
+    expect(first).toMatchObject({ decision: "run", level: "do_silently" });
+    const second = await admit(throwing as never, { workspaceId: WS, actor: agent, actionClass: "read" });
+    expect(second).toMatchObject({ decision: "refuse", reason: "unavailable" });
   });
 });

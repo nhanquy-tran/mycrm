@@ -5,7 +5,7 @@
 
 ## Summary
 
-- Migration `0052_hubspot_sync.sql`: `hubspot_sync_state`, `hubspot_links` (RLS forced, narrow update grants, audit triggers) and `list_hubspot_sync_workspaces()` (owner `connections`).
+- Migration `0054_hubspot_sync.sql`: `hubspot_sync_state`, `hubspot_links` (RLS forced, narrow update grants, audit triggers) and `list_hubspot_sync_workspaces()` (owner `connections`).
 - `connections`: `listHubspotConnections`, `setHubspotConnectionStatus`. `records`: `findSyncMatches`, `upsertSyncedRecords` (`sync-rows.ts`). `import`: `fetchHubspotPage` (`hubspot-fetch.ts`), `syncHubspotWorkspace`, `runHubspotSyncTick` (`hubspot-sync.ts`). Worker job `hubspot-sync`.
 - `apps/api/vitest.config.ts`: `hubspot-kit.test.ts` excluded as a helper, like the other kits.
 - Verified by `hubspot-sync.test.ts` and `hubspot-sync.db.test.ts` (IMP-67..78, against real Postgres) and the isolation fixtures. `npm run check` and `npm run build` pass.

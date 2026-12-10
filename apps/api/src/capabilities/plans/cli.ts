@@ -1,7 +1,9 @@
 import { pathToFileURL } from "node:url";
 import { createPool } from "@mycrm/db";
 import type pg from "pg";
-import { setPlan } from "../workspaces";
+import { lowerStoredLevels } from "../decisions";
+import { inOwnerTransaction, setPlan } from "../workspaces";
+import { parsePlan } from "./entitlements";
 
 export type PlanSetDeps = {
   env?: Record<string, string | undefined>;
@@ -30,7 +32,11 @@ export async function runPlanSet(argv: string[], deps: PlanSetDeps = {}): Promis
   let pool: pg.Pool | undefined;
   try {
     pool = (deps.createPool ?? createPool)(url);
-    const result = await setPlan(pool, workspaceId, plan);
+    const result = await inOwnerTransaction(pool, async (client) => {
+      const outcome = await setPlan(client, workspaceId, plan);
+      if (outcome === "changed") await lowerStoredLevels(client, workspaceId, parsePlan(plan));
+      return outcome;
+    });
     if (result === "missing") {
       log("workspace not found");
       return 1;
