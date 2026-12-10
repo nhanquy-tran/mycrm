@@ -62,6 +62,7 @@ import { PlaybookPage } from "./PlaybookPage";
 import { createPlaybookApi, type PlaybookApi } from "./playbookApi";
 import { PlanPage } from "./PlanPage";
 import { createPlanApi, type PlanApi } from "./planApi";
+import type { ImportApi } from "./importApi";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -87,6 +88,7 @@ export type RootProps = {
   playbook?: PlaybookApi;
   meetings?: MeetingsApi;
   plan?: PlanApi;
+  importApi?: ImportApi;
   navigate?: (path: string) => void;
 };
 
