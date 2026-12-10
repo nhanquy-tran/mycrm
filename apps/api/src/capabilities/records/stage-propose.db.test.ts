@@ -542,5 +542,5 @@ describe.skipIf(!enabled)("stage move proposals (database)", () => {
       await lock.query("select pg_advisory_unlock(hashtext('mycrm-global-sweep'))").catch(() => undefined);
       lock.release();
     }
-  });
+  }, 60_000); // waits for the shared sweep lock while another file holds it
 });

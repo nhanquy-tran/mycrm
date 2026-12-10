@@ -12,7 +12,7 @@ export function holdSweepLockPerTest(kit: ImportDb): void {
   beforeEach(async () => {
     held = await kit.pool().connect();
     await held.query("select pg_advisory_lock(hashtext('mycrm-global-sweep'))");
-  });
+  }, 120_000); // waits while a file that holds the lock for all its tests runs (extract-backfill, firstValue, meetings summary)
   afterEach(async () => {
     if (!held) return;
     await held.query("select pg_advisory_unlock(hashtext('mycrm-global-sweep'))").catch(() => undefined);
