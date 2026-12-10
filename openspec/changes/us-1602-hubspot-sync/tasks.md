@@ -5,7 +5,7 @@
 - [ ] 1.2 `apps/api/src/capabilities/import/hubspot-sync.db.test.ts` (real Postgres, as `mycrm_app`): IMP-67, IMP-71, IMP-72, IMP-75, IMP-76 (incl. concurrent ticks), IMP-78 (incl. list function and `suggest` level), plus isolation fixtures for both tables.
 
 ## 2. Database
-- [ ] 2.1 `packages/db/migrations/NNNN_hubspot_sync.sql` (next free number at build time) per design, including `list_hubspot_sync_workspaces()` (owner `connections`).
+- [ ] 2.1 `packages/db/migrations/NNNN_hubspot_sync.sql` (next free number at build time) per design (including `caught_up`), including `list_hubspot_sync_workspaces()` (owner `connections`).
 
 ## 3. Code
 - [ ] 3.1 `connections`: `listHubspotConnections` (via the list function), `setHubspotConnectionStatus`, exported in `index.ts`.

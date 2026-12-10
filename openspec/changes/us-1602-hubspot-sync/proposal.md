@@ -1,5 +1,5 @@
 Depends on: #298, #295
-Touches: import, packages/db/migrations, apps/api/src/capabilities/import/index.ts, apps/api/src/capabilities/evidence/index.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/connections/index.ts, apps/worker/src/main.ts
+Touches: import, packages/db/migrations, apps/api/src/capabilities/import/index.ts, apps/api/src/capabilities/records/index.ts, apps/api/src/capabilities/connections/index.ts, apps/worker/src/main.ts
 Story: US-1602
 Feature: F-16
 Implements #299

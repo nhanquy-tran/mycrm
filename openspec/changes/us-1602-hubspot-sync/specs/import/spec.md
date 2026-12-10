@@ -13,9 +13,9 @@ The database SHALL have `hubspot_sync_state` (one row per workspace and object t
 The sync SHALL, for each object type of an `active` connection, fetch pages of 100 changed since the cursor, at most 5 pages per type per tick, upsert them through `upsertSyncedRecords`, link each to its HubSpot id and move the cursor to the last item of each written page.
 
 #### Scenario: IMP-68 changed contacts are created and linked, bounded by pages
-- **GIVEN** a stub HubSpot with 650 changed contacts and no cursor
-- **WHEN** one tick runs
-- **THEN** 500 contacts are created with links to their HubSpot ids, the cursor is at the 500th, and a second tick creates the remaining 150 without duplicates
+- **GIVEN** a stub HubSpot with 650 changed contacts, all modified within one minute, and no cursor
+- **WHEN** one tick runs, then a second, then a third
+- **THEN** the first creates 500 contacts linked to their HubSpot ids with the cursor at the 500th, the second resumes from the exact cursor and creates the remaining 150 without duplicates, and the third finds nothing new
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-69 Sync never writes to HubSpot
@@ -46,12 +46,12 @@ The sync SHALL set `archived_at` on the link of a record HubSpot reports as arch
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-72 A failed page keeps the cursor and a bad record never loops
-A page whose fetch or write fails, including any database error, SHALL leave the cursor and that page's writes unchanged and set `last_error`; only a record failing deterministic validation (no name or email, a deal without a name) SHALL be skipped with a code, counted in `skipped`, and passed by the cursor.
+A page whose fetch or write fails, including any database error, SHALL leave the cursor and that page's writes unchanged and set `last_error`; only a record failing deterministic validation (no name or email, a deal without a name, SQLSTATE class 22 or 23; an out-of-range amount counts as missing, not as a failure) SHALL be skipped with a code, counted in `skipped`, and passed by the cursor.
 
 #### Scenario: IMP-72 a database failure rolls the page back and a bad record is skipped
-- **GIVEN** a page of 3 contacts where the second has no first name, last name or email, and a second page whose write raises a database error (injected lock timeout) on one valid record
+- **GIVEN** a page of 3 contacts where the second has no first name, last name or email, and a deal named "A" with amount `-5`, and a second page whose write raises a database error (injected lock timeout) on one valid record
 - **WHEN** the tick runs and then runs again with the failure removed
-- **THEN** the first page commits two contacts with `skipped` 1 and the cursor past it; the failed page left no rows, no skip count and no cursor move, with `last_error` set; the next tick writes all its valid records once
+- **THEN** the first page commits two contacts and the deal (created with no amount) with `skipped` 1 and the cursor past it; the failed page left no rows, no skip count and no cursor move, with `last_error` set; the next tick writes all its valid records once
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-73 HubSpot rate limits are backed off, then the tick stops
@@ -100,10 +100,10 @@ The sync SHALL treat absent, null or empty properties as missing, create a conta
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-78 One failing workspace does not stop the others, and refusal holds the page
-`runHubspotSyncTick` SHALL find active workspaces through `list_hubspot_sync_workspaces()` (owned by `connections`, active connections only, no ciphertext) and sync each independently; a page needing `record_create` or `internal_write` that is not admitted (`suggest` or `off`) SHALL be held with the cursor unchanged and reason `not_admitted`.
+`runHubspotSyncTick` SHALL find active workspaces through `list_hubspot_sync_workspaces()` (owned by `connections`, active connections only, no ciphertext) and sync each independently; a page needing `record_create` or `internal_write` that is not admitted (`suggest` or `off`) SHALL be held with the cursor unchanged and reason `not_admitted`; a page of updates SHALL need `internal_write` only.
 
 #### Scenario: IMP-78 a failing workspace and a refused page
-- **GIVEN** as `mycrm_app` with no workspace set, two workspaces with active connections (the list function returns exactly those two ids and no `error` one), the first failing with a 503 from HubSpot and the second healthy, and a third whose `record_create` level is `suggest`
+- **GIVEN** as `mycrm_app` with no workspace set, two workspaces with active connections (the list function returns exactly those two ids and no `error` one), the first failing with a 503 from HubSpot and the second healthy, a third whose `record_create` level is `suggest`, and a fourth with `record_create` off whose page only updates linked records
 - **WHEN** the tick runs
-- **THEN** the second syncs, the first has `last_error = 'hubspot_unavailable'` and an unchanged cursor, and the third wrote nothing, kept its cursor and recorded `not_admitted`
+- **THEN** the second syncs, the first has `last_error = 'hubspot_unavailable'` and an unchanged cursor, the third wrote nothing, kept its cursor and recorded `not_admitted`, and the fourth applied its updates
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
