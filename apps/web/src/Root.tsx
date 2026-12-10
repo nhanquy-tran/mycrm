@@ -14,6 +14,8 @@ import {
   createFirstValueApi,
   createInvitationsApi,
   createMergeSuggestionsApi,
+  createMeetingsApi,
+  type MeetingsApi,
   createProposalsApi,
   createAskApi,
   createRecordsApi,
@@ -47,6 +49,7 @@ import { createCustomisationApi, type CustomisationApi } from "./customisationAp
 import { ExclusionsPage } from "./ExclusionsPage";
 import { FieldsSettingsPage } from "./FieldsSettingsPage";
 import { InboxPage } from "./InboxPage";
+import { MeetingPage } from "./MeetingPage";
 import { MembersPage } from "./MembersPage";
 import { AskPage } from "./AskPage";
 import { MergeSuggestionsPage } from "./MergeSuggestionsPage";
@@ -82,6 +85,7 @@ export type RootProps = {
   proposals?: ProposalsApi;
   ask?: AskApi;
   playbook?: PlaybookApi;
+  meetings?: MeetingsApi;
   plan?: PlanApi;
   navigate?: (path: string) => void;
 };
@@ -107,6 +111,7 @@ const defaultCustomisation = createCustomisationApi();
 const defaultProposals = createProposalsApi();
 const defaultAsk = createAskApi();
 const defaultPlaybook = createPlaybookApi();
+const defaultMeetings = createMeetingsApi();
 const defaultPlan = createPlanApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
@@ -195,6 +200,7 @@ export function Root({
   proposals = defaultProposals,
   ask = defaultAsk,
   playbook = defaultPlaybook,
+  meetings = defaultMeetings,
   plan = defaultPlan,
   navigate = defaultNavigate,
 }: RootProps) {
@@ -242,6 +248,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <DealsPage path={location.path} role={me.role} records={records} customisation={customisation} navigate={navigate} />}
+      </Shell>
+    );
+  }
+  if (/^\/meetings(\/|$)/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {(me) => <MeetingPage path={location.path} role={me.role} meetings={meetings} navigate={navigate} />}
       </Shell>
     );
   }

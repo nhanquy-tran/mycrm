@@ -581,4 +581,64 @@ describe("Root pipeline route", () => {
       expect(decide).toHaveBeenCalledWith("approve", ["y1", "y2"]);
     });
   });
+
+  it("MTG-56 routes and links", async () => {
+    const MEETING_ID = "33333333-3333-4333-8333-333333333333";
+    const reply = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const path = String(input).split("?")[0] ?? "";
+      if (path === "/api/transcripts") {
+        return reply(200, {
+          items: [
+            {
+              id: MEETING_ID,
+              title: "Kickoff call",
+              format: "vtt",
+              skippedCount: 0,
+              calendarEventId: null,
+              dealId: null,
+              uploadedBy: null,
+              createdAt: "2026-12-01T10:00:00.000Z",
+              matchedAttendees: [],
+            },
+          ],
+          nextCursor: null,
+        });
+      }
+      if (path === `/api/transcripts/${MEETING_ID}`) {
+        return reply(200, {
+          id: MEETING_ID,
+          title: "Kickoff call",
+          format: "vtt",
+          skippedCount: 0,
+          calendarEventId: null,
+          dealId: null,
+          uploadedBy: null,
+          createdAt: "2026-12-01T10:00:00.000Z",
+          matchedAttendees: [],
+        });
+      }
+      if (path.endsWith("/segments")) return reply(200, { items: [], nextAfter: null });
+      return reply(404, { error: "not_found" });
+    });
+
+    at("/meetings");
+    render(<Root api={fakeApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    const row = await screen.findByText("Kickoff call");
+    expect(row.closest("a")?.getAttribute("href")).toBe(`/meetings/${MEETING_ID}`);
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Meetings" }).getAttribute("href")).toBe("/meetings");
+    cleanup();
+
+    at(`/meetings/${MEETING_ID}`);
+    render(<Root api={fakeApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "Kickoff call" })).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    cleanup();
+
+    at(`/deals/${REC_ID}`);
+    render(<Root api={fakeApi()} records={fakeRecords()} navigate={vi.fn()} />);
+    expect(await screen.findByText("1200.50")).toBeTruthy();
+    const hrefs = screen.getAllByRole("link", { name: "Meetings" }).map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain(`/meetings?dealId=${REC_ID}`);
+  });
 });
