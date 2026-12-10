@@ -802,3 +802,72 @@ export function createAskApi(fetchFn: typeof fetch = (...args) => fetch(...args)
     },
   };
 }
+
+export type TranscriptView = { id: string; title: string; format: string; dealId: string | null; createdAt: string };
+export type SegmentView = { position: number; speaker: string; start_seconds: number; text: string };
+export type SummaryPoint = { text: string; cites: number[] };
+export type SummaryView = { status: "claimed" | "done" | "held"; points: SummaryPoint[] };
+
+export type MeetingsResult<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "unauthenticated" }
+  | { kind: "notFound" }
+  | { kind: "inProgress" }
+  | { kind: "invalid"; code: string }
+  | { kind: "unavailable" };
+
+export type MeetingsApi = {
+  list: (dealId?: string | null) => Promise<MeetingsResult<{ items: TranscriptView[] }>>;
+  upload: (file: File, dealId?: string | null) => Promise<MeetingsResult<TranscriptView>>;
+  get: (id: string) => Promise<MeetingsResult<TranscriptView>>;
+  segments: (id: string) => Promise<MeetingsResult<SegmentView[]>>;
+  summary: (id: string) => Promise<MeetingsResult<SummaryView>>;
+  summarise: (id: string) => Promise<MeetingsResult<SummaryView>>;
+};
+
+const SEGMENT_PAGE = 500;
+const MAX_SEGMENT_PAGES = 200;
+
+export function createMeetingsApi(fetchFn: typeof fetch = (...args) => fetch(...args)): MeetingsApi {
+  async function call<T>(url: string, init: RequestInit = {}): Promise<MeetingsResult<T>> {
+    try {
+      const res = await fetchFn(url, { credentials: "same-origin", ...init });
+      if (res.status === 401) return { kind: "unauthenticated" };
+      if (res.status === 404) return { kind: "notFound" };
+      if (res.status === 409) return { kind: "inProgress" };
+      if (res.status === 400 || res.status === 413) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return { kind: "invalid", code: body?.error ?? (res.status === 413 ? "file_too_large" : "invalid") };
+      }
+      if (!res.ok) return { kind: "unavailable" };
+      return { kind: "ok", value: (await res.json()) as T };
+    } catch {
+      return { kind: "unavailable" };
+    }
+  }
+  return {
+    list: (dealId) => call(`/api/transcripts${dealId ? `?dealId=${encodeURIComponent(dealId)}` : ""}`),
+    upload: (file, dealId) => {
+      const q = new URLSearchParams({ title: file.name.slice(0, 200) || "Untitled meeting" });
+      if (dealId) q.set("dealId", dealId);
+      return call(`/api/transcripts?${q.toString()}`, { method: "POST", body: file });
+    },
+    get: (id) => call(`/api/transcripts/${id}`),
+    segments: async (id) => {
+      const all: SegmentView[] = [];
+      let after = -1;
+      for (let i = 0; i < MAX_SEGMENT_PAGES; i++) {
+        const r = await call<{ items: SegmentView[]; nextAfter: number | null }>(
+          `/api/transcripts/${id}/segments?after=${after}&limit=${SEGMENT_PAGE}`,
+        );
+        if (r.kind !== "ok") return r;
+        all.push(...r.value.items);
+        if (r.value.nextAfter === null || r.value.items.length < SEGMENT_PAGE) return { kind: "ok", value: all };
+        after = r.value.nextAfter;
+      }
+      return { kind: "unavailable" };
+    },
+    summary: (id) => call(`/api/transcripts/${id}/summary`),
+    summarise: (id) => call(`/api/transcripts/${id}/summary`, { method: "POST" }),
+  };
+}

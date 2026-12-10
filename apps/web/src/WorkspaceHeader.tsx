@@ -49,6 +49,7 @@ export function WorkspaceHeader({
         <a href="/contacts">Contacts</a>
         <a href="/companies">Companies</a>
         <a href="/deals">Deals</a>
+        <a href="/meetings">Meetings</a>
         <a href="/pipeline">Pipeline</a>
         <a href="/tasks">Tasks</a>
         <a href="/views">Views</a>
