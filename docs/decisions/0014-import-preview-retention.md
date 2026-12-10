@@ -1,6 +1,6 @@
 # ADR-0014: Import preview rows are stored for 24 hours, then purged
 
-Status: proposed (spec writer, #294)
+Status: accepted (owner, 2026-12-10; proposed by the spec writer, #294)
 
 ## Decision
 - An import dry run stores the mapped values of each CSV row in `import_rows.data` (personal data: names, emails, phones) so a later commit applies exactly what the person previewed. The raw file and the header text are never stored.
