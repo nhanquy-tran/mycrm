@@ -4,7 +4,8 @@ export type FieldEvidence = {
   value: string | null;
   source: string;
   sourceId: string;
-  quote: string;
+  quote: string | null;
+  quoteRemoved: boolean;
   model: string;
   confidence: number;
   at: string;
@@ -15,7 +16,7 @@ type Row = {
   value: string | null;
   source_type: string;
   source_id: string;
-  quote: string;
+  quote: string | null;
   model: string;
   confidence: string;
   created_at: Date;
@@ -42,6 +43,7 @@ export async function listFieldEvidence(
       source: r.source_type,
       sourceId: r.source_id,
       quote: r.quote,
+      quoteRemoved: r.quote === null,
       model: r.model,
       confidence: Number(r.confidence),
       at: r.created_at.toISOString(),

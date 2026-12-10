@@ -200,12 +200,12 @@ export async function runPlaybookReview(pool: pg.Pool, ai: AiRouter, input: Revi
         }
         let proposed = 0;
         for (const change of kept) {
-          const evidence = await client.query<{ source_type: string; source_id: string; quote: string }>(
+          const evidence = await client.query<{ source_type: string; source_id: string; quote: string | null }>(
             `select fv.source_type, fv.source_id, fv.quote from facts f join field_values fv on fv.id = f.evidence_id where f.id = $1`,
             [change.factIds[0]],
           );
           const row = evidence.rows[0];
-          if (!row) continue;
+          if (!row || row.quote === null) continue;
           await createProposal(client, {
             actionClass: "settings",
             payload: { kind: "memory.playbook", section: change.section, body: change.body, baseVersion: baseVersions[change.section], factIds: change.factIds },

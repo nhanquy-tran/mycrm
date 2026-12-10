@@ -1,11 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import type pg from "pg";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ExclusionRuleView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
 import { sessionAndRole } from "../workspaces";
-import { exclusionRoutes, type ExclusionStore } from "./index";
+import { exclusionRoutes, pgExclusionStore, type ExclusionStore, type QuoteRemovers } from "./index";
 
 const secret = "s".repeat(32);
 const config = { secret, ttlHours: 168, secureCookie: false };
@@ -189,6 +189,43 @@ describe("exclusion routes (fake store)", () => {
 
     const notUuid = await send(build("member", store), "DELETE", "/capture/exclusions/not-a-uuid");
     expect(notUuid.status).toBe(404);
+  });
+
+  it("CAP-75 a failing remover leaves everything in place and logs no mail text", async () => {
+    const quote = `secret quote ${randomUUID()}`;
+    const sql: string[] = [];
+    const row = { id: randomUUID(), source_id: "a@x.test:m1", kind: "address", value: "ann@x.test", created_at: new Date() };
+    const client = {
+      query: async (text: string) => {
+        sql.push(text.trim().toLowerCase());
+        return { rows: [row], rowCount: 1, command: "SELECT" };
+      },
+      release: () => undefined,
+    };
+    const storePool = { connect: async () => client } as unknown as pg.Pool;
+    const failing: QuoteRemovers = {
+      evidence: async () => {
+        throw new Error(`remover broke on ${quote}`);
+      },
+      decisions: async () => {
+        throw new Error(`remover broke on ${quote}`);
+      },
+    };
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    try {
+      const res = await send(build("member", pgExclusionStore(storePool, failing)), "POST", "/capture/exclusions", {
+        kind: "address",
+        value: "ann@x.test",
+      });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "unavailable" });
+      expect(sql).not.toContain("commit");
+      expect(sql).toContain("rollback");
+      const logged = spies.flatMap((s) => s.mock.calls.flat()).map(String).join("\n");
+      expect(logged).not.toContain(quote);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
   });
 
   it("CAP-16 a store failure answers 503 and changes nothing", async () => {
