@@ -83,7 +83,7 @@ function build(s: Stub, db: Db = fakeDb()) {
       session: sessionConfig,
       encryptionKey: key,
       google: { config: null, fetch: s.fetch },
-      hubspot: { fetch: s.fetch },
+      hubspot: { fetch: s.fetch, clearSyncPause: async () => undefined },
     },
   });
   return { app, db };
