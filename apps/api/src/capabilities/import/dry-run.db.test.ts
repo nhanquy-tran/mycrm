@@ -122,7 +122,7 @@ describe.skipIf(!enabled)("import dry run (database)", () => {
       expect(ok.status).toBe(200);
       expect(((await ok.json()) as Preview).counts.rows).toBe(3);
     });
-  });
+  }, 60_000); // waits for the shared sweep lock while another file holds it
 
   it("IMP-23 a failing row insert leaves no batch", async () => {
     const { ws, member } = await kit.newWorkspace();
