@@ -6,7 +6,7 @@ export { listHeldWorkspaces, runReleaseTick, runResolveTick, createCaptureRouter
 export { runSyncTick, syncGmail, syncCalendar, refreshAccessToken } from "./sync";
 export { captureSyncStore } from "./sync-store";
 export { purgeMailboxData, mailboxDataImpact } from "./purge";
-export type { PurgeCounts } from "./purge";
+export type { PurgeCounts, QuoteRemover, QuoteRemovers } from "./purge";
 export { captureReader, listRecentBusinessItems } from "./reader";
 export type { CaptureItem, RecentBusinessItem } from "./reader";
 export { listReleasedMail } from "./timeline-read";

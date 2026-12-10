@@ -58,7 +58,8 @@ export type AuditEventView = {
 
 export type FieldEvidenceView = {
   value: string | null;
-  quote: string;
+  quote: string | null;
+  quoteRemoved?: boolean;
   model: string;
   task: string;
   sourceType: "message" | "event" | "transcript" | "note";
@@ -73,7 +74,7 @@ export type HistoryEntry =
       value: string | null;
       sourceType: FieldEvidenceView["sourceType"];
       sourceId: string;
-      quote: string;
+      quote: string | null;
       model: string;
       task: string;
       confidence: number;
@@ -172,7 +173,7 @@ export type ProposalView = {
   summary: string;
   sourceType: ProposalSourceType;
   sourceId: string;
-  evidenceQuote: string;
+  evidenceQuote: string | null;
   status: ProposalStatus;
   createdAt: string;
   decidedBy: string | null;

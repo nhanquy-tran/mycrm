@@ -5,6 +5,8 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { mailboxDataImpact, purgeMailboxData } from "../capture";
+import { removeProposalQuotes } from "../decisions";
+import { removeQuotesForSources } from "../evidence";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 
 const url = process.env.DATABASE_URL;
@@ -24,7 +26,9 @@ describe.skipIf(!enabled)("transcripts and mailbox disconnect (database)", () =>
   const users: string[] = [];
 
   const revokeStub = (async () => new Response("{}", { status: 200 })) as typeof fetch;
-  const app = (purge: typeof purgeMailboxData = purgeMailboxData) =>
+  const realPurge = (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
+    purgeMailboxData(client, workspaceId, accountEmail, { evidence: removeQuotesForSources, decisions: removeProposalQuotes });
+  const app = (purge: typeof realPurge = realPurge) =>
     createApp({
       dbReady: async () => true,
       workspaces: { pool, session: sessionConfig },
@@ -142,7 +146,7 @@ describe.skipIf(!enabled)("transcripts and mailbox disconnect (database)", () =>
 
     // a disconnect that fails after the purge ran rolls everything back, T1 included
     const failing = app(async (client, workspaceId, accountEmail) => {
-      await purgeMailboxData(client, workspaceId, accountEmail);
+      await realPurge(client, workspaceId, accountEmail);
       throw new Error("purge broke");
     });
     expect((await del(failing, u.cookie)).status).toBe(503);

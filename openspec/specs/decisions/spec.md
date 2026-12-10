@@ -167,7 +167,7 @@ The app SHALL render the autonomy page at `/settings/autonomy` inside the signed
 - **THEN** each shows a link "Autonomy" to `/settings/autonomy` (test: `apps/web/src/WorkspaceHeader.test.tsx`)
 
 ### Requirement: DEC-30 Proposals are stored per workspace with evidence, and creation is idempotent
-The database SHALL have a `proposals` table with forced RLS, a `workspace_id` tenant column, the audit trigger, and NOT NULL, non-blank `source_type`, `source_id`, `evidence_quote` and `summary`; for `source_type` `instruction` it MUST require a uuid `source_id` and a quote of at most 500 characters. `createProposal` MUST store the trimmed quote with a `pending` row, refuse a blank or over-long quote before inserting, and return the existing row for a repeated `dedupe_key`.
+`proposals` SHALL have forced RLS, `workspace_id`, the audit trigger, and NOT NULL non-blank `source_type`, `source_id`, `summary`; `evidence_quote` MUST be non-blank unless null with `quote_removed_at` set (source mail removed). An `instruction` source MUST have a uuid `source_id` and a quote of at most 500 characters. `createProposal` MUST store the trimmed quote with a `pending` row, refuse a blank or over-long quote, and return the existing row for a repeated `dedupe_key`.
 
 #### Scenario: DEC-30 a proposal needs evidence and a retried create makes one row
 - **GIVEN** a workspace A and an input with a `dedupe_key` and the quote `  Please move Acme to won  `
@@ -645,3 +645,11 @@ Every status change of an `outbound_mail` row made by delivery SHALL be audited 
 - **GIVEN** queued rows in workspaces A and B
 - **WHEN** `deliverQueued` runs as A, then with no workspace set, then both definer functions are called after their owner is switched to a role without bypassrls (in a rolled-back transaction)
 - **THEN** A's row is `sent` with audit rows for the claim and the mark naming the system actor and no mail text, B's row is untouched, the run with no workspace changes nothing, and both function calls raise 42501 (test: `apps/api/src/capabilities/decisions/delivery.db.test.ts`)
+
+### Requirement: CAP-72 A proposal whose source mail is removed loses its quote and, if pending, is rejected
+`removeProposalQuotes` SHALL, for current-workspace proposals with `source_type` `message` whose `source_id` is a given key (item uuid or `account:messageid`), set `evidence_quote` null and `quote_removed_at`, and reject those still `pending` with reason `source-removed` (only where `status` is `pending`). Decided proposals MUST keep status and decision; a second run MUST change 0 rows; the app role MUST NOT change `evidence_quote` directly, set it null, or set `reject_reason` `source-removed`.
+
+#### Scenario: CAP-72 a pending proposal is rejected, a decided one only loses its quote
+- **GIVEN** in workspace A a pending proposal stored under mail `m1`'s source id `a@x.test:msg1` and an `approved` one stored under `m1`'s uuid, a pending one from mail `m2`, and a pending one from `m1` in workspace B
+- **WHEN** `removeProposalQuotes` runs as A with both keys of `m1` twice, and as `mycrm_app` three direct updates on A's `m2` proposal set `evidence_quote` to other text, set it null with `quote_removed_at`, and reject it with `reject_reason` `source-removed`
+- **THEN** A's pending `m1` proposal is `rejected` with `reject_reason` stored as `source-removed` (read back from the row) and quote null, the approved one keeps its status and decision with quote null, the `m2` proposal and B's are untouched, the second run changes 0 rows, and each of the three direct updates fails and leaves the `m2` proposal pending with its quote (test: `apps/api/src/capabilities/decisions/remove-quotes.db.test.ts`)

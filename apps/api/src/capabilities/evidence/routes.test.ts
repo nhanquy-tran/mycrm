@@ -97,6 +97,7 @@ describe("evidence routes (unit)", () => {
     expect(body.value).toEqual({
       value: newer.value,
       quote: "newer quote",
+      quoteRemoved: false,
       model: "m-new",
       task: "extract-contact",
       sourceType: "message",
