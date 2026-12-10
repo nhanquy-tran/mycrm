@@ -23,6 +23,7 @@ type Row = {
   model: string | null;
   source_type: string | null;
   quote: string | null;
+  quote_removed: boolean | null;
 };
 
 const toEntry = (r: Row): FactEntry => {
@@ -40,6 +41,7 @@ const toEntry = (r: Row): FactEntry => {
     entry.model = r.model;
     entry.sourceType = r.source_type;
     entry.quote = r.quote;
+    entry.sourceRemoved = r.quote_removed === true;
   }
   return entry;
 };
@@ -72,7 +74,8 @@ export async function listFactsPage(pool: pg.Pool, workspaceId: string, query: F
       const res = await client.query<Row>(
         `select f.id, f.predicate, f.object, f.valid_from, f.valid_to, f.retired_at, f.source,
                 to_char(f.recorded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_ts,
-                v.confidence::text as confidence, v.model, v.source_type, v.quote
+                v.confidence::text as confidence, v.model, v.source_type, v.quote,
+                (v.quote_removed_at is not null) as quote_removed
            from facts f
            left join field_values v on v.id = f.evidence_id and v.workspace_id = f.workspace_id
           where f.workspace_id = $1 and f.subject_type = $2 and f.subject_id = $3
