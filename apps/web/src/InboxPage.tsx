@@ -252,7 +252,11 @@ export function InboxPage({ role, proposals, onDecided }: InboxPageProps) {
               <td>{classLabel(r.actionClass)}</td>
               <td>
                 <div>{r.summary}</div>
-                <blockquote>{r.evidenceQuote}</blockquote>
+                {r.evidenceQuote === null ? (
+                  <p className="muted">Source removed</p>
+                ) : (
+                  <blockquote>{r.evidenceQuote}</blockquote>
+                )}
                 {rowMessages[r.id] && <div className="muted">{rowMessages[r.id]}</div>}
               </td>
               <td>{sourceLabel(r.sourceType)}</td>
