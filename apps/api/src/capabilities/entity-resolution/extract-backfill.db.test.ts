@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pgCaptureStore, purgeMailboxData } from "../capture";
 import { NotAdmittedError } from "../records";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, resolveReleasedItem, runExtractBackfillTick } from "./index";
-import { enabled, useDatabase } from "./testkit.test";
+import { enabled, useDatabase } from "./entity.kit.test";
 
 type Decision = AiResult<unknown>;
 type Call = { workspaceId: string; tag: string };

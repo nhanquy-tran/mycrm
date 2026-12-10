@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordRefusedSend } from "../audit";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { guardRecipients, proposeSendMail, registerHandler, sendMailHandler, type SendMailDeps, type SendMailInput } from "./index";
-import { makeEnv } from "./proposals-kit.test";
+import { makeEnv } from "./proposals.kit.test";
 
 const SEND = "https://www.googleapis.com/auth/gmail.send";
 

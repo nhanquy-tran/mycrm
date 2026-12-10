@@ -3,8 +3,8 @@ import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
-import { makeEnv } from "./proposals-kit.test";
-import { registerUndoHandlers, seed } from "./undo-kit.test";
+import { makeEnv } from "./proposals.kit.test";
+import { registerUndoHandlers, seed } from "./undo.kit.test";
 
 describe.skipIf(!databaseEnabled)("undo routes (database)", () => {
   const { pool } = useDatabase();

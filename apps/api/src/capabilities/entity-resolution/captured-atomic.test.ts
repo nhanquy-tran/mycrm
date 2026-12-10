@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { resolveReleasedItem } from "./index";
-import { enabled, useDatabase } from "./testkit.test";
+import { enabled, useDatabase } from "./entity.kit.test";
 
 // wraps a pool so any insert into field_values fails
 const failingPool = (pool: pg.Pool): pg.Pool =>

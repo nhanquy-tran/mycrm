@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enabled, useMergeDb } from "./merge-kit.test";
+import { enabled, useMergeDb } from "./merge.kit.test";
 
 describe.skipIf(!enabled)("merge suggestion scan", () => {
   const kit = useMergeDb();

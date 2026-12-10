@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NotAdmittedError } from "../records";
 import { pgEvidenceStore } from "../evidence";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, pgEntityResolver, resolveReleasedItem } from "./index";
-import { enabled, useDatabase } from "./testkit.test";
+import { enabled, useDatabase } from "./entity.kit.test";
 
 describe.skipIf(!enabled)("captured mail records (database)", () => {
   const kit = useDatabase();

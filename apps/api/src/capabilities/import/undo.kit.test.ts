@@ -1,5 +1,5 @@
-import { applyPath, seedBatch, type SeedRow } from "./apply-kit.test";
-import type { ImportDb, Member } from "./import-kit.test";
+import { applyPath, seedBatch, type SeedRow } from "./apply.kit.test";
+import type { ImportDb, Member } from "./import.kit.test";
 
 export type KeptEntry = { rowNumber: number; recordId: string; reason: "edited" | "linked" | "changed"; fields?: string[] };
 export type UndoneEntry = { rowNumber: number; recordId: string; outcome: string };

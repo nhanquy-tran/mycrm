@@ -4,7 +4,7 @@ import type { ProposalView } from "@mycrm/shared";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
-import { makeEnv, registerTestHandlers } from "./proposals-kit.test";
+import { makeEnv, registerTestHandlers } from "./proposals.kit.test";
 
 type Page = { proposals: (ProposalView & Record<string, unknown>)[]; nextCursor: string | null };
 

@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 
 export const sweepFiles: string[] = readdirSync(`${root}src`, { recursive: true, encoding: "utf8" })
   .map((f) => `src/${f.replace(/\\/g, "/")}`)
-  .filter((f) => /\.test\.tsx?$/.test(f) && !/(-kit|testkit)\.test\.ts$/.test(f) && marker.test(readFileSync(`${root}${f}`, "utf8")))
+  .filter((f) => /\.test\.tsx?$/.test(f) && !f.endsWith(".kit.test.ts") && marker.test(readFileSync(`${root}${f}`, "utf8")))
   .sort();
 
 export default defineProject({

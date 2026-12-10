@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkAuditCoverage } from "../audit";
 import { withAppRole, withWorkspace } from "../workspaces";
-import { applyPath, batchStatus } from "./apply-kit.test";
-import { enabled, sqlState, useImportDb } from "./import-kit.test";
+import { applyPath, batchStatus } from "./apply.kit.test";
+import { enabled, sqlState, useImportDb } from "./import.kit.test";
 
 describe.skipIf(!enabled)("import apply migration (database)", () => {
   const kit = useImportDb();

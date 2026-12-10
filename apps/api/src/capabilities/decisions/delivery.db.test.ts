@@ -3,7 +3,7 @@ import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { deliverQueued, maintainOutbox, type DeliveryDeps, type GmailSender } from "./index";
-import { makeEnv } from "./proposals-kit.test";
+import { makeEnv } from "./proposals.kit.test";
 
 const SEND = "https://www.googleapis.com/auth/gmail.send";
 const REDACTED = "Send email (text removed after 30 days)";

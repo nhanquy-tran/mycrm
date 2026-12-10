@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyPath, batchStatus, failingWhen, seedBatch } from "./apply-kit.test";
-import { enabled, useImportDb } from "./import-kit.test";
+import { applyPath, batchStatus, failingWhen, seedBatch } from "./apply.kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
 
 describe.skipIf(!enabled)("import apply routes (database)", () => {
   const kit = useImportDb();

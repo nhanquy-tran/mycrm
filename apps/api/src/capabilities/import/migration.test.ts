@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkAuditCoverage } from "../audit";
-import { enabled, useImportDb } from "./import-kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
 
 const MIGRATIONS = join(__dirname, "../../../../../packages/db/migrations");
 

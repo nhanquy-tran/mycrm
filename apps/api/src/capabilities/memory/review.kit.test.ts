@@ -3,7 +3,7 @@ import type { ModelProvider } from "@mycrm/ai";
 import type pg from "pg";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-import { makeAi } from "./extract-kit.test";
+import { makeAi } from "./extract.kit.test";
 import type { AiRouter } from "@mycrm/ai";
 
 export const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });

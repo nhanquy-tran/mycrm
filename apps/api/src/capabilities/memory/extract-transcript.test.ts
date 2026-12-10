@@ -1,8 +1,8 @@
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { ExtractionUnavailableError, extractTranscriptFacts } from "./index";
-import { enabled, makeAi, makeProvider } from "./extract-kit.test";
-import { reply, tfact, useTranscriptDb } from "./transcript-kit.test";
+import { enabled, makeAi, makeProvider } from "./extract.kit.test";
+import { reply, tfact, useTranscriptDb } from "./transcript.kit.test";
 
 /** A pool whose second evidence insert fails, so a write dies midway. */
 function failingWrites(pool: pg.Pool, secret: string): pg.Pool {

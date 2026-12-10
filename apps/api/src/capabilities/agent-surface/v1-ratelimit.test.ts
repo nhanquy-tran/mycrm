@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRateLimiter } from "./index";
-import { addToken, contactStatements, newState, v1App } from "./v1-kit.test";
+import { addToken, contactStatements, newState, v1App } from "./v1.kit.test";
 
 describe("REST API v1 rate limit", () => {
   it("AGT-27 a token over its budget gets 429 and others do not", async () => {

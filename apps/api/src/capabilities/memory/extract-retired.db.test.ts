@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { extractMailFacts, pgMemoryStore } from "./index";
-import { enabled, fact, makeAi, makeProvider, output, useMemoryDb } from "./extract-kit.test";
+import { enabled, fact, makeAi, makeProvider, output, useMemoryDb } from "./extract.kit.test";
 
 const DAY = 86_400_000;
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getTask } from "@mycrm/ai";
 import { describe, expect, it, vi } from "vitest";
 import { keepSupportedPoints, summariseTranscript, type SummarySegment } from "./index";
-import { answer, callsFor, enabled, makeAi, makeProvider, pt, useSummaryDb, type Raw } from "./summary-kit.test";
+import { answer, callsFor, enabled, makeAi, makeProvider, pt, useSummaryDb, type Raw } from "./summary.kit.test";
 
 describe.skipIf(!enabled)("meeting summaries (database)", () => {
   const kit = useSummaryDb();

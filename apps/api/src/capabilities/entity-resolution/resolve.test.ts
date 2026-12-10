@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InvalidAddressError, pgEntityResolver } from "./index";
-import { enabled, useDatabase } from "./testkit.test";
+import { enabled, useDatabase } from "./entity.kit.test";
 
 describe.skipIf(!enabled)("entity resolution (database)", () => {
   const kit = useDatabase();

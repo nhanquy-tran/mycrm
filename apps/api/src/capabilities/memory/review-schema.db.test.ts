@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { enabled, useMemoryDb } from "./extract-kit.test";
-import { makeReviewKit } from "./review-kit.test";
+import { enabled, useMemoryDb } from "./extract.kit.test";
+import { makeReviewKit } from "./review.kit.test";
 
 describe.skipIf(!enabled)("memory_reviews schema (database)", () => {
   const mem = useMemoryDb();

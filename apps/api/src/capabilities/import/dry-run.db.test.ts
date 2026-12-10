@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enabled, useImportDb, type Preview } from "./import-kit.test";
+import { enabled, useImportDb, type Preview } from "./import.kit.test";
 
 const HEADER = "First Name,Email";
 

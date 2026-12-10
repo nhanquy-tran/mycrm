@@ -5,7 +5,7 @@ import { createApp } from "../../app";
 import type { MeetingDeps } from "../meetings";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { registerFactHandler } from "./index";
-import { useMemoryDb, type Kit } from "./extract-kit.test";
+import { useMemoryDb, type Kit } from "./extract.kit.test";
 
 export type Row = Record<string, unknown>;
 export type Seg = { start: number; speaker: string; text: string };

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { extractMailFacts } from "./index";
-import { enabled, fact, makeAi, makeProvider, output, useMemoryDb, wrapped } from "./extract-kit.test";
+import { enabled, fact, makeAi, makeProvider, output, useMemoryDb, wrapped } from "./extract.kit.test";
 
 describe.skipIf(!enabled)("memory extract prompt (database)", () => {
   const kit = useMemoryDb();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enabled, useImportDb, type Preview } from "./import-kit.test";
+import { enabled, useImportDb, type Preview } from "./import.kit.test";
 
 describe.skipIf(!enabled)("import matching (database)", () => {
   const kit = useImportDb();

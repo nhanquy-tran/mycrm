@@ -3,7 +3,7 @@ import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { createProposal, StaleProposalError, type ProposalInput } from "./index";
-import { makeEnv, ran, registerTestHandlers } from "./proposals-kit.test";
+import { makeEnv, ran, registerTestHandlers } from "./proposals.kit.test";
 
 describe.skipIf(!databaseEnabled)("proposals (database)", () => {
   const { pool } = useDatabase();

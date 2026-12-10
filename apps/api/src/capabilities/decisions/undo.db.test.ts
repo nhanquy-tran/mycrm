@@ -3,8 +3,8 @@ import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { recordDone } from "./index";
-import { makeEnv } from "./proposals-kit.test";
-import { registerUndoHandlers, seed } from "./undo-kit.test";
+import { makeEnv } from "./proposals.kit.test";
+import { registerUndoHandlers, seed } from "./undo.kit.test";
 
 type View = { id: string; status: string; undoable?: boolean; decidedBy: string | null } & Record<string, unknown>;
 

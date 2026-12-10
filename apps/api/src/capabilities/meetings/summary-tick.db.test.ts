@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runSummariseTick } from "./index";
-import { callsFor, enabled, GOOD, makeAi, makeProvider, useSummaryDb } from "./summary-kit.test";
+import { callsFor, enabled, GOOD, makeAi, makeProvider, useSummaryDb } from "./summary.kit.test";
 
 describe.skipIf(!enabled)("summary tick (database)", () => {
   const kit = useSummaryDb();

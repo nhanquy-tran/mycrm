@@ -4,8 +4,8 @@ import { createApp } from "../../app";
 import { settingsHandler } from "../customisation";
 import { createProposal, registerHandler } from "../decisions";
 import { withWorkspace } from "../workspaces";
-import { enabled, useMemoryDb } from "./extract-kit.test";
-import { makeReviewKit, sessionConfig } from "./review-kit.test";
+import { enabled, useMemoryDb } from "./extract.kit.test";
+import { makeReviewKit, sessionConfig } from "./review.kit.test";
 import { applyPlaybookProposal } from "./index";
 
 describe.skipIf(!enabled)("playbook proposal approval (database)", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractTranscriptFacts } from "./index";
-import { enabled, makeAi, makeProvider } from "./extract-kit.test";
-import { BUDGET, reply, SEGS, useTranscriptDb } from "./transcript-kit.test";
+import { enabled, makeAi, makeProvider } from "./extract.kit.test";
+import { BUDGET, reply, SEGS, useTranscriptDb } from "./transcript.kit.test";
 
 describe.skipIf(!enabled)("memory after transcript delete (database)", () => {
   const kit = useTranscriptDb();

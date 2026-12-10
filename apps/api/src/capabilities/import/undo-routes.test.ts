@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { batchStatus, failingWhen } from "./apply-kit.test";
-import { enabled, useImportDb } from "./import-kit.test";
-import { appliedBatch, undoPath } from "./undo-kit.test";
+import { batchStatus, failingWhen } from "./apply.kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
+import { appliedBatch, undoPath } from "./undo.kit.test";
 
 describe.skipIf(!enabled)("import undo routes (database)", () => {
   const kit = useImportDb();

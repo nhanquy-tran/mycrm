@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRouter } from "@mycrm/ai";
 import { createApp } from "../../app";
 import { answerQuestion } from "../ask";
-import { addToken, fakePool, newState, session, sessionCookie, type FakeState, type FakeToken } from "./v1-kit.test";
+import { addToken, fakePool, newState, session, sessionCookie, type FakeState, type FakeToken } from "./v1.kit.test";
 
 vi.mock("../ask", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
