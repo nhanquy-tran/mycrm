@@ -28,12 +28,13 @@ jobs:
     # synchronize: a push by a person or a PAT (pushes by the workflow token start no workflows) makes the old verdict stale.
     if: >-
       github.event_name == 'workflow_dispatch'
-      || (github.event.action == 'labeled' && github.actor == github.repository_owner && github.event.label.name == 're-review')
+      || (github.event.action == 'labeled' && github.actor == github.repository_owner && contains(fromJSON('["re-review","review-overruled"]'), github.event.label.name))
       || (github.event.action == 'synchronize' && startsWith(github.head_ref, 'factory/'))
     uses: nhanquy-tran/ai-factory/.github/workflows/review.yml@v1
     with:
       pr: ${{ format('{0}', github.event.pull_request.number || inputs.pr) }}
       risk: ${{ inputs.risk || 'normal' }}
-      clear_rereview: ${{ github.event.action == 'labeled' }}
+      clear_rereview: ${{ github.event.action == 'labeled' && github.event.label.name == 're-review' }}
+      overrule: ${{ github.event.action == 'labeled' && github.event.label.name == 'review-overruled' }}
       factory_ref: v1
     secrets: inherit
