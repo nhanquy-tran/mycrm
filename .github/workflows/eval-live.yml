@@ -1,0 +1,78 @@
+name: Eval (live)
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Model provider for the live run
+        type: choice
+        options: [deepseek, anthropic]
+        default: deepseek
+      runs:
+        description: Runs per golden case (EVAL_RUNS, 1-20); each run is one paid call per case
+        type: string
+        default: "1"
+  schedule:
+    - cron: "17 3 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: eval-live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EVAL_PROVIDER: ${{ inputs.provider || 'deepseek' }}
+      EVAL_RUNS: ${{ inputs.runs || '1' }}
+    steps:
+      - name: Pick the provider key
+        id: key
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          case "$EVAL_PROVIDER" in
+            deepseek) var=DEEPSEEK_API_KEY ;;
+            anthropic) var=ANTHROPIC_API_KEY ;;
+            *) echo "unknown provider $EVAL_PROVIDER"; exit 1 ;;
+          esac
+          echo "var=$var" >> "$GITHUB_OUTPUT"
+          if [ -z "${!var}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Live eval skipped: secret $var is not set for provider $EVAL_PROVIDER." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@v5
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - if: steps.key.outputs.present == 'true'
+        run: npm ci
+      - name: Live eval
+        if: steps.key.outputs.present == 'true'
+        env:
+          EVAL_MODE: live
+          DEEPSEEK_API_KEY: ${{ env.EVAL_PROVIDER == 'deepseek' && secrets.DEEPSEEK_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ env.EVAL_PROVIDER == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+        run: |
+          set -o pipefail
+          npm run eval 2>&1 | tee eval-output.txt
+      - name: Summary
+        if: always() && steps.key.outputs.present == 'true'
+        run: |
+          {
+            echo "### Live eval ($EVAL_PROVIDER, EVAL_RUNS=$EVAL_RUNS)"
+            echo '```'
+            grep -E '^(score |threshold: |eval: )' eval-output.txt || echo "no score lines"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-live-results
+          path: apps/api/evals/results.json
+          if-no-files-found: warn
