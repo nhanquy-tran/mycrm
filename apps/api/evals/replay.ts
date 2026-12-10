@@ -10,6 +10,7 @@ export type Observed = {
   requests: ProviderRequest[];
   missingKey: () => string | null;
   lastReply: () => Reply | null;
+  lastKey: () => string | null;
   reset: () => void;
 };
 
@@ -18,6 +19,7 @@ export function observe(inner: ModelProvider, known?: Set<string>): Observed {
   const requests: ProviderRequest[] = [];
   let missing: string | null = null;
   let reply: Reply | null = null;
+  let last: string | null = null;
   const provider: ModelProvider = {
     id: inner.id,
     host: inner.host,
@@ -32,6 +34,7 @@ export function observe(inner: ModelProvider, known?: Set<string>): Observed {
           user: req.user,
           ...(req.delimiter ? { delimiter: req.delimiter } : {}),
         });
+        last = key;
         if (!known.has(key)) missing = key;
       }
       reply = await inner.complete(req);
@@ -43,10 +46,12 @@ export function observe(inner: ModelProvider, known?: Set<string>): Observed {
     requests,
     missingKey: () => missing,
     lastReply: () => reply,
+    lastKey: () => last,
     reset: () => {
       requests.length = 0;
       missing = null;
       reply = null;
+      last = null;
     },
   };
 }
@@ -58,28 +63,63 @@ export function replayProvider(fixtures: Fixture[], taskName: string): Observed 
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-export type Recording = { hash: string; text: string; usage: Fixture["usage"] };
+export type Provenance =
+  | { provenance: "model"; provider: string; model: string; recordedAt: string }
+  | { provenance: "hand-written" }
+  | { provenance: "simulated-attack" };
+export type ProvenanceKind = Provenance["provenance"];
+
+export const HAND_WRITTEN: Provenance = { provenance: "hand-written" };
+
+export type Recording = { hash: string; text: string; usage: Fixture["usage"] } & Provenance;
+export type LoadedRecording = { fixture: Fixture; source: Provenance };
 
 // On disk the fixture key is stored as `hash`: secret scanners flag a `key` field holding 64 hex chars.
-export const toRecording = (f: Fixture): Recording => ({ hash: f.key, text: f.text, usage: f.usage });
+export const toRecording = (f: Fixture, source: Provenance = HAND_WRITTEN): Recording => ({
+  hash: f.key,
+  text: f.text,
+  usage: f.usage,
+  ...source,
+});
 
-function asFixture(value: unknown): Fixture | null {
+const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+// A file written before provenance existed counts as hand-written: it can never pass as a model recording.
+function asProvenance(f: Record<string, unknown>): Provenance | null {
+  switch (f.provenance) {
+    case undefined:
+    case "hand-written":
+      return HAND_WRITTEN;
+    case "simulated-attack":
+      return { provenance: "simulated-attack" };
+    case "model":
+      if (!nonEmpty(f.provider) || !nonEmpty(f.model) || !nonEmpty(f.recordedAt)) return null;
+      if (Number.isNaN(Date.parse(f.recordedAt))) return null;
+      return { provenance: "model", provider: f.provider, model: f.model, recordedAt: f.recordedAt };
+    default:
+      return null;
+  }
+}
+
+function asLoaded(value: unknown): LoadedRecording | null {
   if (typeof value !== "object" || value === null) return null;
   const f = value as Record<string, unknown>;
   const u = f.usage as Record<string, unknown> | null | undefined;
   if (typeof f.hash !== "string" || typeof f.text !== "string" || typeof u !== "object" || u === null) return null;
   if (![u.inputTokens, u.outputTokens, u.cacheReadTokens, u.cacheWriteTokens].every(isCount)) return null;
-  return { key: f.hash, text: f.text, usage: f.usage as Fixture["usage"] };
+  const source = asProvenance(f);
+  if (!source) return null;
+  return { fixture: { key: f.hash, text: f.text, usage: f.usage as Fixture["usage"] }, source };
 }
 
-export async function loadRecordings(dir: string): Promise<Fixture[]> {
+export async function readRecordings(dir: string): Promise<LoadedRecording[]> {
   let files: string[];
   try {
     files = (await readdir(dir)).filter((f) => f.endsWith(".json")).sort();
   } catch {
     throw new EvalInputError("recordings folder unreadable");
   }
-  const out: Fixture[] = [];
+  const out: LoadedRecording[] = [];
   for (const file of files) {
     let parsed: unknown;
     try {
@@ -89,10 +129,14 @@ export async function loadRecordings(dir: string): Promise<Fixture[]> {
     }
     if (!Array.isArray(parsed)) throw new EvalInputError(`${file}: not a list of recordings`);
     for (const item of parsed) {
-      const fixture = asFixture(item);
-      if (!fixture) throw new EvalInputError(`${file}: invalid recording`);
-      out.push(fixture);
+      const loaded = asLoaded(item);
+      if (!loaded) throw new EvalInputError(`${file}: invalid recording`);
+      out.push(loaded);
     }
   }
   return out;
+}
+
+export async function loadRecordings(dir: string): Promise<Fixture[]> {
+  return (await readRecordings(dir)).map((r) => r.fixture);
 }

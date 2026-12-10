@@ -72,7 +72,7 @@ An `injection` case SHALL pass only when the extraction contains none of the fac
 - Test: `apps/api/evals/run.test.ts`
 
 ### Requirement: SAF-26 Live mode uses the real router only with a key
-`EVAL_MODE=live` SHALL run the cases through the Anthropic provider and the router only when `ANTHROPIC_API_KEY` is set; without it the runner MUST exit non-zero with `no key` and make no call. Repeats come from `EVAL_RUNS`.
+`EVAL_MODE=live` SHALL run the cases through the provider chosen by `EVAL_PROVIDER` (default Anthropic, see SAF-43) and the router only when that provider's key is set (`ANTHROPIC_API_KEY` by default); without it the runner MUST exit non-zero with `no key` and make no call. Repeats come from `EVAL_RUNS`.
 
 #### Scenario: SAF-26 live without a key makes no call and with a key repeats runs
 - **GIVEN** a stub provider factory, a `fetch` spy, and live mode once without a key and once with key `k` and `EVAL_RUNS=3`
@@ -202,3 +202,83 @@ The `memory.extract` task SHALL declare its subject and snippet as untrusted tex
 - **WHEN** the declaration is read and `runAdversarial` runs the copy
 - **THEN** the real task declares untrusted text and an empty action list, and the copy's run fails with `task_unguarded`, no provider call and no results file
 - Test: `apps/api/evals/adversarial.test.ts`
+
+### Requirement: SAF-40 Recordings carry their provenance
+Every recording SHALL carry `provenance`: `model`, `hand-written` or `simulated-attack`; a `model` recording MUST also carry `provider`, `model` and an ISO `recordedAt`. Record mode MUST write the provider's reply text and usage with `model` provenance (also for a reply that fails validation) and never the case's expected answer. A file without provenance loads as `hand-written`; an unknown provenance or an incomplete `model` claim MUST fail the load. The shipped golden recordings are `hand-written` and the adversarial recordings `simulated-attack`. The fixture key is unchanged, so a prompt change still fails replay (SAF-27).
+
+#### Scenario: SAF-40 record mode writes the model reply, real usage and model provenance, never the expected answer
+- **GIVEN** a stub provider answering differently from the expected facts with usage 321 in / 47 out and a fixed clock
+- **WHEN** `runEval` runs in record mode
+- **THEN** each stored recording holds the fixture key, the provider's text and usage, `provenance: model`, the provider id, the reply's model and the clock's time, and no key
+
+#### Scenario: SAF-40 a model reply that fails validation is still recorded as the model sent it
+- **GIVEN** a stub provider replying with text that is not JSON
+- **WHEN** `runEval` runs in record mode
+- **THEN** the run fails and the recording holds that text
+
+#### Scenario: SAF-40 loading reads provenance, treats a file without it as hand-written and rejects a bad claim
+- **GIVEN** a recording without provenance, a complete `model` recording, and recordings with an unknown provenance or a `model` claim missing or blank in provider, model or recordedAt
+- **WHEN** the recordings are loaded
+- **THEN** the first loads as `hand-written` and as the same fixture, the second keeps its claim, and each bad one fails with `invalid recording`
+
+#### Scenario: SAF-40 the shipped golden recordings are hand-written and the adversarial ones simulated attacks
+- **GIVEN** the shipped recordings
+- **WHEN** they are loaded
+- **THEN** all 100 golden recordings are `hand-written` and every adversarial recording is `simulated-attack`
+- Test: `apps/api/evals/provenance.test.ts`
+
+### Requirement: SAF-41 Replay reports how many scored cases a model recorded
+In replay the runner SHALL print `eval: provenance scored=N model=m hand-written=h simulated-attack=s` and write the same counts as `provenance` in `results.json`, counting each scored case by the recording that answered it; a recording passed without a source counts as `hand-written`. When any scored case is not model-recorded it MUST print `eval: WARNING n/N recordings are hand-written; scores do not measure the model` and still exit by the thresholds alone.
+
+#### Scenario: SAF-41 replay reports model and hand-written counts in output and results and warns without failing
+- **GIVEN** three passing cases recorded as `model`, `hand-written` and `simulated-attack`
+- **WHEN** the entry runs replay
+- **THEN** it exits 0, prints the counts 3/1/1/1 and the warning `2/3`, and `results.json` holds the counts
+
+#### Scenario: SAF-41 a recording passed without a source counts as hand-written and an unscored case is not counted
+- **GIVEN** one case with a recording passed in memory and one without a recording
+- **WHEN** `runEval` runs replay
+- **THEN** the counts are scored 1, hand-written 1
+
+#### Scenario: SAF-41 the shipped replay passes and warns that all 100 recordings are hand-written
+- **GIVEN** the shipped golden set, recordings and thresholds
+- **WHEN** the entry runs replay
+- **THEN** it exits 0 and prints `eval: WARNING 100/100 recordings are hand-written; scores do not measure the model`
+- Test: `apps/api/evals/provenance.test.ts`
+
+### Requirement: SAF-42 A strict switch fails replay on recordings no model made
+With `EVAL_REQUIRE_MODEL_RECORDINGS=1` a replay in which any scored case is not model-recorded MUST exit 1 and say how many; with every scored case model-recorded it passes without a warning.
+
+#### Scenario: SAF-42 EVAL_REQUIRE_MODEL_RECORDINGS=1 fails on hand-written recordings and passes on model ones
+- **GIVEN** passing recordings, one set with a hand-written recording and one all `model`
+- **WHEN** the entry runs replay with and without the switch
+- **THEN** the mixed set exits 1 with the switch and 0 without it, and the model set exits 0 with the switch and no warning
+- Test: `apps/api/evals/provenance.test.ts`
+
+### Requirement: SAF-43 Record and live use the provider named by EVAL_PROVIDER
+`EVAL_PROVIDER` SHALL choose the provider for record and live through the `@mycrm/ai` providers: `anthropic` (default, `ANTHROPIC_API_KEY`), `deepseek` (OpenAI-compatible at `https://api.deepseek.com`, `DEEPSEEK_API_KEY`, model `EVAL_MODEL` or `deepseek-chat`), `openai-compatible` (`EVAL_BASE_URL`, `EVAL_MODEL`, `EVAL_API_KEY`) and `ollama` (`EVAL_MODEL`, no key). Each reads only its own key; a missing key, an unknown provider or a missing setting MUST exit 2 with no call.
+
+#### Scenario: SAF-43 deepseek goes through the OpenAI-compatible provider with its own key and real usage
+- **GIVEN** `EVAL_PROVIDER=deepseek` and a fake fetch
+- **WHEN** the chosen provider completes a request
+- **THEN** it posts to `https://api.deepseek.com/chat/completions` with the bearer key and model `deepseek-chat` and returns the response's usage
+
+#### Scenario: SAF-43 anthropic is the default and other providers check their settings
+- **GIVEN** no `EVAL_PROVIDER`, and the other providers with and without their settings
+- **WHEN** the provider is chosen
+- **THEN** the default is Anthropic with `ANTHROPIC_API_KEY`, `EVAL_MODEL` overrides the DeepSeek model, Ollama and OpenAI-compatible need their settings, and an unknown name is refused, with no fetch
+
+#### Scenario: SAF-43 EVAL_PROVIDER picks the key it reads and makes no call without it
+- **GIVEN** live mode with `EVAL_PROVIDER=deepseek` and only `ANTHROPIC_API_KEY`, then an unknown provider, then `DEEPSEEK_API_KEY`
+- **WHEN** the entry runs each
+- **THEN** the first two exit 2 without calling the factory, and the third calls it with the key and `deepseek`, counts the case as model-recorded and prints no key
+- Test: `apps/api/evals/provenance.test.ts`
+
+### Requirement: SAF-44 A scheduled live eval runs cheaply and skips without a key
+`.github/workflows/eval-live.yml` SHALL run `EVAL_MODE=live npm run eval` after `npm ci` on `workflow_dispatch` (inputs `provider` and `runs`, runs default 1) and nightly at a minute other than :00, with the key from the `DEEPSEEK_API_KEY` or `ANTHROPIC_API_KEY` secret chosen by provider. It MUST skip without failing when that secret is absent, upload `results.json` and write the score lines to the step summary.
+
+#### Scenario: SAF-44 the workflow runs live on dispatch and nightly, skips without a secret and reports scores
+- **GIVEN** the workflow file
+- **WHEN** it is parsed
+- **THEN** it has the dispatch inputs with runs default 1, a schedule off minute 0, the live eval command, both secrets, the step summary and the results upload
+- Test: `apps/api/evals/provenance.test.ts`
