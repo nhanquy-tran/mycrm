@@ -32,7 +32,7 @@ import { factCorrectionRoutes, factsRoutes, playbookRoutes, playbookReviewRoutes
 import { customisationRoutes, type CustomisationDeps } from "./capabilities/customisation";
 import { briefRoutes, type BriefDeps } from "./capabilities/briefs";
 import { askRoutes, type AskDeps } from "./capabilities/ask";
-import { meetingRoutes, type MeetingDeps } from "./capabilities/meetings";
+import { listEventSummaries, meetingRoutes, type MeetingDeps } from "./capabilities/meetings";
 
 export type AppEnv = { Variables: { session: SessionContext } };
 
@@ -103,7 +103,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
       app.route("/", playbookReviewRoutes(deps.memory));
     }
     app.route("/", exclusionRoutes(deps.workspaces.pool, deps.captureExclusions ?? pgExclusionStore(deps.workspaces.pool, { evidence: removeQuotesForSources, decisions: removeProposalSourceText })));
-    app.route("/", recordsRoutes(deps.workspaces.pool));
+    const recordsPool = deps.workspaces.pool;
+    app.route("/", recordsRoutes(recordsPool, (ws, ids) => listEventSummaries(recordsPool, ws, ids)));
     app.route("/", mergeSuggestionRoutes(deps.workspaces.pool));
     app.route("/", importRoutes(deps.workspaces.pool));
     app.route("/", evidenceRoutes(deps.workspaces.pool));
