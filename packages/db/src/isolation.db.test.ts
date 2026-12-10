@@ -362,6 +362,31 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  import_batches: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into import_batches (workspace_id, object, status, mapping, row_count, create_count, update_count, error_count, created_by, expires_at)
+       values ($1, 'contacts', 'previewed', '{}', 0, 0, 0, 0, $2, now() + interval '24 hours') returning id`,
+      [workspaceId, userId],
+    );
+    return r.rows[0]?.id;
+  },
+  import_rows: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const batch = await c.query<{ id: string }>(
+      `insert into import_batches (workspace_id, object, status, mapping, row_count, create_count, update_count, error_count, created_by, expires_at)
+       values ($1, 'contacts', 'previewed', '{}', 1, 1, 0, 0, $2, now() + interval '24 hours') returning id`,
+      [workspaceId, userId],
+    );
+    const r = await c.query<{ id: string }>(
+      `insert into import_rows (workspace_id, batch_id, row_number, action, data)
+       values ($1, $2, 1, 'create', '{"first_name":"Isolation"}') returning id`,
+      [workspaceId, batch.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   transcripts: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
