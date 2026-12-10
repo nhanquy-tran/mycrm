@@ -21,9 +21,10 @@ export type EvidenceInput = {
   model: string;
   task: string;
   confidence: number;
+  startSeconds?: number;
 };
 
-export type EvidenceView = Omit<EvidenceInput, "quote"> & { id: string; createdAt: string; quote: string | null };
+export type EvidenceView =Omit<EvidenceInput, "quote"> & { id: string; createdAt: string; quote: string | null };
 
 export type PersonEditInput = { recordTable: string; recordId: string; field: string; value: string | null };
 

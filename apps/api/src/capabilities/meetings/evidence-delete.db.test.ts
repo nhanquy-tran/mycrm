@@ -66,16 +66,37 @@ describe.skipIf(!enabled)("transcript quotes are deleted with the transcript (da
     }
   };
 
-  const transcript = async (t: Tx, ws = t.ws): Promise<string> => {
+  const transcript = async (t: Tx, ws = t.ws, text = "Hello"): Promise<string> => {
     const id = String(
       (await t.owner("insert into transcripts (workspace_id, title, format, skipped_count) values ($1, 'Kickoff', 'vtt', 0) returning id", [ws]))[0]?.id,
     );
     await t.owner(
-      "insert into transcript_segments (workspace_id, transcript_id, position, speaker, start_seconds, text) values ($1, $2, 0, 'Ana', 0, 'Hello')",
-      [ws, id],
+      "insert into transcript_segments (workspace_id, transcript_id, position, speaker, start_seconds, text) values ($1, $2, 0, 'Ana', 0, $3)",
+      [ws, id, text],
     );
     return id;
   };
+  // proposals are inserted pending; an approved one is decided by a user afterwards
+  const proposal = async (t: Tx, ws: string, sourceType: string, sourceId: string, status: string, quote: string, payload: unknown) => {
+    const id = String(
+      (
+        await t.owner(
+          `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote)
+           values ($1, 'internal_write', $2::jsonb, 'Remember facts', $3, $4, $5) returning id`,
+          [ws, JSON.stringify(payload), sourceType, sourceId, quote],
+        )
+      )[0]?.id,
+    );
+    if (status === "approved") {
+      const user = randomUUID();
+      await t.owner("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
+      await t.owner("update proposals set status = 'approved', decided_by = $2, decided_at = now() where id = $1", [id, user]);
+    }
+    return id;
+  };
+  const factsPayload = (transcriptId: string) => ({ kind: "memory.facts", facts: [{ transcriptId, startSeconds: 0, field: "title" }] });
+  const proposalRow = async (t: Tx, id: string) =>
+    (await t.owner("select status, reject_reason, evidence_quote, quote_removed_at, payload from proposals where id = $1", [id]))[0] as Row;
   const fieldValue = (t: Tx, ws: string, sourceType: string, sourceId: string) =>
     t.owner(
       `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
@@ -157,6 +178,72 @@ describe.skipIf(!enabled)("transcript quotes are deleted with the transcript (da
       expect(await n(t, "select count(*)::int as n from transcript_segments where transcript_id = $1", [id])).toBe(1);
       expect(await quotes(t, "field_values", id)).toBe(1);
       expect(await quotes(t, "review_items", id)).toBe(1);
+    });
+  });
+
+  it("MTG-45 pending proposals are rejected, decided ones lose their quote, and no transcript text remains", async () => {
+    await inTx(async (t) => {
+      const other = randomUUID();
+      await t.owner("insert into workspaces (id, name) values ($1, 'TranscriptProposalsB')", [other]);
+      const t1 = await transcript(t, t.ws, "alpha budget secret");
+      const t2 = await transcript(t, t.ws, "beta unrelated words");
+      const pending = await proposal(t, t.ws, "transcript", t1, "pending", "alpha budget secret", factsPayload(t1));
+      const approved = await proposal(t, t.ws, "transcript", t1, "approved", "alpha budget secret", factsPayload(t1));
+      const message = await proposal(t, t.ws, "message", t1, "pending", "mail quote", { kind: "note" });
+      const foreign = await proposal(t, other, "transcript", t1, "pending", "alpha budget secret", factsPayload(t1));
+      const messageBefore = await proposalRow(t, message);
+      const foreignBefore = await proposalRow(t, foreign);
+
+      expect(await t.appCode("delete from transcripts where id = $1", [t1])).toBeUndefined();
+      expect(await t.appCode("delete from transcripts where id = $1", [t2])).toBeUndefined();
+
+      const p = await proposalRow(t, pending);
+      expect(p.status).toBe("rejected");
+      expect(p.reject_reason).toBe("source-removed");
+      const a = await proposalRow(t, approved);
+      expect(a.status).toBe("approved");
+      for (const r of [p, a]) {
+        expect(r.evidence_quote).toBeNull();
+        expect(r.quote_removed_at).not.toBeNull();
+        expect(JSON.stringify(r)).not.toContain("alpha budget secret");
+      }
+      expect(await proposalRow(t, message)).toEqual(messageBefore);
+      expect(await proposalRow(t, foreign)).toEqual(foreignBefore);
+
+      const audits = await t.owner("select * from audit_events where workspace_id = $1 and table_name = 'proposals'", [t.ws]);
+      expect(JSON.stringify(audits)).not.toContain("alpha budget secret");
+
+      await t.owner("savepoint o");
+      let code: string | undefined;
+      try {
+        await t.owner(`update proposals set payload = '{"kind":"memory.facts","facts":[]}'::jsonb where id = $1`, [approved]);
+      } catch (e) {
+        code = (e as { code?: string }).code;
+        await t.owner("rollback to savepoint o");
+      }
+      expect(code).toBe("23514");
+    });
+  });
+
+  it("MTG-45 a function owner without bypass keeps the transcript and its quotes", async () => {
+    await inTx(async (t) => {
+      const id = await transcript(t, t.ws, "alpha budget secret");
+      await fieldValue(t, t.ws, "transcript", id);
+      const pending = await proposal(t, t.ws, "transcript", id, "pending", "alpha budget secret", factsPayload(id));
+      const role = `nobypass_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      await t.owner(`create role ${role} nosuperuser nobypassrls`);
+      await t.owner(`grant create on schema public to ${role}`);
+      await t.owner(`alter function public.decisions_remove_transcript_proposal_quotes() owner to ${role}`);
+
+      expect(await t.appCode("delete from transcripts where id = $1", [id])).toBe("42501");
+
+      expect(await n(t, "select count(*)::int as n from transcripts where id = $1", [id])).toBe(1);
+      expect(await n(t, "select count(*)::int as n from transcript_segments where transcript_id = $1", [id])).toBe(1);
+      expect(await quotes(t, "field_values", id)).toBe(1);
+      const p = await proposalRow(t, pending);
+      expect(p.status).toBe("pending");
+      expect(p.evidence_quote).toBe("alpha budget secret");
+      expect(p.quote_removed_at).toBeNull();
     });
   });
 });
