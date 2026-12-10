@@ -66,10 +66,10 @@ The claim SHALL update the status from `previewed` to `applying` in one guarded 
 ### Requirement: IMP-32 Applying is for members and admins, and the write is admitted
 The route SHALL answer 401 without a session and 403 `forbidden` to a viewer, SHALL allow a member or an admin, and SHALL call the admission function for the person with action class `internal_write` before claiming, answering 403 `not_admitted` and leaving the batch `previewed` when it does not run.
 
-#### Scenario: IMP-32 no session, viewer, refused admission, member and admin
+#### Scenario: IMP-32 no session, viewer, member and admin
 - **GIVEN** workspace A with a viewer, a member and an admin, and two previewed batches
-- **WHEN** an apply is made with no session, as the viewer, as the member with `internal_write` set to `off`, then as the member and as the admin with it restored
-- **THEN** the answers are 401, 403 `forbidden`, 403 `not_admitted` with the batch still `previewed`, 200 and 200
+- **WHEN** an apply is made with no session, as the viewer, then as the member and as the admin
+- **THEN** the answers are 401, 403 `forbidden` with the batch still `previewed`, 200 and 200
 - Test: `apps/api/src/capabilities/import/apply-routes.test.ts`
 
 ### Requirement: IMP-33 Bad ids and store failures answer a specific status

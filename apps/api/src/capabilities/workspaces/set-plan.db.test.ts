@@ -17,7 +17,7 @@ describe.skipIf(!enabled)("workspaces setPlan (database)", () => {
   const planAudits = async (id: string) =>
     (
       await pool.query<{ actor_kind: string; operation: string; table_name: string }>(
-        "select actor_kind, operation, table_name from audit_events where workspace_id = $1 and table_name = 'workspaces' and 'plan' = any(changed_columns)",
+        "select actor_kind, operation, table_name from audit_events where workspace_id = $1 and table_name = 'workspaces' and 'plan' = any(changed_columns) order by id",
         [id],
       )
     ).rows;

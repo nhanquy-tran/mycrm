@@ -21,6 +21,13 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
     if (users.length) await mem.pool().query("delete from users where id = any($1)", [users]);
   });
 
+  // the review needs Pro or Team (PLN-25)
+  const proWorkspace = async (): Promise<string> => {
+    const ws = await mem.newWorkspace();
+    await mem.pool().query("update workspaces set plan = 'pro' where id = $1", [ws]);
+    return ws;
+  };
+
   const asApp = async <T>(ws: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> => {
     const c = await mem.pool().connect();
     try {
@@ -39,7 +46,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   };
 
   it("MEM-51 valid changes become proposals and invalid ones are dropped", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     const mail = ["budget", "timeline", "channel"].map((p) => `mail text ${p} ${randomUUID()}`);
     const fresh = [
@@ -76,7 +83,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   });
 
   it("CAP-70 removal nulls the quote, keeps the value and is idempotent", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     const f = await kit.seedFact(ws, c, "budget");
     const sourceId = String(
@@ -97,7 +104,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   });
 
   it("MEM-51 a week without facts makes no model call", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     await kit.seedFact(ws, c, "budget", { daysAgo: 8 });
     await kit.setLevel(ws, "suggest");
@@ -111,7 +118,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   });
 
   it("MEM-52 a change waits as a proposal with evidence and a repeat adds nothing", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     const f = await kit.seedFact(ws, c, "budget");
     await kit.seedPlaybook(ws, "approach", 2, "Old approach");
@@ -138,7 +145,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   });
 
   it("MEM-52 a settings class that is off stops the review before the model call", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     const f = await kit.seedFact(ws, c, "budget");
     const provider = makeProvider(() => reply({ section: "approach", body: "x", factIds: [f.id] }));
@@ -157,7 +164,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
       // ids sort first so the 10-workspace listing reaches them whatever else is in the database
       const mk = async () => {
         const ws = `00000000-${randomUUID().slice(9)}`;
-        await mem.pool().query("insert into workspaces (id, name) values ($1, 'Tick')", [ws]);
+        await mem.pool().query("insert into workspaces (id, name, plan) values ($1, 'Tick', 'pro')", [ws]);
         return ws;
       };
       const [a, b, cc, d] = [await mk(), await mk(), await mk(), await mk()];
@@ -206,7 +213,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   }, 30_000);
 
   it("MEM-55 the route runs for admins and refuses others", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     const f = await kit.seedFact(ws, c, "budget");
     const admin = await kit.addUser(ws, "admin");
@@ -233,7 +240,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   });
 
   it("MEM-56 a failing provider stores no proposal and a closed budget skips", async () => {
-    const ws = await mem.newWorkspace();
+    const ws = await proWorkspace();
     const c = await mem.contact(ws);
     const f = await kit.seedFact(ws, c, "budget");
     const admin = await kit.addUser(ws, "admin");
@@ -257,7 +264,7 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
     expect(failed).toMatchObject({ status: "failed", code: "provider_error", attempts: 1 });
     expect(await kit.proposals(ws)).toHaveLength(0);
 
-    const ws2 = await mem.newWorkspace();
+    const ws2 = await proWorkspace();
     const f2 = await kit.seedFact(ws2, await mem.contact(ws2), "budget");
     await kit.setLevel(ws2, "suggest");
     const closed = makeProvider(() => reply());
@@ -277,8 +284,8 @@ describe.skipIf(!enabled)("weekly playbook review (database)", () => {
   }, 30_000);
 
   it("MEM-57 another workspace and no tenant see and change nothing", async () => {
-    const a = await mem.newWorkspace();
-    const b = await mem.newWorkspace();
+    const a = await proWorkspace();
+    const b = await proWorkspace();
     const fa = await kit.seedFact(a, await mem.contact(a), "budget");
     const fb = await kit.seedFact(b, await mem.contact(b), "budget");
     await kit.setLevel(a, "suggest");
