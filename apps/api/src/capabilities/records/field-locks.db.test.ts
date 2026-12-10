@@ -1,14 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { pgEvidenceStore } from "../evidence";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { applyAiValue } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 const system = { kind: "system", id: null } as const;
@@ -41,30 +39,20 @@ const failingPool = (pool: pg.Pool, fail: RegExp): pg.Pool => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-describe.skipIf(!enabled)("field locks (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("field locks (database)", () => {
+  const db = useDatabase({ workspaceName: "Field locks" });
+  const { pool, seedCompany, seedDeal, count } = db;
 
   const addUser = async (ws: string, role: "member" | "viewer") => {
-    const id = randomUUID();
-    users.push(id);
-    await pool.query("insert into users (id, email) values ($1, $2)", [id, `${id}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, id, role]);
+    const id = await db.addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: id, workspaceId: ws }, session));
     return { id, cookie: made.cookie.split(";")[0] ?? "" };
   };
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Field locks')", [ws]);
+    const ws = await db.newWorkspace();
     return { ws, member: await addUser(ws, "member"), viewer: await addUser(ws, "viewer") };
   };
-  const seed = async (sql: string, params: unknown[]) => String(((await pool.query(sql, params)).rows[0] as { id: string }).id);
-  const seedContact = (ws: string, firstName = "Ada", title: string | null = null) =>
-    seed("insert into contacts (workspace_id, first_name, title) values ($1, $2, $3) returning id", [ws, firstName, title]);
-  const seedCompany = (ws: string) => seed("insert into companies (workspace_id, name) values ($1, 'Acme') returning id", [ws]);
-  const seedDeal = (ws: string) => seed("insert into deals (workspace_id, name) values ($1, 'Big deal') returning id", [ws]);
+  const seedContact = (ws: string, firstName = "Ada", title: string | null = null) => db.seedContact(ws, { first_name: firstName, title });
 
   const ai = (recordTable: string, recordId: string, field: string, value: string | null, extra: Record<string, unknown> = {}) => ({
     recordTable,
@@ -96,22 +84,9 @@ describe.skipIf(!enabled)("field locks (database)", () => {
     ).rows as { value: string | null; created_at: Date }[];
   const column = async (table: string, id: string, col: string) =>
     ((await pool.query(`select ${col} as v from ${table} where id = $1`, [id])).rows[0] as { v: string | null } | undefined)?.v;
-  const count = async (sql: string, params: unknown[]) => Number(((await pool.query(sql, params)).rows[0] as { n: string }).n);
   const auditCount = (ws: string) => count("select count(*) as n from audit_events where workspace_id = $1", [ws]);
 
   const makeApp = (p: pg.Pool = pool) => createApp({ dbReady: async () => true, workspaces: { pool: p, session } });
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("EVD-72 patching fields records one person edit each", async () => {
     const { ws, member } = await newWorkspace();

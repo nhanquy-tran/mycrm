@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type BudgetGate, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createProposal, registerHandler } from "../decisions";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { settingsHandler } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -40,24 +37,17 @@ const SENTENCE = "Track the renewal date on deals";
 
 type Row = { status: string; reject_reason: string | null; payload: Record<string, unknown>; source_type: string; source_id: string; evidence_quote: string; action_class: string };
 
-describe.skipIf(!enabled)("describe a field (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("describe a field (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember } = useDatabase({ workspaceName: "Describe field" });
 
   const addUser = async (ws: string, role: "admin" | "member") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Describe field')", [ws]);
+    const ws = await createWorkspace();
     return { ws, admin: await addUser(ws, "admin"), member: await addUser(ws, "member") };
   };
 
@@ -98,16 +88,7 @@ describe.skipIf(!enabled)("describe a field (database)", () => {
     Number((await pool.query(`select count(*)::int as n from ${table} where workspace_id = $1`, [ws])).rows[0].n);
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("settings", settingsHandler);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   it("CUS-21 a sentence is stored as a pending proposal and creates no field", async () => {

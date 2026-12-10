@@ -1,37 +1,21 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type { Actor } from "@mycrm/shared";
 import { Hono } from "hono";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { AppEnv } from "../../app";
 import { sessionAndRole } from "../workspaces";
 import { factCorrectionRoutes, pgMemoryStore } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
 type Row = Record<string, unknown>;
 
-describe.skipIf(!enabled)("memory corrections (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("memory corrections (database)", () => {
+  const { pool, newWorkspace, seedContact } = useDatabase({ workspaceName: "Corrections" });
   const person = (): Actor => ({ kind: "person", id: randomUUID() });
   const agent = (): Actor => ({ kind: "agent", id: randomUUID() });
 
-  beforeAll(() => {
-    pool = createPool(url as string);
-  });
-  afterAll(async () => {
-    await pool?.end();
-  });
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    await pool.query("insert into workspaces (id, name) values ($1, 'Corrections')", [ws]);
-    return ws;
-  };
-  const contact = async (ws: string) =>
-    String((await pool.query("insert into contacts (workspace_id, first_name) values ($1, 'Ada') returning id", [ws])).rows[0].id);
+  const contact = (ws: string) => seedContact(ws, { first_name: "Ada" });
   const evidence = async (ws: string, recordId: string) =>
     String(
       (

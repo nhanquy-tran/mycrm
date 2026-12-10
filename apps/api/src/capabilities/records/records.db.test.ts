@@ -1,39 +1,19 @@
-import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { checkAuditCoverage } from "../audit";
 import { withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const system = { kind: "system", id: null } as const;
 
-describe.skipIf(!enabled)("records (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Records')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("records (database)", () => {
+  const db = useDatabase({ workspaceName: "Records" });
+  const { pool, newWorkspace } = db;
 
   // owner-side seed (the owner has no actor, so the audit trigger records it as system)
-  const seedCompany = async (ws: string, name: string) =>
-    String((await pool.query("insert into companies (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
-  const seedContact = async (ws: string, firstName: string, companyId: string | null = null) =>
-    String(
-      (
-        await pool.query("insert into contacts (workspace_id, first_name, company_id) values ($1, $2, $3) returning id", [
-          ws,
-          firstName,
-          companyId,
-        ])
-      ).rows[0].id,
-    );
+  const seedCompany = (ws: string, name: string) => db.seedCompany(ws, { name });
+  const seedContact = (ws: string, firstName: string, companyId: string | null = null) =>
+    db.seedContact(ws, { first_name: firstName, company_id: companyId });
 
   // runs sql as mycrm_app with the given workspace in its own rolled-back transaction
   const asApp = async (ws: string | null, sql: string, params: unknown[] = []) => {
@@ -53,17 +33,6 @@ describe.skipIf(!enabled)("records (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("REC-01 migration creates both tables with forced RLS, grants and the audit trigger", async () => {
     const tables = (
@@ -148,15 +117,8 @@ describe.skipIf(!enabled)("records (database)", () => {
 
   const seedStage = async (ws: string, name: string) =>
     String((await pool.query("insert into pipeline_stages (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
-  const seedDeal = async (ws: string, name: string, extra: { stage?: string; company?: string; contact?: string } = {}) =>
-    String(
-      (
-        await pool.query(
-          "insert into deals (workspace_id, name, stage_id, company_id, contact_id) values ($1, $2, $3, $4, $5) returning id",
-          [ws, name, extra.stage ?? null, extra.company ?? null, extra.contact ?? null],
-        )
-      ).rows[0].id,
-    );
+  const seedDeal = (ws: string, name: string, extra: { stage?: string; company?: string; contact?: string } = {}) =>
+    db.seedDeal(ws, { name, stage_id: extra.stage ?? null, company_id: extra.company ?? null, contact_id: extra.contact ?? null });
   const seedTask = async (ws: string, link: "deal_id" | "contact_id" | "company_id", id: string) =>
     String((await pool.query(`insert into tasks (workspace_id, title, ${link}) values ($1, 'T', $2) returning id`, [ws, id])).rows[0].id);
   const seedNote = async (ws: string, link: "deal_id" | "contact_id" | "company_id", id: string) =>

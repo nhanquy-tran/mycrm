@@ -1,28 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { pgCaptureStore } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 type Reply = "allow" | "hold" | "provider_error" | "invalid_output" | "cap_reached";
 type Script = { sender?: Reply; thread?: Reply; classify?: Reply | "business" | "personal" | "internal" };
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-describe.skipIf(!enabled)("capture queue (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Capture')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("capture queue (database)", () => {
+  const { pool, newWorkspace } = useDatabase({ workspaceName: "Capture" });
 
   // a router over a scripted provider; `calls` records each run in order
   const makeAi = (script: Script) => {
@@ -111,17 +99,6 @@ describe.skipIf(!enabled)("capture queue (database)", () => {
 
   const ownerInsert = (ws: string, sourceId: string) =>
     pool.query("insert into capture_items (workspace_id, source_id, sender) values ($1, $2, 'o@x.test')", [ws, sourceId]);
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("CAP-01 another workspace and no workspace see nothing", async () => {
     const a = await newWorkspace();

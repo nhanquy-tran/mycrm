@@ -1,17 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import { encryptSecret } from "@mycrm/shared/secrets";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { listSyncTargets } from "../connections";
 import { removeProposalQuotes, removeProposalSourceText } from "../decisions";
 import { removeQuotesForSources } from "../evidence";
 import { captureSyncStore, mailboxDataImpact, purgeMailboxData, syncCalendar, syncGmail, type QuoteRemovers } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const removers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalQuotes };
 const payloadRemovers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalSourceText };
@@ -29,11 +26,9 @@ const idToken = (email: string) =>
 type Member = { user: string; cookie: string };
 type Counts = { events: number; held: number; released: number; cursors: number };
 
-describe.skipIf(!enabled)("disconnect purge (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("disconnect purge (database)", () => {
+  const { pool, newWorkspace, addMember } = useDatabase({ workspaceName: "Purge" });
   const key = randomBytes(32);
-  const workspaces: string[] = [];
-  const users: string[] = [];
   const revoked: string[] = [];
 
   // the connect code is the account email: it picks the id token email and the refresh token "rt-<code>"
@@ -63,17 +58,8 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
       },
     });
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Purge')", [ws]);
-    return ws;
-  };
   const newMember = async (ws: string): Promise<Member> => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const user = await addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, sessionConfig));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -179,18 +165,6 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   const mailItem = (ws: string, sourceId: string, status: "held" | "released") =>
     asOwner(

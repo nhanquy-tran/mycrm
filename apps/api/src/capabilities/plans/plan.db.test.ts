@@ -1,30 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { getWorkspacePlan } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("plans (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("plans (database)", () => {
+  const { pool, newWorkspace, trackWorkspace } = useDatabase();
   const a = randomUUID();
   const b = randomUUID();
   const c = randomUUID();
 
   beforeAll(async () => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Plan new')", [c]);
+    await newWorkspace({ id: c, name: "Plan new" });
+    trackWorkspace(a);
+    trackWorkspace(b);
     await pool.query("insert into workspaces (id, name, plan) values ($1, 'Plan A', 'pro'), ($2, 'Plan B', 'team')", [a, b]);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [[a, b, c]]);
-    await pool.end();
   });
 
   it("PLN-05 new workspaces are free and bad values are rejected", async () => {

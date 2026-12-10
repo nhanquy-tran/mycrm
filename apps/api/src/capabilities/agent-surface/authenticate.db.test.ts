@@ -1,18 +1,14 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadSessionConfig } from "../workspaces";
 import { authenticateAgentToken } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
-describe.skipIf(!enabled)("agent token authentication (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("agent token authentication (database)", () => {
+  const { pool, newUser, trackWorkspace } = useDatabase({ workspaceName: "Agent auth" });
 
   const owner = async (sql: string, params: unknown[]) => {
     const c = await pool.connect();
@@ -31,9 +27,7 @@ describe.skipIf(!enabled)("agent token authentication (database)", () => {
   };
 
   const newMember = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
+    const user = await newUser();
     await owner(
       "insert into workspace_members (workspace_id, user_id, role, created_at) values ($1, $2, 'member', now() - interval '10 days')",
       [ws, user],
@@ -58,21 +52,9 @@ describe.skipIf(!enabled)("agent token authentication (database)", () => {
     return { secret, id: r.rows[0].id as string };
   };
 
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
-
   it("AGT-05 only a live token authenticates", async () => {
     const ws = randomUUID();
-    workspaces.push(ws);
+    trackWorkspace(ws);
     await pool.query("insert into workspaces (id, name) values ($1, 'Agent auth')", [ws]);
     const owner1 = await newMember(ws);
     const leaver = await newMember(ws);

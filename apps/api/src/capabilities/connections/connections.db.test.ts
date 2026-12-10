@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import { decryptSecret, encryptSecret } from "@mycrm/shared/secrets";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { purgeMailboxData } from "../capture";
@@ -10,9 +10,6 @@ import { removeProposalQuotes } from "../decisions";
 import { removeQuotesForSources } from "../evidence";
 import { readRefreshToken } from "./index";
 import { createConnectionStore } from "./store";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const PUBLIC_URL = "http://localhost:8090";
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL });
@@ -24,11 +21,9 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 const idToken = (email: string) =>
   ["e30", Buffer.from(JSON.stringify({ email, email_verified: true })).toString("base64url"), "sig"].join(".");
 
-describe.skipIf(!enabled)("mailbox connections (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("mailbox connections (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember } = useDatabase({ workspaceName: "Connections" });
   const key = randomBytes(32);
-  const workspaces: string[] = [];
-  const users: string[] = [];
   const revoked: string[] = [];
 
   // the code sent to the token endpoint picks the refresh token it returns: code "x" -> "rt-x"
@@ -55,17 +50,12 @@ describe.skipIf(!enabled)("mailbox connections (database)", () => {
     });
 
   const newUser = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const user = await addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, sessionConfig));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Connections')", [ws]);
+    const ws = await createWorkspace();
     return { ws, ...(await newUser(ws)) };
   };
 
@@ -120,18 +110,6 @@ describe.skipIf(!enabled)("mailbox connections (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("ONB-03 the stored token is ciphertext bound to the user and workspace", async () => {
     const { ws, user, cookie } = await newWorkspace();

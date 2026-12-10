@@ -1,25 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkAuditCoverage } from "../audit";
 import { pgEvidenceStore, type EvidenceInput } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
 const COLS = ["quote", "model", "task", "confidence", "source_type", "source_id"] as const;
 
-describe.skipIf(!enabled)("review queue (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Review')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("review queue (database)", () => {
+  const { pool, newWorkspace } = useDatabase({ workspaceName: "Review" });
 
   const complete: Record<string, unknown> = {
     record_table: "contacts",
@@ -86,17 +75,6 @@ describe.skipIf(!enabled)("review queue (database)", () => {
       confidence: 0.5,
       ...over,
     }) as EvidenceInput;
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("EVD-40 migration creates review_items with forced RLS, grants and the audit trigger", async () => {
     const t = (

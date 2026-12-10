@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { RECORD_TABLES } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const FIVE = ["contacts", "companies", "deals", "tasks", "notes"] as const;
 
@@ -18,15 +14,8 @@ interface Tx {
   appCode: (sql: string, params?: unknown[]) => Promise<string | undefined>;
 }
 
-describe.skipIf(!enabled)("evidence delete cascade (database)", () => {
-  let pool: pg.Pool;
-
-  beforeAll(() => {
-    pool = createPool(url as string);
-  });
-  afterAll(async () => {
-    await pool?.end();
-  });
+describe.skipIf(!databaseEnabled)("evidence delete cascade (database)", () => {
+  const { pool } = useDatabase();
 
   // every scenario runs in one transaction that is always rolled back; the app role is the person actor
   const inTx = async (fn: (t: Tx) => Promise<void>) => {

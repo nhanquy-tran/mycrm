@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
@@ -21,8 +21,6 @@ vi.mock("../decisions", async (importOriginal) => {
   };
 });
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
@@ -61,41 +59,24 @@ const makeAi = (provider: ModelProvider): AiRouter =>
     recorders: [],
   });
 
-describe.skipIf(!enabled)("stage move proposals (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("stage move proposals (database)", () => {
+  const db = useDatabase({ workspaceName: "Stages" });
+  const { pool, newWorkspace } = db;
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("stage_move", moveStageFromProposal);
   });
 
-  afterAll(async () => {
+  afterAll(() => {
     store.failInsert = false;
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as Record<string, unknown>[];
   const count = async (table: string, ws: string, where = "true") =>
     Number((await rows(`select count(*)::int as n from ${table} where workspace_id = $1 and (${where})`, [ws]))[0]?.n);
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Stages')", [ws]);
-    return ws;
-  };
-
   const newMember = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const user = await db.addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, sessionConfig));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -106,22 +87,10 @@ describe.skipIf(!enabled)("stage move proposals (database)", () => {
         .id,
     );
 
-  const newDeal = async (ws: string, name: string, stage: string | null, contact: string | null) =>
-    String(
-      (
-        await pool.query("insert into deals (workspace_id, name, stage_id, contact_id) values ($1, $2, $3, $4) returning id", [
-          ws,
-          name,
-          stage,
-          contact,
-        ])
-      ).rows[0].id,
-    );
+  const newDeal = (ws: string, name: string, stage: string | null, contact: string | null) =>
+    db.seedDeal(ws, { name, stage_id: stage, contact_id: contact });
 
-  const newContact = async (ws: string, email: string | null = "Ana@Acme.test") =>
-    String(
-      (await pool.query("insert into contacts (workspace_id, first_name, email) values ($1, 'Ana', $2) returning id", [ws, email])).rows[0].id,
-    );
+  const newContact = (ws: string, email: string | null = "Ana@Acme.test") => db.seedContact(ws, { first_name: "Ana", email });
 
   type Seed = { sender?: string; subject?: string | null; snippet?: string | null; ageMinutes?: number };
 

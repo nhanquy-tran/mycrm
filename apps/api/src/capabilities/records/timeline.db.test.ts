@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import type { TimelineEntryView } from "@mycrm/shared";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
@@ -16,26 +13,20 @@ type Change = Extract<TimelineEntryView, { kind: "change" }>;
 type Mail = Extract<TimelineEntryView, { kind: "mail" }>;
 type Note = Extract<TimelineEntryView, { kind: "note" }>;
 
-describe.skipIf(!enabled)("record timeline (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("record timeline (database)", () => {
+  const db = useDatabase({ workspaceName: "Timeline" });
+  const { pool } = db;
 
   const appOn = () => createApp({ dbReady: async () => true, workspaces: { pool, session } });
 
   const addUser = async (ws: string, role: "member" | "viewer") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await db.addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Timeline')", [ws]);
+    const ws = await db.newWorkspace();
     return { ws, member: await addUser(ws, "member"), viewer: await addUser(ws, "viewer") };
   };
 
@@ -46,24 +37,10 @@ describe.skipIf(!enabled)("record timeline (database)", () => {
     return (await res.json()) as Timeline;
   };
 
-  const seedContact = async (ws: string, firstName: string, email: string | null, companyId: string | null = null) =>
-    String(
-      (
-        await pool.query("insert into contacts (workspace_id, first_name, email, company_id) values ($1, $2, $3, $4) returning id", [
-          ws,
-          firstName,
-          email,
-          companyId,
-        ])
-      ).rows[0].id,
-    );
-  const seedCompany = async (ws: string, name: string) =>
-    String((await pool.query("insert into companies (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
-  const seedDeal = async (ws: string, name: string, contactId: string) =>
-    String(
-      (await pool.query("insert into deals (workspace_id, name, contact_id) values ($1, $2, $3) returning id", [ws, name, contactId]))
-        .rows[0].id,
-    );
+  const seedContact = (ws: string, firstName: string, email: string | null, companyId: string | null = null) =>
+    db.seedContact(ws, { first_name: firstName, email, company_id: companyId });
+  const seedCompany = (ws: string, name: string) => db.seedCompany(ws, { name });
+  const seedDeal = (ws: string, name: string, contactId: string) => db.seedDeal(ws, { name, contact_id: contactId });
   // hoursAhead puts the item in the future so its time is distinct from the audit events written now
   const seedMail = async (
     ws: string,
@@ -106,18 +83,6 @@ describe.skipIf(!enabled)("record timeline (database)", () => {
   const mails = (t: Timeline) => t.entries.filter((e): e is Mail => e.kind === "mail");
   const notes = (t: Timeline) => t.entries.filter((e): e is Note => e.kind === "note");
   const changes = (t: Timeline) => t.entries.filter((e): e is Change => e.kind === "change");
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("REC-60 a contact timeline merges mail, notes and changes newest first", async () => {
     const { ws, member } = await newWorkspace();

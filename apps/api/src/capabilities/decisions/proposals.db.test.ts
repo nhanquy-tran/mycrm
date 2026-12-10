@@ -1,29 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
+import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { createProposal, StaleProposalError, type ProposalInput } from "./index";
 import { makeEnv, ran, registerTestHandlers } from "./proposals-kit.test";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("proposals (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("proposals (database)", () => {
+  const { pool } = useDatabase();
   const env = makeEnv(() => pool);
   const { person, newWorkspace, mk, send, row, markers } = env;
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerTestHandlers();
   });
 
   afterAll(async () => {
-    if (!pool) return;
+    if (!databaseUrl) return;
     await env.cleanup();
-    await pool.end();
   });
 
   const input = (over: Partial<ProposalInput> = {}): ProposalInput => ({

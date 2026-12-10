@@ -1,31 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import type { ProposalView } from "@mycrm/shared";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
 import { makeEnv, registerTestHandlers } from "./proposals-kit.test";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
 type Page = { proposals: (ProposalView & Record<string, unknown>)[]; nextCursor: string | null };
 
-describe.skipIf(!enabled)("proposal inbox routes (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("proposal inbox routes (database)", () => {
+  const { pool } = useDatabase();
   const env = makeEnv(() => pool);
   const { newWorkspace, mk, send, row, markers } = env;
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerTestHandlers();
   });
 
   afterAll(async () => {
-    if (!pool) return;
+    if (!databaseUrl) return;
     await env.cleanup();
-    await pool.end();
   });
 
   it("DEC-31 pages follow the cursor and filter by status", async () => {

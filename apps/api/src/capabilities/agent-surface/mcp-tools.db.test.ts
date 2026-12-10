@@ -1,14 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
 import type { AiRouter } from "@mycrm/ai";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { registerHandler } from "../decisions";
 import { loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Scope = "read" | "draft" | "write" | "send";
@@ -18,10 +15,8 @@ type Token = { id: string; headers: Record<string, string> };
 const ran: Record<string, number> = {};
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-describe.skipIf(!enabled)("MCP tools (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("MCP tools (database)", () => {
+  const { pool, newWorkspace, newUser } = useDatabase({ workspaceName: "MCP" });
   const ai = { run: vi.fn() } as unknown as AiRouter;
 
   const owner = async (sql: string, params: unknown[]) => {
@@ -40,18 +35,9 @@ describe.skipIf(!enabled)("MCP tools (database)", () => {
     }
   };
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'MCP')", [ws]);
-    return ws;
-  };
-
   // memberships are 10 days old so a token created now is not older than its owner's membership
   const addUser = async (ws: string, role: "admin" | "member" | "viewer") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
+    const user = await newUser();
     await owner(
       "insert into workspace_members (workspace_id, user_id, role, created_at) values ($1, $2, $3, now() - interval '10 days')",
       [ws, user, role],
@@ -131,20 +117,11 @@ describe.skipIf(!enabled)("MCP tools (database)", () => {
   };
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     for (const actionClass of ["external_send", "record_create"] as const) {
       registerHandler(actionClass, async () => {
         ran[actionClass] = (ran[actionClass] ?? 0) + 1;
       });
     }
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   it("AGT-12 search returns bounded hits", async () => {

@@ -1,7 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { evidenceTx } from "../evidence";
 import { recordsWriter } from "../records";
 import { withWorkspace } from "../workspaces";
@@ -19,38 +17,18 @@ vi.mock("./index", async (importOriginal) => {
   };
 });
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
+describe.skipIf(!databaseEnabled)("custom values on contact merge (database)", () => {
+  const { pool, newWorkspace, addMember, seedContact } = useDatabase({ workspaceName: "Custom merge" });
 
-describe.skipIf(!enabled)("custom values on contact merge (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
+  afterAll(() => {
     mocked.fail = false;
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   it("CUS-08 a contact merge keeps the kept value and moves the others with their lock", async () => {
-    const ws = randomUUID();
-    const member = randomUUID();
-    workspaces.push(ws);
-    users.push(member);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Custom merge')", [ws]);
-    await pool.query("insert into users (id, email) values ($1, $2)", [member, `${member}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, member]);
+    const ws = await newWorkspace();
+    const member = await addMember(ws, "member");
 
-    const contact = async (name: string) =>
-      String((await pool.query("insert into contacts (workspace_id, first_name) values ($1, $2) returning id", [ws, name])).rows[0].id);
+    const contact = (name: string) => seedContact(ws, { first_name: name });
     const def = async (key: string) =>
       String(
         (

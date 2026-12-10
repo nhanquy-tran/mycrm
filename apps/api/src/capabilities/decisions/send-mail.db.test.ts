@@ -1,13 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { createProposal, proposeSendMail, registerHandler, sendMailHandler, type SendMailDeps, type SendMailInput } from "./index";
 import { makeEnv } from "./proposals-kit.test";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const SEND = "https://www.googleapis.com/auth/gmail.send";
 const READ = "https://www.googleapis.com/auth/gmail.readonly";
 
@@ -28,21 +26,18 @@ const deps: SendMailDeps = {
 
 type Outbox = { id: string; status: string; subject: string | null; body: string | null; from_user_id: string | null; proposal_id: string };
 
-describe.skipIf(!enabled)("send mail approval (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("send mail approval (database)", () => {
+  const { pool } = useDatabase();
   const env = makeEnv(() => pool);
   const { person, newWorkspace, send, row } = env;
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("external_send", sendMailHandler(deps));
   });
 
   afterAll(async () => {
-    if (!pool) return;
+    if (!databaseUrl) return;
     await env.cleanup();
-    await pool.end();
   });
 
   const asOwner = async (fn: (c: pg.PoolClient) => Promise<unknown>) => {

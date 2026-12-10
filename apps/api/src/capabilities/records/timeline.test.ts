@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import { Hono } from "hono";
-import type pg from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TimelineEntryView } from "@mycrm/shared";
 import { createApp, type AppEnv } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
@@ -169,35 +168,14 @@ describe("record timeline routes (stubbed sources)", () => {
   });
 });
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
-describe.skipIf(!enabled)("record timeline routes (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
+describe.skipIf(!databaseEnabled)("record timeline routes (database)", () => {
+  const { pool, newWorkspace, addMember } = useDatabase({ workspaceName: "Timeline roles" });
 
   it("REC-66 a viewer reads and no session is refused", async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Timeline roles')", [ws]);
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'viewer')", [ws, user]);
+    const ws = await newWorkspace();
+    const user = await addMember(ws, "viewer");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     const cookie = made.cookie.split(";")[0] ?? "";
     const contact = String(

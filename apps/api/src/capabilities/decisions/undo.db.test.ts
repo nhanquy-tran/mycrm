@@ -1,32 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
+import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { recordDone } from "./index";
 import { makeEnv } from "./proposals-kit.test";
 import { registerUndoHandlers, seed } from "./undo-kit.test";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
 type View = { id: string; status: string; undoable?: boolean; decidedBy: string | null } & Record<string, unknown>;
 
-describe.skipIf(!enabled)("undo (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("undo (database)", () => {
+  const { pool } = useDatabase();
   const env = makeEnv(() => pool);
   const { newWorkspace, send, person } = env;
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerUndoHandlers();
   });
 
   afterAll(async () => {
-    if (!pool) return;
+    if (!databaseUrl) return;
     await env.cleanup();
-    await pool.end();
   });
 
   const state = async (ws: string, id: string) =>

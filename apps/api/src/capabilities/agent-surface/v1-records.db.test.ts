@@ -1,23 +1,19 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createProposal } from "../decisions";
 import { loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Scope = "read" | "draft" | "write" | "send";
 type Contact = { id: string; firstName: string; email: string | null; companyId: string | null };
 type Page = { contacts: Contact[]; next: string | null };
 
-describe.skipIf(!enabled)("REST API v1 records (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("REST API v1 records (database)", () => {
+  const { pool, newWorkspace, newUser } = useDatabase({ workspaceName: "API v1" });
 
   const owner = async (sql: string, params: unknown[]) => {
     const c = await pool.connect();
@@ -35,18 +31,9 @@ describe.skipIf(!enabled)("REST API v1 records (database)", () => {
     }
   };
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'API v1')", [ws]);
-    return ws;
-  };
-
   // memberships are 10 days old so a token created now is not older than its owner's membership
   const addUser = async (ws: string, role: "admin" | "member" | "viewer") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
+    const user = await newUser();
     await owner(
       "insert into workspace_members (workspace_id, user_id, role, created_at) values ($1, $2, $3, now() - interval '10 days')",
       [ws, user, role],
@@ -104,18 +91,6 @@ describe.skipIf(!enabled)("REST API v1 records (database)", () => {
       query: (...a: unknown[]) => (pool.query as (...x: unknown[]) => Promise<unknown>)(...a),
       on: () => undefined,
     }) as unknown as pg.Pool;
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("AGT-23 pages continue and bad input is rejected", async () => {
     const ws = await newWorkspace();

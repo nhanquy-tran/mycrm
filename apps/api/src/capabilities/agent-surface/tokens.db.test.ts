@@ -1,36 +1,23 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type { AgentTokenView } from "@mycrm/shared";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withAppRole, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Role = "admin" | "member" | "viewer";
 type Page = { tokens: AgentTokenView[]; next: string | null };
 
-describe.skipIf(!enabled)("agent tokens (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("agent tokens (database)", () => {
+  const { pool, newWorkspace, addMember } = useDatabase({ workspaceName: "Agent tokens" });
 
   const addUser = async (ws: string, role: Role) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
-  };
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Agent tokens')", [ws]);
-    return ws;
   };
 
   const appWith = (tokenPool: pg.Pool = pool) =>
@@ -88,18 +75,6 @@ describe.skipIf(!enabled)("agent tokens (database)", () => {
      values ($1, $2, 'n', array['read'], $3, 'mcrm_at_aaaa', now() + interval '1 day')`,
     [ws, user, randomUUID()],
   ];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("AGT-01 a created token is returned once and stored hashed", async () => {
     const ws = await newWorkspace();

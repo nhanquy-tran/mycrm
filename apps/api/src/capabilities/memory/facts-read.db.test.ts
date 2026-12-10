@@ -1,31 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { removeQuotesForSources } from "../evidence";
 import { withWorkspace } from "../workspaces";
 import { listFactsPage, MemoryError } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
+describe.skipIf(!databaseEnabled)("memory facts read (database)", () => {
+  const { pool, newWorkspace, seedContact } = useDatabase({ workspaceName: "Facts read" });
 
-describe.skipIf(!enabled)("memory facts read (database)", () => {
-  let pool: pg.Pool;
-
-  beforeAll(() => {
-    pool = createPool(url as string);
-  });
-  afterAll(async () => {
-    await pool?.end();
-  });
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    await pool.query("insert into workspaces (id, name) values ($1, 'Facts read')", [ws]);
-    return ws;
-  };
-  const contact = async (ws: string) =>
-    String((await pool.query("insert into contacts (workspace_id, first_name) values ($1, 'Ada') returning id", [ws])).rows[0].id);
+  const contact = (ws: string) => seedContact(ws, { first_name: "Ada" });
   const evidence = async (ws: string, recordId: string) =>
     String(
       (

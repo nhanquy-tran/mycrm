@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
 import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NotAdmittedError } from "../records";
 import { pgCaptureStore } from "./index";
 
 const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -19,16 +19,8 @@ class TransientError extends Error {}
 
 const isPermanent = (err: unknown) => err instanceof InvalidAddressError;
 
-describe.skipIf(!enabled)("capture resolve on release (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Resolve')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("capture resolve on release (database)", () => {
+  const { pool, newWorkspace } = useDatabase({ workspaceName: "Resolve" });
 
   type Seed = { status?: string; kind?: string | null; ageMinutes?: number; sender?: string };
 
@@ -100,17 +92,6 @@ describe.skipIf(!enabled)("capture resolve on release (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("CAP-50 another workspace and no workspace cannot see or change resolution state", async () => {
     const a = await newWorkspace();
@@ -302,7 +283,7 @@ describe.skipIf(!enabled)("capture resolve on release (database)", () => {
   });
 });
 
-describe.skipIf(!enabled)("capture extraction_skipped migration (database)", () => {
+describe.skipIf(!databaseEnabled)("capture extraction_skipped migration (database)", () => {
   // the new migration is applied by hand on top of a scratch database migrated to the number before it
   const scratch = `mycrm_skipped_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
   const migrationsDir = fileURLToPath(new URL("../../../../../packages/db/migrations", import.meta.url));

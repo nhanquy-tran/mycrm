@@ -1,34 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Role = "admin" | "member" | "viewer";
 type Member = { user: string; cookie: string };
 
-describe.skipIf(!enabled)("transcript delete (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("transcript delete (database)", () => {
+  const { pool, newWorkspace, addMember } = useDatabase({ workspaceName: "Transcript delete" });
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Transcript delete')", [ws]);
-    return ws;
-  };
   const newMember = async (ws: string, role: Role = "member"): Promise<Member> => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -69,18 +54,6 @@ describe.skipIf(!enabled)("transcript delete (database)", () => {
   });
   const remove = (a: ReturnType<typeof createApp>, who: Member | null, id: string) =>
     a.request(`/transcripts/${id}`, { method: "DELETE", headers: who ? { cookie: who.cookie } : {} });
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("MTG-20 uploader and admin delete, other members cannot", async () => {
     const ws = await newWorkspace();

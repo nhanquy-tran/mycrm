@@ -1,25 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { createCaptureRouter, listHeldWorkspaces, pgCaptureStore, runReleaseTick } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 type Mode = "business" | "by-subject" | "provider_error";
 
-describe.skipIf(!enabled)("capture release worker (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("capture release worker (database)", () => {
+  const { pool, newWorkspace: createWorkspace } = useDatabase({ workspaceName: "Release" });
   const workspaces: string[] = [];
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
+    const ws = await createWorkspace();
     workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Release')", [ws]);
     return ws;
   };
 
@@ -90,17 +85,6 @@ describe.skipIf(!enabled)("capture release worker (database)", () => {
       processHeldItem: (ws: string, id: string) => (mine.includes(ws) ? real.processHeldItem(ws, id) : Promise.resolve()),
     };
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("CAP-60 only workspaces with unclassified held items are returned as ids", async () => {
     const [a, b, c, d] = [await newWorkspace(), await newWorkspace(), await newWorkspace(), await newWorkspace()];

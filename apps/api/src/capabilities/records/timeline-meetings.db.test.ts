@@ -1,31 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import type { TimelineEntryView } from "@mycrm/shared";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Meeting = Extract<TimelineEntryView, { kind: "meeting" }>;
 
-describe.skipIf(!enabled)("record timeline meetings (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("record timeline meetings (database)", () => {
+  const db = useDatabase({ workspaceName: "Timeline meetings" });
+  const { pool } = db;
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Timeline meetings')", [ws]);
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const ws = await db.newWorkspace();
+    const user = await db.addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { ws, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -38,16 +29,8 @@ describe.skipIf(!enabled)("record timeline meetings (database)", () => {
     return body.entries.filter((e): e is Meeting => e.kind === "meeting");
   };
 
-  const seedContact = async (ws: string, email: string, companyId: string | null = null) =>
-    String(
-      (
-        await pool.query("insert into contacts (workspace_id, first_name, email, company_id) values ($1, 'Ann', $2, $3) returning id", [
-          ws,
-          email,
-          companyId,
-        ])
-      ).rows[0].id,
-    );
+  const seedContact = (ws: string, email: string, companyId: string | null = null) =>
+    db.seedContact(ws, { first_name: "Ann", email, company_id: companyId });
 
   const seedEvent = (
     ws: string,
@@ -71,18 +54,6 @@ describe.skipIf(!enabled)("record timeline meetings (database)", () => {
       ],
     );
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("REC-71 a contact timeline shows meetings with that attendee", async () => {
     const { ws, cookie } = await newWorkspace();
