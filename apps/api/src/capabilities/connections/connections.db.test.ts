@@ -171,6 +171,11 @@ describe.skipIf(!enabled)("mailbox connections (database)", () => {
       );
 
     await store.upsert(who, row("a@x.test"), purge);
+    await pool.query(
+      `insert into capture_items (workspace_id, source_id, sender, subject, status, kind, released_at)
+       values ($1, 'a@x.test:m1', 'ann@x.test', 'Done', 'released', 'business', now())`,
+      [ws],
+    );
     await seedQuote("value-a", "a@x.test:m1", "quote from a");
     await store.upsert(who, row("c@x.test"), purge);
     await seedQuote("value-c", "c@x.test:m1", "quote from c");
