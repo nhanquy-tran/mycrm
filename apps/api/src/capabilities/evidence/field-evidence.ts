@@ -8,6 +8,7 @@ export type FieldEvidence = {
   quoteRemoved: boolean;
   model: string;
   confidence: number;
+  startSeconds: number | null;
   at: string;
 };
 
@@ -19,6 +20,7 @@ type Row = {
   quote: string | null;
   model: string;
   confidence: string;
+  start_seconds: number | null;
   created_at: Date;
 };
 
@@ -30,7 +32,7 @@ export async function listFieldEvidence(
   fields: readonly string[],
 ): Promise<Record<string, FieldEvidence | null>> {
   const { rows } = await client.query<Row>(
-    `select distinct on (field) field, value, source_type, source_id, quote, model, confidence, created_at
+    `select distinct on (field) field, value, source_type, source_id, quote, model, confidence, start_seconds, created_at
        from field_values
       where record_table = $1 and record_id = $2 and field = any($3::text[])
       order by field, created_at desc, id desc`,
@@ -46,6 +48,7 @@ export async function listFieldEvidence(
       quoteRemoved: r.quote === null,
       model: r.model,
       confidence: Number(r.confidence),
+      startSeconds: r.start_seconds,
       at: r.created_at.toISOString(),
     };
   }

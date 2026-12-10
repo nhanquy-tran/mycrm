@@ -24,7 +24,12 @@ export type EvidenceInput = {
   startSeconds?: number;
 };
 
-export type EvidenceView =Omit<EvidenceInput, "quote"> & { id: string; createdAt: string; quote: string | null };
+export type EvidenceView = Omit<EvidenceInput, "quote" | "startSeconds"> & {
+  id: string;
+  createdAt: string;
+  quote: string | null;
+  startSeconds?: number | null;
+};
 
 export type PersonEditInput = { recordTable: string; recordId: string; field: string; value: string | null };
 
@@ -92,10 +97,11 @@ type Row = {
   task: string;
   confidence: string;
   created_at: Date;
+  start_seconds?: number | null;
 };
 
 const COLUMNS =
-  "id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence, created_at";
+  "id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence, created_at, start_seconds";
 
 const toView = (r: Row): EvidenceView => ({
   id: r.id,
@@ -110,6 +116,7 @@ const toView = (r: Row): EvidenceView => ({
   task: r.task,
   confidence: Number(r.confidence),
   createdAt: r.created_at.toISOString(),
+  startSeconds: r.start_seconds ?? null,
 });
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -226,8 +233,8 @@ async function readWinner(client: Queryable, query: Query): Promise<WinningValue
 
 async function insertEvidence(client: Queryable, input: EvidenceInput): Promise<EvidenceView> {
   const r = await client.query<Row>(
-    `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
-     values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence, start_seconds)
+     values (nullif(current_setting('app.workspace_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      returning ${COLUMNS}`,
     [
       input.recordTable,
@@ -240,6 +247,7 @@ async function insertEvidence(client: Queryable, input: EvidenceInput): Promise<
       input.model,
       input.task,
       input.confidence,
+      input.startSeconds ?? null,
     ],
   );
   const row = r.rows[0];

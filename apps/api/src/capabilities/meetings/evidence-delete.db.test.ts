@@ -14,6 +14,7 @@ interface Tx {
   owner: Q;
   app: Q;
   appCode: (sql: string, params?: unknown[]) => Promise<string | undefined>;
+  ownerCode: (sql: string, params?: unknown[]) => Promise<string | undefined>;
 }
 
 const SECRET = "secret quote text";
@@ -59,7 +60,18 @@ describe.skipIf(!enabled)("transcript quotes are deleted with the transcript (da
           return (e as { code?: string }).code;
         }
       };
-      await fn({ ws, actor, owner, app, appCode });
+      const ownerCode = async (sql: string, params: unknown[] = []) => {
+        await c.query("savepoint o");
+        try {
+          await owner(sql, params);
+          await c.query("release savepoint o");
+          return undefined;
+        } catch (e) {
+          await c.query("rollback to savepoint o");
+          return (e as { code?: string }).code;
+        }
+      };
+      await fn({ ws, actor, owner, app, appCode, ownerCode });
     } finally {
       await c.query("rollback").catch(() => undefined);
       c.release();
@@ -213,14 +225,7 @@ describe.skipIf(!enabled)("transcript quotes are deleted with the transcript (da
       const audits = await t.owner("select * from audit_events where workspace_id = $1 and table_name = 'proposals'", [t.ws]);
       expect(JSON.stringify(audits)).not.toContain("alpha budget secret");
 
-      await t.owner("savepoint o");
-      let code: string | undefined;
-      try {
-        await t.owner(`update proposals set payload = '{"kind":"memory.facts","facts":[]}'::jsonb where id = $1`, [approved]);
-      } catch (e) {
-        code = (e as { code?: string }).code;
-        await t.owner("rollback to savepoint o");
-      }
+      const code = await t.ownerCode(`update proposals set payload = '{"kind":"memory.facts","facts":[]}'::jsonb where id = $1`, [approved]);
       expect(code).toBe("23514");
     });
   });
