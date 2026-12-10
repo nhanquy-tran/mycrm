@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { runHubspotSyncTick } from "./index";
-import { connect, hsId, item, json, linkCount, linkOf, linkRecord, newStub, searches, stateOf, syncDeps, T0, TYPES } from "./hubspot-kit.test";
+import { connect, holdSweepLockPerTest, hsId, item, json, linkCount, linkOf, linkRecord, newStub, searches, stateOf, syncDeps, T0, TYPES } from "./hubspot-kit.test";
 import { enabled, useImportDb } from "./import-kit.test";
 
 describe.skipIf(!enabled)("hubspot sync (stub HubSpot, real database)", () => {
   const kit = useImportDb();
-  const sweep = <T>(run: () => Promise<T>) => kit.withSweepLock(run);
+  holdSweepLockPerTest(kit);
+  const sweep = <T>(run: () => Promise<T>) => run();
 
   it("IMP-68 changed contacts are created and linked, bounded by pages", async () => {
     const { ws, admin } = await kit.newWorkspace();

@@ -1,10 +1,26 @@
-import { randomBytes } from "node:crypto";
 import { encryptSecret } from "@mycrm/shared/secrets";
 import type pg from "pg";
+import { afterEach, beforeEach } from "vitest";
 import type { ImportDb } from "./import-kit.test";
 import type { HubspotSyncDeps } from "./hubspot-sync";
 
-export const KEY = randomBytes(32);
+// one fixed key for every test file: the sync tick reads all workspaces of the shared database, so a file with its own key would flip the other file's connections to "error"
+export const KEY = Buffer.alloc(32, 7);
+// the sync tick reads every workspace of the shared database, so a test holds the global sweep lock from its first line to its last: another file's tick never sees its live workspaces
+export function holdSweepLockPerTest(kit: ImportDb): void {
+  let held: pg.PoolClient | undefined;
+  beforeEach(async () => {
+    held = await kit.pool().connect();
+    await held.query("select pg_advisory_lock(hashtext('mycrm-global-sweep'))");
+  });
+  afterEach(async () => {
+    if (!held) return;
+    await held.query("select pg_advisory_unlock(hashtext('mycrm-global-sweep'))").catch(() => undefined);
+    held.release();
+    held = undefined;
+  });
+}
+
 export type ObjType = "contacts" | "companies" | "deals";
 export const TYPES: ObjType[] = ["contacts", "companies", "deals"];
 
