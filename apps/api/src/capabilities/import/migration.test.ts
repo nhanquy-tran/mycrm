@@ -20,7 +20,7 @@ describe.skipIf(!enabled)("import tables migration", () => {
         expect(r.rows[0].ok, `${table} ${privilege}`).toBe(expected);
       }
       const policies = await pool.query("select cmd from pg_policies where tablename = $1 and 'mycrm_app' = any(roles)", [table]);
-      expect((policies.rows as { cmd: string }[]).map((p) => p.cmd).sort(), table).toEqual(["DELETE", "INSERT", "SELECT"]);
+      expect((policies.rows as { cmd: string }[]).map((p) => p.cmd).sort(), table).toEqual(["DELETE", "INSERT", "SELECT", "UPDATE"]);
     }
     expect((await checkAuditCoverage(pool)).filter((m) => /import_(batches|rows)/.test(m))).toEqual([]);
 

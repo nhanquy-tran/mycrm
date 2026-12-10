@@ -27,8 +27,12 @@ function poolWithRole(role: string): pg.Pool {
   return { connect: async () => client } as unknown as pg.Pool;
 }
 
-const build = (role: string, store: AuditStore) =>
-  createApp({ dbReady: async () => true, workspaces: { pool: poolWithRole(role), session: config }, audit: { store } });
+const build = (role: string, store: Pick<AuditStore, "list">) =>
+  createApp({
+    dbReady: async () => true,
+    workspaces: { pool: poolWithRole(role), session: config },
+    audit: { store: { exportBatch: async () => [], ...store } },
+  });
 
 const get = (app: ReturnType<typeof build>, path: string) => app.request(path, { headers: { cookie: cookie() } });
 
