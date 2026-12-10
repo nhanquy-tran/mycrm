@@ -49,6 +49,7 @@ describe("proposals client", () => {
       .mockRejectedValueOnce(new Error("offline"));
     const api = createProposalsApi(fetchFn);
     expect(await api.list({ cursor: "c1", limit: 50 })).toEqual({ kind: "ok", rows, next: "c2" });
+    expect(await api.list()).toEqual({ kind: "error" });
     expect(await api.list()).toEqual({ kind: "ok", rows: [row("n", null)], next: null });
     // blank, number, missing and network: CAP-93 accepts only a non-blank string or null
     expect(await api.list()).toEqual({ kind: "error" });

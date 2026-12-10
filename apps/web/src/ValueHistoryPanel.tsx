@@ -84,7 +84,8 @@ export function ValueHistoryPanel({ api, table, id, field, label }: ValueHistory
                   <span>Edited by a person</span>
                 )}{" "}
                 · <time dateTime={e.createdAt}>{new Date(e.createdAt).toLocaleString()}</time>
-                {e.kind === "ai" && <blockquote>{e.quote}</blockquote>}
+                {e.kind === "ai" &&
+                  (e.quote === null ? <p className="muted">Source removed</p> : <blockquote>{e.quote}</blockquote>)}
               </td>
             </tr>
           ))}
