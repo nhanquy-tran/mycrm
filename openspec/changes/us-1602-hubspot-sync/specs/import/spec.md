@@ -46,12 +46,12 @@ The sync SHALL set `archived_at` on the link of a record HubSpot reports as arch
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-72 A failed page keeps the cursor and a bad record never loops
-A page whose fetch or write fails SHALL leave the cursor and that page's writes unchanged; a record that cannot be written SHALL be skipped with a code, counted in `skipped`, and passed by the cursor.
+A page whose fetch or write fails, including any database error, SHALL leave the cursor and that page's writes unchanged and set `last_error`; only a record failing deterministic validation (no name or email, a deal without a name) SHALL be skipped with a code, counted in `skipped`, and passed by the cursor.
 
 #### Scenario: IMP-72 a database failure rolls the page back and a bad record is skipped
-- **GIVEN** a page of 3 contacts where the second has no first name, last name or email, and a second page whose write fails
+- **GIVEN** a page of 3 contacts where the second has no first name, last name or email, and a second page whose write raises a database error (injected lock timeout) on one valid record
 - **WHEN** the tick runs and then runs again with the failure removed
-- **THEN** the first page commits two contacts with `skipped` 1 and the cursor past it, the failed page left no rows and no cursor move, and the next tick writes it once
+- **THEN** the first page commits two contacts with `skipped` 1 and the cursor past it; the failed page left no rows, no skip count and no cursor move, with `last_error` set; the next tick writes all its valid records once
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-73 HubSpot rate limits are backed off, then the tick stops
@@ -82,12 +82,12 @@ Sync rows and synced records SHALL belong to the connection's workspace only; wi
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-76 The cursor advances over equal timestamps and replays are idempotent
-The sync SHALL order and filter by `(hs_lastmodifieddate, hs_object_id)`, and writes SHALL use the unique link key so a replayed page creates no second record.
+The sync SHALL order and filter by the object's modified property and `hs_object_id`, and writes SHALL use the unique link key and a per-workspace, per-type lock on the state row so a replayed page or a concurrent tick creates no second record.
 
 #### Scenario: IMP-76 a page of equal timestamps advances and a replay is idempotent
 - **GIVEN** 150 contacts with the same modified time, and a tick interrupted after page one
-- **WHEN** ticks run until nothing is left, and page one is replayed
-- **THEN** exactly 150 contacts and links exist, the cursor holds the last id, and the replay changed no row
+- **WHEN** ticks run until nothing is left, page one is replayed, and then two ticks run concurrently on 100 new contacts
+- **THEN** exactly 250 contacts and links exist with no unlinked record, the cursor holds the last id, and the replay changed no row
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-77 Missing HubSpot properties are handled
@@ -100,10 +100,10 @@ The sync SHALL treat absent, null or empty properties as missing, create a conta
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-78 One failing workspace does not stop the others, and refusal holds the page
-`runHubspotSyncTick` SHALL sync each active workspace independently, and a refused admission SHALL leave the cursor unchanged with reason `not_admitted`.
+`runHubspotSyncTick` SHALL find active workspaces through `list_hubspot_sync_workspaces()` (owned by `connections`, active connections only, no ciphertext) and sync each independently; a page needing `record_create` or `internal_write` that is not admitted (`suggest` or `off`) SHALL be held with the cursor unchanged and reason `not_admitted`.
 
 #### Scenario: IMP-78 a failing workspace and a refused page
-- **GIVEN** two workspaces, the first failing with a 503 from HubSpot and the second healthy, and a third whose admission is refused
+- **GIVEN** as `mycrm_app` with no workspace set, two workspaces with active connections (the list function returns exactly those two ids and no `error` one), the first failing with a 503 from HubSpot and the second healthy, and a third whose `record_create` level is `suggest`
 - **WHEN** the tick runs
 - **THEN** the second syncs, the first has `last_error = 'hubspot_unavailable'` and an unchanged cursor, and the third wrote nothing, kept its cursor and recorded `not_admitted`
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
