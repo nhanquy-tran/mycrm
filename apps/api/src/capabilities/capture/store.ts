@@ -19,7 +19,8 @@ export type CaptureStore = {
   resolvePendingItems(workspaceId: string, limit: number): Promise<void>;
 };
 
-export type ItemResolver = (workspaceId: string, itemId: string) => Promise<void | { extractionSkipped: string }>;
+// eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- resolvers that return nothing stay valid (CAP-59)
+export type ItemResolver =(workspaceId: string, itemId: string) => Promise<void | { extractionSkipped: string }>;
 
 export type CaptureStoreOptions = {
   resolver?: ItemResolver;
@@ -51,7 +52,12 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, options: CaptureStor
   const { resolver, isPermanent = () => false, isHeld = () => false } = options;
   const backoffMs = options.backoffMs ?? DEFAULT_BACKOFF_MS;
 
-  const setOutcome = (workspaceId: string, id: string, state: "pending" | "resolved" | "failed", error: string | null) =>
+  const setOutcome = (
+    workspaceId: string,
+    id: string,
+    state: "pending" | "resolved" | "failed" | "extraction_skipped",
+    error: string | null,
+  ) =>
     withWorkspace(
       pool,
       workspaceId,
@@ -85,7 +91,10 @@ export function pgCaptureStore(pool: pg.Pool, ai: AiRouter, options: CaptureStor
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        await resolver(workspaceId, claimed.id);
+        const result = await resolver(workspaceId, claimed.id);
+        if (result && result.extractionSkipped) {
+          return await setOutcome(workspaceId, claimed.id, "extraction_skipped", result.extractionSkipped);
+        }
         return await setOutcome(workspaceId, claimed.id, "resolved", null);
       } catch (err) {
         if (isPermanent(err)) return setOutcome(workspaceId, claimed.id, "failed", errorName(err));

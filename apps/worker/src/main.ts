@@ -10,6 +10,7 @@ import { runPlaybookReviewTick } from "@mycrm/api/memory";
 import { runBackfillTick } from "@mycrm/api/onboarding";
 import { existingContactEmails, runDealProposeTick, runStageProposeTick } from "@mycrm/api/records";
 import { loadWorkerConfig } from "./config";
+import { extractBackfillJob } from "./jobs";
 import { createTick } from "./tick";
 import type { Job } from "./worker";
 
@@ -36,8 +37,10 @@ const releaseStore = pgCaptureStore(
   pool,
   ai,
   {
-    resolver: async (workspaceId, itemId) =>
-      void (await resolveReleasedItem(pool, { workspaceId, itemId }, { ai, report: (line) => console.warn(line) })),
+    resolver: async (workspaceId, itemId) => {
+      const r = await resolveReleasedItem(pool, { workspaceId, itemId }, { ai, report: (line) => console.warn(line) });
+      return r.extractionSkipped ? { extractionSkipped: r.extractionSkipped } : undefined;
+    },
     isPermanent: (err) =>
       err instanceof InvalidAddressError || err instanceof ItemNotFoundError || err instanceof ItemNotReleasedError,
     isHeld: (err) => err instanceof NotAdmittedError,
@@ -45,6 +48,7 @@ const releaseStore = pgCaptureStore(
 );
 jobs.push({ name: "capture-release", run: () => runReleaseTick({ pool, store: releaseStore }) });
 jobs.push({ name: "capture-resolve", run: () => runResolveTick({ pool, store: releaseStore }) });
+jobs.push(extractBackfillJob({ pool, ai, report: (line) => console.warn(line) }));
 jobs.push({ name: "deal-propose", run: () => runDealProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
 jobs.push({ name: "stage-propose", run: () => runStageProposeTick({ pool, ai, report: (line) => console.warn(line) }) });
 jobs.push({ name: "meeting-summarise", run: () => runSummariseTick({ pool, ai, report: (line) => console.warn(line) }) });

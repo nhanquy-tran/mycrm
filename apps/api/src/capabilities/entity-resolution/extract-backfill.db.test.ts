@@ -74,12 +74,15 @@ describe.skipIf(!enabled)("extraction backfill (database)", () => {
     (await rows("select resolve_state, resolve_error, resolve_claimed_at from capture_items where id = $1", [id]))[0];
   const factCount = (ws: string) => kit.count("facts", ws);
 
-  const makeAi = (decide: Decide) => {
+  // The tick sweeps every workspace, so items left by earlier tests are called too.
+  // With `only`, other workspaces are answered but not counted.
+  const makeAi = (decide: Decide, only?: string) => {
     const calls: Call[] = [];
     const ai: AiRouter = {
       run: async <O>(_task: unknown, input: unknown, ctx: { workspaceId: string }) => {
         const snippet = String((input as { snippet?: string }).snippet ?? "");
         const call = { workspaceId: ctx.workspaceId, tag: /item-\d+-[0-9a-f]{8}|msg-tag-\S+/.exec(snippet)?.[0] ?? snippet };
+        if (only && ctx.workspaceId !== only) return success(call.tag) as AiResult<O>;
         calls.push(call);
         return (await decide(call, calls.length)) as AiResult<O>;
       },
@@ -135,7 +138,7 @@ describe.skipIf(!enabled)("extraction backfill (database)", () => {
     const ws = await newTarget();
     const items = [];
     for (let i = 0; i < 5; i++) items.push(await seed(ws, { ageHours: 100 - i }));
-    const first = makeAi((c, n) => (n === 1 ? success(c.tag) : refuse("cap_reached")));
+    const first = makeAi((c, n) => (n === 1 ? success(c.tag) : refuse("cap_reached")), ws);
 
     await tick(first.ai);
 
@@ -145,7 +148,7 @@ describe.skipIf(!enabled)("extraction backfill (database)", () => {
       expect(await stateOf(item.id)).toMatchObject({ resolve_state: "extraction_skipped", resolve_claimed_at: null });
     }
 
-    const reopened = makeAi((c) => success(c.tag));
+    const reopened = makeAi((c) => success(c.tag), ws);
     await tick(reopened.ai);
 
     expect(reopened.calls.map((c) => c.tag)).toEqual(items.slice(1).map((i) => i.tag));
@@ -157,7 +160,7 @@ describe.skipIf(!enabled)("extraction backfill (database)", () => {
     const old = await seed(ws, { ageHours: 31 * 24 }); // 31 days = 744 hours, past the 30 day limit
     const recent = [];
     for (let i = 0; i < 20; i++) recent.push(await seed(ws, { ageHours: 50 - i }));
-    const { ai, calls } = makeAi((c) => success(c.tag));
+    const { ai, calls } = makeAi((c) => success(c.tag), ws);
 
     await tick(ai);
 
