@@ -73,9 +73,10 @@ export function meetingRoutes(pool: pg.Pool, deps: MeetingDeps = {}): Hono<AppEn
     const limit = intParam(c.req.query("limit"), 50, 1, 100);
     const raw = c.req.query("cursor");
     const cursor = raw === undefined ? null : parseCursor(raw);
-    if (limit === null || (raw !== undefined && !cursor)) return invalid(c);
+    const dealId = c.req.query("dealId") ?? null;
+    if (limit === null || (raw !== undefined && !cursor) || (dealId !== null && !isUuid(dealId))) return invalid(c);
     try {
-      return c.json(await listTranscripts(pool, scopeOf(c), { limit, cursor }));
+      return c.json(await listTranscripts(pool, scopeOf(c), { limit, cursor, dealId }));
     } catch {
       return unavailable(c);
     }

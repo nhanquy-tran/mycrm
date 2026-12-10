@@ -49,12 +49,14 @@ export function WorkspaceHeader({
         <a href="/contacts">Contacts</a>
         <a href="/companies">Companies</a>
         <a href="/deals">Deals</a>
+        <a href="/meetings">Meetings</a>
         <a href="/pipeline">Pipeline</a>
         <a href="/tasks">Tasks</a>
         <a href="/views">Views</a>
         <a href="/settings/connections">Connections</a>
         {canReview && <a href="/settings/agent-tokens">Agent tokens</a>}
         <a href="/settings/autonomy">Autonomy</a>
+        {canReview && <a href="/settings/plan">Plan</a>}
         {canReview && <a href="/inbox">{inboxLabel}</a>}
         {(me.role === "admin" || me.role === "member") && <a href="/exclusions">Exclusions</a>}
         <a href="/merge-suggestions">Merge suggestions</a>

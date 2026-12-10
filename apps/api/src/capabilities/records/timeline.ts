@@ -56,7 +56,30 @@ function decodeCursor(raw: string): TimelineCursor | null {
   return { at, kind: k, id };
 }
 
-export function mountTimeline(app: Hono<AppEnv>, sources: TimelineSources): void {
+export type EventSummaryLookup = (
+  workspaceId: string,
+  eventIds: string[],
+) => Promise<Map<string, { transcriptId: string; pointCount: number; points: { text: string; cites: number[] }[] }>>;
+
+const SUMMARY_POINTS = 3;
+
+async function addSummaries(entries: TimelineEntryView[], ws: string, lookup: EventSummaryLookup): Promise<TimelineEntryView[]> {
+  const ids = entries.filter((e) => e.kind === "meeting").map(sourceId);
+  if (ids.length === 0) return entries;
+  const found = await lookup(ws, ids);
+  return entries.map((e) => {
+    const s = e.kind === "meeting" ? found.get(sourceId(e)) : undefined;
+    if (e.kind !== "meeting" || !s) return e;
+    return {
+      ...e,
+      transcriptId: s.transcriptId,
+      pointCount: s.pointCount,
+      points: s.points.slice(0, SUMMARY_POINTS).map((p) => ({ text: p.text, cites: p.cites })),
+    };
+  });
+}
+
+export function mountTimeline(app: Hono<AppEnv>, sources: TimelineSources, summaries?: EventSummaryLookup): void {
   for (const kind of ["contacts", "companies", "deals"] as const) {
     app.get(`/records/${kind}/:id/timeline`, async (c) => {
       const id = c.req.param("id");
@@ -87,7 +110,9 @@ export function mountTimeline(app: Hono<AppEnv>, sources: TimelineSources): void
           sources.notes(ws, kind, id, before, limit + 1),
           sources.changes(ws, kind, id, before, limit + 1),
         ]);
-        const { entries, more } = mergeTimeline([mail, meetings, notes, changes], limit);
+        const merged = mergeTimeline([mail, meetings, notes, changes], limit);
+        const more = merged.more;
+        const entries = summaries ? await addSummaries(merged.entries, ws, summaries) : merged.entries;
         const last = entries[entries.length - 1];
         return c.json({ entries, next: more && last ? encodeCursor(keyOf(last)) : null });
       } catch {
