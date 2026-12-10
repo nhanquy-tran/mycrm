@@ -17,4 +17,4 @@
 | [0013](0013-transcripts.md) | Uploaded transcripts: workspace-only, untrusted text, quotes and summaries deleted with them | accepted |
 | [0014](0014-import-preview-retention.md) | Import preview rows are kept 24 hours, then purged | accepted |
 | [0015](0015-imported-values.md) | Imported values: source kind import, people win, undo data, 30-day retention | accepted |
-| [0016](0016-end-to-end-tests.md) | End-to-end tests: Playwright journeys against the Compose stack, seeded sign-in, no test backdoors | proposed |
+| [0016](0016-end-to-end-tests.md) | End-to-end tests: Playwright journeys against the Compose stack, seeded sign-in, no test backdoors | accepted |

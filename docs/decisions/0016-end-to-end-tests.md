@@ -1,6 +1,6 @@
 # ADR-0016: End-to-end tests with Playwright against the Compose stack
 
-Status: proposed (build log decision 22 deferred it until an ADR)
+Status: accepted (owner, 2026-12-10; build log decision 22 deferred it until an ADR)
 
 ## Context
 Web tests render pages against stubbed clients and API tests call routes in-process. CI's `stack-smoke` only starts Compose and reads `/api/readyz`. No user journey has run through the built web app, nginx, the API and Postgres together.
