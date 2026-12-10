@@ -50,12 +50,12 @@ The dry run answer and `GET /import/batches/:id` SHALL return `{ id, object, sta
 - Test: `apps/api/src/capabilities/import/dry-run.db.test.ts`
 
 ### Requirement: IMP-18 Members and admins may dry-run, and the write is admitted
-The routes SHALL answer 401 without a session and 403 `forbidden` to a viewer, SHALL allow a member or an admin, and the dry run SHALL call the admission function for the person with action class `internal_write` before storing, answering 403 `not_admitted` and storing nothing when it does not run.
+The routes SHALL answer 401 without a session and 403 `forbidden` to a viewer, SHALL allow a member or an admin, and the dry run SHALL call the admission function for the person with action class `internal_write` before storing, answering 403 `not_admitted` and storing nothing when it does not run. For a person `admit` runs every class their role allows except `external_send` (autonomy levels govern AI and agent actions), so this refusal is a fail-closed guard that no person's request reaches today, and the scenario does not exercise it.
 
-#### Scenario: IMP-18 no session, viewer, member, admin and a refused admission
-- **GIVEN** workspace A with a viewer, a member and an admin, and the `internal_write` autonomy level set to `off`
-- **WHEN** a request is made with no session, then as the viewer, then as the member (level `off`), then with the level restored as the member and as the admin
-- **THEN** the answers are 401, 403 `forbidden`, 403 `not_admitted` with no batch stored, 201 and 201
+#### Scenario: IMP-18 no session, viewer, member and admin
+- **GIVEN** workspace A with a viewer, a member and an admin
+- **WHEN** a request is made with no session, then as the viewer, then as the member and as the admin
+- **THEN** the answers are 401, 403 `forbidden` with no batch stored, 201 and 201
 - Test: `apps/api/src/capabilities/import/routes.test.ts`
 
 ### Requirement: IMP-19 Bad requests are refused with a specific status and store nothing
