@@ -64,7 +64,8 @@ import { PlanPage } from "./PlanPage";
 import { createPlanApi, type PlanApi } from "./planApi";
 import { createImportApi, type ImportApi } from "./importApi";
 import { ImportPage } from "./ImportPage";
-import type { HubspotApi } from "./hubspotApi";
+import { createHubspotApi, type HubspotApi } from "./hubspotApi";
+import { HubspotPage } from "./HubspotPage";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -119,6 +120,7 @@ const defaultPlaybook = createPlaybookApi();
 const defaultMeetings = createMeetingsApi();
 const defaultPlan = createPlanApi();
 const defaultImport = createImportApi();
+const defaultHubspot = createHubspotApi();
 const defaultNavigate =(path: string) => window.location.assign(path);
 
 function Shell({
@@ -209,6 +211,7 @@ export function Root({
   meetings = defaultMeetings,
   plan = defaultPlan,
   importApi = defaultImport,
+  hubspotApi = defaultHubspot,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -290,6 +293,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <ImportPage role={me.role} importApi={importApi} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/hubspot\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {(me) => <HubspotPage role={me.role} hubspotApi={hubspotApi} />}
       </Shell>
     );
   }

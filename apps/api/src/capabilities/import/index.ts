@@ -10,3 +10,4 @@ export { undoBatch, type UndoResult, type UndoneEntry, type KeptEntry } from "./
 export { previewImport, type BatchPreview, type PreviewInput } from "./preview";
 export { mapRows, type MappedRow, type RowError } from "./rows";
 export { clearOwnerMissing } from "./pause";
+export { readHubspotSyncStatus, type HubspotSyncStatusEntry } from "./hubspot-status";
