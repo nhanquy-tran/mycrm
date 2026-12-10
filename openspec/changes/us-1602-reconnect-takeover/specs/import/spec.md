@@ -38,21 +38,21 @@ A successful reconnect MUST set `last_error` to null on this workspace's `hubspo
 - Test: `apps/api/src/capabilities/import/hubspot-takeover.db.test.ts`
 
 ### Requirement: IMP-92 connections never writes the sync tables
-`connections` MUST clear the pause only by calling the injected `clearSyncPause` on the reconnect's own client; without it the reconnect SHALL still succeed.
+`connections` MUST clear the pause only by calling the required, injected `clearSyncPause` on the reconnect's own client.
 
 #### Scenario: IMP-92 the clear is injected and shares the transaction
-- **GIVEN** deps with a recording `clearSyncPause`, and deps without one
-- **WHEN** an admin reconnects with each
-- **THEN** the recorded call has the workspace id and the same client as the upsert, and the deps without it answer 200
+- **GIVEN** deps with a recording `clearSyncPause`
+- **WHEN** an admin reconnects
+- **THEN** the recorded call has the workspace id and the same client as the upsert
 - Test: `apps/api/src/capabilities/connections/hubspot-takeover.test.ts`
 
 ### Requirement: IMP-93 A failed clear rolls the reconnect back
-If clearing the pause fails, the reconnect MUST answer 503 `unavailable` and change nothing.
+If clearing the pause fails, or a lock wait exceeds `SET LOCAL lock_timeout = '5s'` set inside the reconnect transaction, the reconnect MUST answer 503 `unavailable` and change nothing.
 
 #### Scenario: IMP-93 clear failure keeps the old connection
-- **GIVEN** a connection by admin A with token one, and a `clearSyncPause` that throws
+- **GIVEN** a connection by admin A with token one, and a `clearSyncPause` that throws (or a state row locked by another transaction past the timeout)
 - **WHEN** admin B reconnects with token two
-- **THEN** the answer is 503 `unavailable`, `connected_by` is still A, the stored token still decrypts to token one, and the sync state is unchanged
+- **THEN** in both cases the answer is 503 `unavailable`, `connected_by` is still A, the stored token still decrypts to token one, and the sync state is unchanged
 - Test: `apps/api/src/capabilities/connections/hubspot-takeover.test.ts`
 
 ### Requirement: IMP-94 Every write of last_error sets updated_at
