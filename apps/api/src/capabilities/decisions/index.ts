@@ -5,6 +5,7 @@ export { listProposals, parseProposalQuery } from "./proposal-list";
 export type { ProposalPage, ProposalQuery, ProposalQueryResult } from "./proposal-list";
 export { rejectProposal } from "./reject";
 export { removeProposalQuotes } from "./remove-quotes";
+export { removeProposalPayloads, removeProposalSourceText } from "./remove-payloads";
 export type { RejectOutcome } from "./reject";
 export { decisionsRoutes } from "./routes";
 export { createProposal, registerHandler, StaleProposalError } from "./proposals";

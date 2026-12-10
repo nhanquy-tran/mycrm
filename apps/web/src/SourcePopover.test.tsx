@@ -124,6 +124,23 @@ describe("SourcePopover", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("CAP-90 a removed quote shows Source removed in the popover", async () => {
+    const removed = evidenceApi({ kind: "ok", value: evidence({ quote: null, quoteRemoved: true }) });
+    open(`/contacts/${ID1}`, removed);
+    fireEvent.click(await whyFor("Email"));
+    expect(await screen.findByText("Source removed")).toBeTruthy();
+    expect(screen.getByText(/m1/)).toBeTruthy();
+    expect(screen.getByText(/90%/)).toBeTruthy();
+    expect(document.querySelector("blockquote")).toBeNull();
+    cleanup();
+
+    const mismatch = evidenceApi({ kind: "ok", value: evidence({ value: "old@acme.test", quote: null, quoteRemoved: true }) });
+    open(`/contacts/${ID1}`, mismatch);
+    fireEvent.click(await whyFor("Email"));
+    expect(await screen.findByText("No AI source recorded for this value.")).toBeTruthy();
+    expect(screen.queryByText("Source removed")).toBeNull();
+  });
+
   it("EVD-54 a company detail has Why? beside name and domain", async () => {
     const ev = evidenceApi({ kind: "ok", value: evidence({ value: "acme.test", quote: "we are at acme.test" }) });
     open(`/companies/${ID1}`, ev);

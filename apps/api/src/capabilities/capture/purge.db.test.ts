@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { listSyncTargets } from "../connections";
-import { removeProposalQuotes } from "../decisions";
+import { removeProposalQuotes, removeProposalSourceText } from "../decisions";
 import { removeQuotesForSources } from "../evidence";
 import { captureSyncStore, mailboxDataImpact, purgeMailboxData, syncCalendar, syncGmail, type QuoteRemovers } from "./index";
 
@@ -14,7 +14,8 @@ const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const removers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalQuotes };
-const codeOf = (e: unknown) => (e as { code?: string } | null)?.code;
+const payloadRemovers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalSourceText };
+const codeOf =(e: unknown) => (e as { code?: string } | null)?.code;
 
 const PUBLIC_URL = "http://localhost:8090";
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL });
@@ -311,6 +312,66 @@ describe.skipIf(!enabled)("disconnect purge (database)", () => {
         expect(await q("select source_id from capture_items where workspace_id = $1")).toEqual([{ source_id: "a@x.test:m1" }]);
         expect(await q("select account_email from capture_sync_state where workspace_id = $1")).toHaveLength(2);
       });
+    }
+  });
+
+  const payloadProposal = (ws: string, sourceId: string, quote: string, key: string) =>
+    asOwner(
+      `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote, dedupe_key)
+       values ($1, 'internal_write', $2::jsonb, 'Update the contact', 'message', $3, 'evidence text', $4)`,
+      [ws, JSON.stringify({ kind: "memory.facts", facts: [{ predicate: "job title", object: "Buyer", quote }] }), sourceId, key],
+    );
+  const payloadRow = async (ws: string, key: string) =>
+    (await pool.query("select status, reject_reason, payload, payload::text as text from proposals where workspace_id = $1 and dedupe_key = $2", [ws, key]))
+      .rows[0];
+
+  it("CAP-82 purge and exclusion scrub the matching payloads", async () => {
+    const ws = await newWorkspace();
+    await mailItem(ws, "a@x.test:m1", "released");
+    await mailItem(ws, "b@x.test:m1", "released");
+    await payloadProposal(ws, "a@x.test:m1", "quote from a", "from-a");
+    await payloadProposal(ws, await itemId(ws, "a@x.test:m1"), "quote from a by uuid", "from-a-uuid");
+    await payloadProposal(ws, "b@x.test:m1", "quote from b", "from-b");
+
+    await withWorkspace(pool, ws, (c) => purgeMailboxData(c, ws, "a@x.test", payloadRemovers), { kind: "system", id: null });
+
+    for (const key of ["from-a", "from-a-uuid"]) {
+      const row = await payloadRow(ws, key);
+      expect(row.payload, key).toEqual({ kind: "memory.facts", sourceRemoved: true });
+      expect(row).toMatchObject({ status: "rejected", reject_reason: "source-removed" });
+      expect(row.text).not.toContain("quote from a");
+    }
+    const kept = await payloadRow(ws, "from-b");
+    expect(kept).toMatchObject({ status: "pending", reject_reason: null });
+    expect(kept.text).toContain("quote from b");
+  });
+
+  it("CAP-83 a function owner without bypassrls fails the purge and the exclusion", async () => {
+    const ws = await newWorkspace();
+    await mailItem(ws, "a@x.test:m1", "held");
+    await cursors(ws, "a@x.test");
+    const quote = `payload secret ${randomUUID()}`;
+    await payloadProposal(ws, "a@x.test:m1", quote, "secret");
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    try {
+      await withNonBypassOwner("decisions_remove_proposal_payloads", ws, async (c) => {
+        await c.query("savepoint purge_try");
+        const code = await purgeMailboxData(c, ws, "a@x.test", payloadRemovers).then(() => null, codeOf);
+        expect(code).toBe("42501");
+        await c.query("rollback to savepoint purge_try");
+        await c.query("reset role");
+        const q = (sql: string) => c.query(sql, [ws]).then((r) => r.rows);
+        const rows = await q("select status, payload::text as text from proposals where workspace_id = $1");
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ status: "pending" });
+        expect(rows[0].text).toContain(quote);
+        expect(await q("select source_id from capture_items where workspace_id = $1")).toEqual([{ source_id: "a@x.test:m1" }]);
+        expect(await q("select account_email from capture_sync_state where workspace_id = $1")).toHaveLength(2);
+      });
+      const logged = spies.flatMap((s) => s.mock.calls.flat()).map(String).join("\n");
+      expect(logged).not.toContain(quote);
+    } finally {
+      for (const s of spies) s.mockRestore();
     }
   });
 
