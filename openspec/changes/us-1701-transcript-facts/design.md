@@ -1,5 +1,5 @@
 ## Decisions
-- **Minute column.** `alter table field_values add column start_seconds integer check (start_seconds >= 0)`; existing rows stay null; no grant, policy or index change. The store's insert takes an optional start second (mail passes none); the value view and the history query select it, and the routes map it to `startSeconds`.
+- **Minute column.** `alter table field_values add column start_seconds integer check (start_seconds >= 0)`; existing rows stay null; no grant, policy or index change. A transcript segment's start is `double precision` (`0045_transcripts.sql:27`); the writer stores `floor(start_seconds)` so the popover minute matches the segment. The store's insert takes an optional start second (mail passes none); the value view and the history query select it, and the routes map it to `startSeconds`.
 - **Proposal quotes on transcript delete.** A new `security definer` function `decisions_remove_transcript_proposal_quotes()` (`-- owner: decisions`, `set search_path = ''`, `revoke all ... from public`, not executable by `mycrm_app`) runs as an `after delete` row trigger on `transcripts`, next to the unchanged `evidence_delete_for_source` (MTG-21). For `workspace_id = old.workspace_id and source_type = 'transcript' and source_id = old.id::text` it runs the two statements of the decisions function from #287: `evidence_quote = null, quote_removed_at = now()` where the quote is not null, and `status = 'rejected', decided_by = null, decided_at = now(), reject_reason = 'source-removed'` where `status = 'pending'`. Both are idempotent and set-based (no per-row loop, no 1000-row read).
 - **Guard.** `proposals_guard_transition` raises 23514 for any change of `evidence_quote` or `payload` (`0034_proposals.sql:50-57`). This change does not replace it: it relies on the version from #287, which allows exactly those two updates when `current_user <> 'mycrm_app'`; the definer function runs as its owner, so the transcript delete passes the guard. Any other change (for example `payload`, or a non-null quote) still raises 23514. #314 may replace the guard again; this change adds no guard of its own, so whichever version is newest applies.
 - **Fail closed.** The function first raises 42501 unless `rolsuper or rolbypassrls` holds for `current_user` in `pg_catalog.pg_roles` (as `evidence_delete_for_source`). Any error, including a 23514 from the guard, aborts the transcript delete: the transcript, its segments, its evidence and the proposal quotes stay, and the delete route answers its existing 503.
@@ -15,7 +15,7 @@
 
 ## Failure modes
 - Function owner without bypass (42501), a guard refusal (23514) or any database error: the transcript delete rolls back and the route answers 503; nothing is half removed.
-- No proposal cites the transcript: 0 rows, no error.
+- No proposal cites the transcript, or a workspace delete cascade already removed the proposals: 0 rows, no error.
 - Negative start second: the insert fails with 23514 and nothing is stored.
 
 ## Alternatives
@@ -25,10 +25,11 @@
 - The meetings delete route calling the decisions export in TypeScript: rejected, a trigger also covers workspace purges and every other delete path in the same transaction.
 
 ## ADR impact
-- Follows ADR-0004 (as amended by #287: a quote may be deleted with its source), ADR-0005 and ADR-0013. Extends ADR-0013 (quotes copied into proposals are deleted with the transcript); text in NOTES.md. No new ADR.
+- Follows ADR-0004 (as amended by #287: a quote may be deleted with its source), ADR-0005 and ADR-0013. Extends ADR-0013 (quotes copied into proposals are deleted with the transcript; `memory_facts` quotes follow in part b); text in NOTES.md. No new ADR.
 
 ## Access
 - Read: members and viewers read `startSeconds` through the evidence routes; RLS on `workspace_id`.
 - Write: `start_seconds` is set at insert only (`field_values` has no update grant); proposal quotes change only through the definer trigger function.
 - Filter: the function filters on `old.workspace_id`; other workspaces and other source types are untouched.
 - Volume: one set-based statement per update; no read of all proposals.
+- Access columns: `start_seconds` is set at insert only; `evidence_quote`, `quote_removed_at`, `status`, `decided_at` and `reject_reason` of a transcript proposal change only through the definer trigger function on transcript delete.

@@ -16,4 +16,5 @@ Facts taken from a meeting (#304) must show the quote and the minute in the why?
 ## Out of scope
 - The extraction itself: router task, `POST /transcripts/:id/facts`, admission, proposals and their approval handler (part b, separate issue).
 - Showing the minute in the web popover or linking to the meeting page.
-- Mail text in proposal payloads and memory fact quotes (#314).
+- Mail text in proposal payloads and mail quotes in `memory_facts` (#314, mail only).
+- Transcript quotes in `memory_facts`: no code writes them before part b, so part b ships a memory-owned definer trigger on `transcripts` delete (same 42501 check, set-based) that removes them, and tests that transcript proposal payloads hold no transcript text.
