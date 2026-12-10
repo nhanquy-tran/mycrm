@@ -20,6 +20,8 @@ With the token stored (#298), a worker tick can pull what changed in HubSpot so 
 - Migration `NNNN_hubspot_sync.sql`: `hubspot_sync_state` (cursor per object type) and `hubspot_links` (HubSpot id to record id: the source kind `hubspot`, and the deleted mark), both owner `import`; plus `list_hubspot_sync_workspaces()`, owner `connections`, so the tick can find active connections across workspaces.
 - `setHubspotConnectionStatus` in `connections`: pause (`error`) on an invalid or revoked token.
 
+A new HubSpot id that matches an existing mycrm contact by exact email, or company by exact name, is linked to it, and later syncs update that record's fields a person has not edited. #300 renders the sync state (`last_error`, `skipped`, `last_synced_at`) beside the connection.
+
 ## Out of scope
 
 Writing to HubSpot; associations (contact to company, deal to contact or company), deal stages, custom properties; a manual "sync now" and the web status page; removing records when HubSpot deletes them; full re-sync after a cursor reset.

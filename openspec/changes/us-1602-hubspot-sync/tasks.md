@@ -11,4 +11,5 @@
 - [ ] 3.1 `connections`: `listHubspotConnections` (via the list function), `setHubspotConnectionStatus`, exported in `index.ts`.
 - [ ] 3.2 `records`: `upsertSyncedRecords`, exported in `index.ts`.
 - [ ] 3.3 `import`: `fetchHubspotPage`, `syncHubspotWorkspace`, `runHubspotSyncTick`, exported in `index.ts`.
+- [ ] 3.3b one fixed-code log line per held or failed page (no property text).
 - [ ] 3.4 `apps/worker/src/main.ts`: add the `hubspot-sync` job.

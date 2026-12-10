@@ -13,7 +13,7 @@
 - **Listing workspaces.** `mycrm_app` under forced RLS cannot read `hubspot_connections` across workspaces, so this change's migration adds `list_hubspot_sync_workspaces()` (owner `connections`), shaped like `list_held_workspaces()`: security definer, `set search_path = ''`, revoked from public, granted to `mycrm_app`. It raises `42501` unless its owner has `rolsuper` or `rolbypassrls`, and returns only workspace ids of `active` connections, never ciphertext. `runHubspotSyncTick` calls it, then reads each connection under that workspace. It works only while the function owner bypasses RLS (hosting gate #30; noted in NOTES.md).
 
 ## Wiring
-Forms: None. The status page is #300; "needing attention" is the `error` status read by GET in #298.
+Forms: None. The status page is #300; "needing attention" is the `error` status read by GET in #298. #300 must also read `hubspot_sync_state` (`last_error`, `skipped`, `last_synced_at`, explicit columns under RLS) to show held or failed sync; this change adds no route. Each held or failed page also logs one fixed code (`not_admitted`, `hubspot_unavailable`, `db_failed`) with the workspace id and object type, never property text.
 Navigation: None.
 
 ## Data model
@@ -32,7 +32,7 @@ Access columns: `workspace_id` and `hubspot_id` are not updatable.
 
 ## Contracts
 
-Types stay local to `import`; `records` exports `upsertSyncedRecords` (it takes mapped items with their existing record id from `import`, which reads `hubspot_links`; it returns the created or linked record ids; `records` never reads `hubspot_links`), `connections` exports `listHubspotConnections` (through the list function) and `setHubspotConnectionStatus`, each through its `index.ts`. No shared type, device API or extension impact.
+Types stay local to `import`; `records` exports `upsertSyncedRecords` (it takes mapped items with the record id `import` already has from `hubspot_links`; for an item without one it does the exact `lower(email)` or `lower(name)` match through `records` and creates when none; it returns the created or linked record ids, and `import` inserts the links in the same transaction on the same client, so a record never exists without its link; `records` never reads `hubspot_links`), `connections` exports `listHubspotConnections` (through the list function) and `setHubspotConnectionStatus`, each through its `index.ts`. No shared type, device API or extension impact.
 
 ## Failure modes
 
@@ -44,4 +44,6 @@ A pg advisory lock instead of the state-row lock: rejected, the row is needed an
 
 ## ADR impact
 
-Follows ADR-0004 (people win), 0005 (record create and internal write are separate classes), 0009, 0010 and 0015 (imported values are not evidence). No new or changed ADR.
+Follows ADR-0004 (people win), 0005 (record create and internal write are separate classes), 0009, 0010 and 0015 (imported values are not evidence). No new ADR.
+
+Departure from ADR-0005 for the owner to approve at merge: a synced page is not one reviewable decision, so at `suggest` the page is held with no decision-inbox proposal (the held state shows in `hubspot_sync_state.last_error` and a fixed-code log line), and at the default `do_and_tell` the page is written with no inbox entry and no undo (records stay deletable by a person; HubSpot stays the source). At `off` the page is held the same way. ADR-0005 text is not edited here; NOTES.md lists the note to add.
