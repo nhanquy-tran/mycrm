@@ -19,6 +19,7 @@
     "check:ci": "npm run typecheck && npm run lint && vitest run --coverage",
     "build": "npm run build --workspaces --if-present",
     "db:migrate": "npm run migrate -w @mycrm/db",
+    "plan:set": "tsx apps/api/src/capabilities/plans/cli.ts",
     "trace": "node scripts/trace-report.mjs",
     "factory:core": "node -e \"require('fs').rmSync('.factory/core',{recursive:true,force:true})\" && git clone -q --depth 1 --branch v1 https://github.com/nhanquy-tran/ai-factory .factory/core && npm --prefix .factory/core ci --omit=dev --no-audit --no-fund --silent"
   },
