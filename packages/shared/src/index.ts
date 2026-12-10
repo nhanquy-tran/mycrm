@@ -64,6 +64,7 @@ export type FieldEvidenceView = {
   task: string;
   sourceType: "message" | "event" | "transcript" | "note";
   confidence: number;
+  startSeconds?: number | null;
   createdAt: string;
 };
 
@@ -78,6 +79,7 @@ export type HistoryEntry =
       model: string;
       task: string;
       confidence: number;
+      startSeconds?: number | null;
       createdAt: string;
     }
   | { id: string; kind: "person"; value: string | null; editedBy: string | null; createdAt: string };
