@@ -146,7 +146,11 @@ describe("hubspot reconnect takeover", () => {
       expect(((await res.json()) as { error: string }).error).toBe("unavailable");
       // the upsert ran in a transaction that was rolled back, never committed
       expect(finished(db.events, "rollback")).toBe(true);
-      expect(finished(db.events, "commit")).toBe(false);
+      // the session lookup commits its own transaction earlier; only a commit after the upsert would be the reconnect's
+      const statements = sqlOf(db.events).map((s) => s.sql.trim().toLowerCase());
+      const upsertAt = statements.findIndex((s) => /insert\s+into\s+hubspot_connections/.test(s));
+      expect(upsertAt).toBeGreaterThanOrEqual(0);
+      expect(statements.slice(upsertAt).includes("commit")).toBe(false);
     }
 
     // a wait for a locked sync-state row ends after 5 s, set for this transaction only, before the clear

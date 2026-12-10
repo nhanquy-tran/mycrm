@@ -8,6 +8,7 @@ import { createApp } from "./app";
 import type pg from "pg";
 import { recordRefusedSend } from "./capabilities/audit";
 import { followUpRoutes } from "./capabilities/briefs";
+import { clearOwnerMissing } from "./capabilities/import";
 import { listSentStyle, mailboxDataImpact, purgeMailboxData } from "./capabilities/capture";
 import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
@@ -52,6 +53,7 @@ const connections = {
   session,
   encryptionKey,
   google: { config: googleConfig, fetch: globalThis.fetch },
+  hubspot: { fetch: globalThis.fetch, clearSyncPause: clearOwnerMissing },
   purgeMailboxData: (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
     purgeMailboxData(client, workspaceId, accountEmail, { evidence: removeQuotesForSources, decisions: removeProposalSourceText }),
   mailboxDataImpact,
