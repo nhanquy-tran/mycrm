@@ -1,9 +1,12 @@
 ## Decisions
 - Order on PUT: role check, body check, HubSpot token check (unchanged), then one transaction: upsert the connection row (now including `connected_by = session user`, `connected_at = now()`), then `clearSyncPause(client, workspaceId)` on the same client. Commit only if both succeed. The body can never set `connected_by`.
-- `clearOwnerMissing(client, workspaceId)` runs `update hubspot_sync_state set last_error = null where workspace_id = $1 and last_error = 'owner_missing'` (the trigger sets `updated_at`). It is idempotent; zero rows is success. Other `last_error` values are left alone.
+- `clearOwnerMissing(client, workspaceId)` runs `update hubspot_sync_state set last_error = null where workspace_id = $1 and last_error = 'owner_missing'` (the trigger sets `updated_at`). A first connect has no state rows, so the clear is a no-op. It is idempotent; zero rows is success. Other `last_error` values are left alone.
 - `connections` must not import `import` (import already imports connections): the function is injected like `purgeMailboxData`. If `clearSyncPause` is absent in deps, the PUT still works.
 - Trigger `before update of last_error on hubspot_sync_state`: `new.updated_at := now()` when `new.last_error is distinct from old.last_error`. Writers that also set `updated_at` are unaffected.
 - The migration never edits the #298 or #299 migrations: it adds `grant update (connected_by, connected_at)` on `hubspot_connections` (column grants add up). `workspace_id` stays non-updatable.
+
+- Lock order: the PUT locks the connection row, then the state rows. The sync page transaction holds a state-row `for update` (#299), so the clear stays out of that transaction and the PUT sets `lock_timeout` (a timeout fails closed as 503).
+- The trigger function is `security invoker`, with `-- owner: import` on the line before it (import owns `hubspot_sync_state`).
 
 ## Wiring
 Forms: None. The connect form is #300; it calls the same PUT and sees the same answers.

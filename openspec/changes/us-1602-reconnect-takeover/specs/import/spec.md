@@ -1,12 +1,22 @@
+## MODIFIED Requirements
+
+### Requirement: IMP-65 Another workspace cannot see or change the connection
+`hubspot_connections` MUST be readable and writable only inside its own workspace, and a context with no workspace SHALL see no rows. Deleting the workspace MUST delete the row (cascade); deleting the user who connected it MUST keep the row with `connected_by` set to null. `connected_by` and `connected_at` are updatable only through the connect PUT (IMP-89, IMP-90).
+
+#### Scenario: IMP-65 isolation between workspaces
+- **GIVEN** a connection in workspace A
+- **WHEN** workspace B, and a session with no workspace set, select, update and delete as `mycrm_app`, and B inserts a row with A's workspace id
+- **THEN** B and the empty context see 0 rows and change 0 rows, the insert fails with `42501`, and the app role cannot update `workspace_id`
+
 ## ADDED Requirements
 
-### Requirement: IMP-89 Reconnecting hands the connection to the reconnecting admin
-A successful `PUT /connections/hubspot` on an existing connection SHALL set `connected_by` to the reconnecting admin and `connected_at` to the current time; the request body MUST NOT be able to set either.
+### Requirement: IMP-89 Connecting hands the connection to the connecting admin
+Every successful `PUT /connections/hubspot` (first connect or reconnect) SHALL set `connected_by` to the connecting admin and `connected_at` to the current time; the request body MUST NOT be able to set either. A first connect sets the same two columns, and the owner_missing clear that follows is then a no-op.
 
 #### Scenario: IMP-89 reconnect takes over
-- **GIVEN** a connection made by admin A, and admin B
-- **WHEN** B reconnects with `{ "token": "pat-na1-new", "connectedBy": "<A>" }`
-- **THEN** the answer is 200, `connected_by` is B, `connected_at` is later than before, and the token is the new one
+- **GIVEN** a connection made by admin A, a connection whose `connected_by` is null because its admin was deleted, a workspace with no connection yet, and admin B
+- **WHEN** B connects in each case with `{ "token": "pat-na1-new", "connectedBy": "<A>" }`
+- **THEN** each answer is 200, `connected_by` is B and `connected_at` is the current time (later than before where a row existed), the token is the new one, and in the first-connect case the clear changes no rows
 - Test: `apps/api/src/capabilities/connections/hubspot-takeover.test.ts`
 
 ### Requirement: IMP-90 The column grant is widened, and only that far
@@ -56,6 +66,8 @@ An update that changes `last_error` on `hubspot_sync_state` SHALL set `updated_a
 
 ### Requirement: IMP-95 After a takeover the next tick syncs
 A workspace paused with `owner_missing` whose connection is taken over by an admin SHALL be synced by the next tick as that admin.
+
+A tick that read the old `connected_by` before the reconnect may write `owner_missing` just after it commits; the pause is derived from `connected_by`, not from `last_error`, so the next good page clears it.
 
 #### Scenario: IMP-95 paused workspace resumes
 - **GIVEN** a workspace paused with `owner_missing` because its connecting admin was deleted, and a stub HubSpot with one contact
