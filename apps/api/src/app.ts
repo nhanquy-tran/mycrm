@@ -15,6 +15,7 @@ import {
 
 import { auditRoutes, type AuditStore } from "./capabilities/audit";
 import { aiUsageRoutes, type AiUsageDeps } from "./capabilities/ai-usage";
+import { planRoutes } from "./capabilities/plans";
 import { aiEgressRoutes, type AiEgressDeps } from "./capabilities/ai-egress";
 import { connectionRoutes, type ConnectionDeps } from "./capabilities/connections";
 import { agentTokenRoutes, apiV1Routes, mcpRoutes, type AgentTokenDeps, type ApiV1Deps, type McpDeps } from "./capabilities/agent-surface";
@@ -83,6 +84,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     app.route("/", auditRoutes(deps.workspaces.pool, deps.workspaces.session, deps.audit?.store));
     if (deps.google) app.route("/", googleRoutes(deps.workspaces.pool, deps.workspaces.session, deps.google, deps.workspaces.mode ?? "multi"));
     if (deps.aiUsage) app.route("/", aiUsageRoutes(deps.aiUsage));
+    if (deps.plans) app.route("/", planRoutes(deps.plans));
     if (deps.aiEgress) app.route("/", aiEgressRoutes(deps.aiEgress));
     if (deps.connections) app.route("/", connectionRoutes(deps.connections));
     if (deps.agentTokens) app.route("/", agentTokenRoutes(deps.agentTokens));
