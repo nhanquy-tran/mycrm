@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { createPool } from "@mycrm/db";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { removeQuotesForSources } from "../evidence";
+import { withWorkspace } from "../workspaces";
 import { listFactsPage, MemoryError } from "./index";
 
 const url = process.env.DATABASE_URL;
@@ -136,6 +138,43 @@ describe.skipIf(!enabled)("memory facts read (database)", () => {
     const error = await page(a, d).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(MemoryError);
     expect((error as MemoryError).code).toBe("subject_not_found");
+  });
+
+  it("CAP-85 a fact after its mail is purged keeps its value and reports source removed", async () => {
+    const ws = await newWorkspace();
+    const c = await contact(ws);
+    const evidenceFor = async (sourceId: string, quote: string) =>
+      String(
+        (
+          await pool.query(
+            `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence)
+             values ($1, 'contacts', $2, 'email', 'v', 'message', $3, $4, 'test-model', 'extract', 0.8) returning id`,
+            [ws, randomUUID(), sourceId, quote],
+          )
+        ).rows[0].id,
+      );
+    const evA = await evidenceFor("a@x.test:msg1", "quote from a");
+    const evB = await evidenceFor("b@x.test:msg2", "quote from b");
+    const at = "2026-03-01T00:00:00Z";
+    await fact(ws, c, "job title", "Buyer", at, null, at, "ai", evA);
+    await fact(ws, c, "company size", "50", at, null, at, "ai", evB);
+    await fact(ws, c, "nickname", "Ada", at, null, at);
+    const factRows = async () =>
+      (await pool.query("select id, recorded_at, retired_at, valid_to from facts where workspace_id = $1 order by id", [ws])).rows;
+    const before = await factRows();
+    const modelBefore = (await page(ws, c)).items.find((i) => i.predicate === "job title");
+
+    await withWorkspace(pool, ws, (client) => removeQuotesForSources(client, ["a@x.test:msg1"]), { kind: "system", id: null });
+    const result = await page(ws, c);
+
+    const byPredicate = (p: string) => result.items.find((i) => i.predicate === p);
+    expect(byPredicate("job title")).toMatchObject({ object: "Buyer", quote: null, sourceRemoved: true, confidence: 0.8, model: "test-model" });
+    expect(byPredicate("job title")?.validFrom).toBe(modelBefore?.validFrom);
+    expect(byPredicate("job title")?.retiredAt).toBe(modelBefore?.retiredAt);
+    expect(byPredicate("company size")).toMatchObject({ object: "50", quote: "quote from b", sourceRemoved: false });
+    expect(byPredicate("nickname")).toBeDefined();
+    expect(byPredicate("nickname")).not.toHaveProperty("sourceRemoved");
+    expect(await factRows()).toEqual(before);
   });
 
   it("MEM-22 no tenant set sees nothing", async () => {

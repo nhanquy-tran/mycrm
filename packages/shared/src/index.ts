@@ -96,6 +96,7 @@ export type FactEntry = {
   model?: string | null;
   sourceType?: string | null;
   quote?: string | null;
+  sourceRemoved?: boolean;
 };
 
 export type FactsPage = { items: FactEntry[]; next: string | null };
