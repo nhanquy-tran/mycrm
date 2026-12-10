@@ -10,6 +10,8 @@ import { pgEntityResolver, type Resolved, type WrittenValue } from "./index";
 export class ItemNotFoundError extends Error {}
 export class ItemNotReleasedError extends Error {}
 
+const BUDGET_CODES = new Set(["cap_reached", "budget_unavailable"]);
+
 const SENDER = /^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/;
 
 function parseSender(sender: string): { address: string; displayName: string | null } {
@@ -25,7 +27,7 @@ export async function resolveReleasedItem(
   pool: pg.Pool,
   input: { workspaceId: string; itemId: string },
   options: ResolveReleasedOptions = {},
-): Promise<Resolved> {
+): Promise<Resolved & { extractionSkipped?: string }> {
   const { workspaceId, itemId } = input;
   const item = await withWorkspace(pool, workspaceId, (client) => captureReader(client).getItem(itemId), { kind: "system", id: null });
   if (!item) throw new ItemNotFoundError("capture item not found");
@@ -64,7 +66,7 @@ export async function resolveReleasedItem(
     onWritten,
   });
   if (options.ai) {
-    await extractMailFacts(
+    const extracted = await extractMailFacts(
       pool,
       options.ai,
       {
@@ -78,6 +80,7 @@ export async function resolveReleasedItem(
       },
       options.report ? { report: options.report } : {},
     );
+    if (extracted.status === "skipped" && BUDGET_CODES.has(extracted.code)) return { ...resolved, extractionSkipped: extracted.code };
   }
   return resolved;
 }

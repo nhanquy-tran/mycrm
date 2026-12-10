@@ -36,6 +36,11 @@ export async function purgeMailboxData(
     "delete from capture_items where workspace_id = $1 and status = 'held' and starts_with(source_id, $2::text || ':')",
     [workspaceId, accountEmail],
   );
+  await client.query(
+    `update capture_items set resolve_state = 'expired'
+     where workspace_id = $1 and status = 'released' and resolve_state = 'extraction_skipped' and starts_with(source_id, $2::text || ':')`,
+    [workspaceId, accountEmail],
+  );
   const cursors = await client.query("delete from capture_sync_state where workspace_id = $1 and account_email = $2", [
     workspaceId,
     accountEmail,

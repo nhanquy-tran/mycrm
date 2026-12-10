@@ -5,6 +5,8 @@ export type { CaptureStore, CaptureItemInput, ItemResolver, CaptureStoreOptions 
 export { listHeldWorkspaces, runReleaseTick, runResolveTick, createCaptureRouter } from "./release";
 export { runSyncTick, syncGmail, syncCalendar, refreshAccessToken } from "./sync";
 export { captureSyncStore } from "./sync-store";
+export { expireOldSkipped, claimSkippedItems, settleSkippedItem, releaseSkippedClaims } from "./skipped";
+export type { SkippedItem } from "./skipped";
 export { purgeMailboxData, mailboxDataImpact } from "./purge";
 export type { PurgeCounts, QuoteRemover, QuoteRemovers } from "./purge";
 export { captureReader, listRecentBusinessItems } from "./reader";

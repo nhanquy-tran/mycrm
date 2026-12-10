@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
 import { createPool } from "@mycrm/db";
-import type pg from "pg";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NotAdmittedError } from "../records";
 import { pgCaptureStore } from "./index";
@@ -118,9 +121,19 @@ describe.skipIf(!enabled)("capture resolve on release (database)", () => {
     expect(seen.rowCount).toBe(0);
     const updated = await asApp(b, "update capture_items set resolve_state = 'resolved' where workspace_id = $1 and source_id = $2", [a, source]);
     expect(updated.rowCount).toBe(0);
+    for (const state of ["extraction_skipped", "expired"]) {
+      const other = await asApp(b, "update capture_items set resolve_state = $3 where workspace_id = $1 and source_id = $2", [a, source, state]);
+      expect(other.rowCount).toBe(0);
+    }
     const unset = await asApp(null, "select id from capture_items");
     expect(unset.rowCount).toBe(0);
+    const unsetWrite = await asApp(null, "update capture_items set resolve_state = 'expired' where workspace_id = $1", [a]);
+    expect(unsetWrite.rowCount).toBe(0);
     expect(await rowOf(a, source)).toMatchObject({ resolve_state: "pending", resolve_error: null, resolve_claimed_at: null });
+
+    // the new states are writable inside the owning workspace
+    const own = await asApp(a, "update capture_items set resolve_state = 'extraction_skipped', resolve_error = 'cap_reached' where workspace_id = $1 and source_id = $2", [a, source]);
+    expect(own.rowCount).toBe(1);
   });
 
   it("CAP-51 a released item is resolved and marked resolved", async () => {
@@ -286,5 +299,88 @@ describe.skipIf(!enabled)("capture resolve on release (database)", () => {
     await makeStore().processHeldItem(a, source);
 
     expect(await rowOf(a, source)).toMatchObject({ status: "released", resolve_state: "pending" });
+  });
+});
+
+describe.skipIf(!enabled)("capture extraction_skipped migration (database)", () => {
+  // the new migration is applied by hand on top of a scratch database migrated to the number before it
+  const scratch = `mycrm_skipped_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  const migrationsDir = fileURLToPath(new URL("../../../../../packages/db/migrations", import.meta.url));
+  const NEW = /capture_extraction_skipped\.sql$/;
+  let admin: pg.Pool;
+  let db: pg.Pool;
+  let dbUrl = "";
+
+  const files = async () => (await readdir(migrationsDir)).filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f)).sort();
+
+  const run = async (client: pg.Client, file: string) => {
+    await client.query("begin");
+    try {
+      await client.query(await readFile(join(migrationsDir, file), "utf8"));
+      await client.query("insert into schema_migrations (name) values ($1)", [file]);
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback");
+      throw err;
+    }
+  };
+
+  beforeAll(async () => {
+    if (!url) throw new Error("DATABASE_URL is required in CI");
+    admin = createPool(url);
+    await admin.query(`create database ${scratch}`);
+    const u = new URL(url);
+    u.pathname = `/${scratch}`;
+    dbUrl = u.toString();
+    db = createPool(dbUrl);
+    const client = new pg.Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await client.query("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())");
+      for (const f of (await files()).filter((n) => !NEW.test(n))) await run(client, f);
+    } finally {
+      await client.end();
+    }
+  }, 120_000);
+
+  afterAll(async () => {
+    await db?.end();
+    if (admin) {
+      await admin.query(`drop database if exists ${scratch} with (force)`);
+      await admin.end();
+    }
+  });
+
+  it("MEM-86 old rows survive and an unknown state is refused", async () => {
+    const ws = randomUUID();
+    await db.query("insert into workspaces (id, name) values ($1, 'Skipped')", [ws]);
+    for (const [i, state] of ["pending", "resolved", "failed"].entries()) {
+      await db.query(
+        `insert into capture_items (workspace_id, source_id, sender, subject, snippet, status, kind, resolve_state, released_at)
+         values ($1, $2, 's@x.test', 'Hello', 'Body', 'released', 'business', $3, now())`,
+        [ws, `old-${i}`, state],
+      );
+    }
+    const snapshot = async () =>
+      (await db.query("select id, source_id, resolve_state, resolve_error, resolve_claimed_at from capture_items where workspace_id = $1 order by source_id", [ws])).rows;
+    const before = await snapshot();
+
+    const newFile = (await files()).find((n) => NEW.test(n));
+    expect(newFile, "a migration named NNNN_capture_extraction_skipped.sql").toBeDefined();
+    const client = new pg.Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await run(client, String(newFile));
+    } finally {
+      await client.end();
+    }
+
+    expect(await snapshot()).toEqual(before);
+    const set = (state: string) => db.query("update capture_items set resolve_state = $2 where workspace_id = $1 and source_id = 'old-0'", [ws, state]);
+    await expect(set("extraction_skipped")).resolves.toMatchObject({ rowCount: 1 });
+    await expect(set("expired")).resolves.toMatchObject({ rowCount: 1 });
+    await expect(set("unknown")).rejects.toMatchObject({ code: "23514" });
+    const index = await db.query("select indexdef from pg_indexes where tablename = 'capture_items' and indexdef ilike '%extraction_skipped%'");
+    expect(index.rows.length).toBeGreaterThanOrEqual(1);
   });
 });
