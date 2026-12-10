@@ -15,6 +15,8 @@ import {
   type Scope,
 } from "./store";
 
+import { getSummary, summariseTranscript } from "./summary";
+
 const MAX_BYTES = 5 * 1024 * 1024;
 
 const invalid = (c: Context) => c.json({ error: "invalid_request" }, 400);
@@ -97,6 +99,34 @@ export function meetingRoutes(pool: pg.Pool, deps: MeetingDeps = {}): Hono<AppEn
     try {
       const page = await listSegments(pool, scopeOf(c), id, { after, limit });
       return page ? c.json(page) : notFound(c);
+    } catch {
+      return unavailable(c);
+    }
+  });
+
+  app.post("/transcripts/:id/summary", async (c) => {
+    const id = c.req.param("id");
+    if (!isUuid(id)) return notFound(c);
+    if (!deps.ai) return unavailable(c);
+    const scope = scopeOf(c);
+    try {
+      const result = await summariseTranscript(pool, deps.ai, { workspaceId: scope.workspaceId, transcriptId: id, userId: scope.userId, mode: "route" }, { report: (line) => console.warn(line) });
+      if (result.status === "not_found") return notFound(c);
+      if (result.status === "in_progress") return c.json({ error: "in_progress" }, 409);
+      if (result.status === "unavailable") return unavailable(c);
+      const view = await getSummary(pool, scope, id);
+      return view ? c.json(view) : unavailable(c);
+    } catch {
+      return unavailable(c);
+    }
+  });
+
+  app.get("/transcripts/:id/summary", async (c) => {
+    const id = c.req.param("id");
+    if (!isUuid(id)) return notFound(c);
+    try {
+      const view = await getSummary(pool, scopeOf(c), id);
+      return view ? c.json(view) : notFound(c);
     } catch {
       return unavailable(c);
     }
