@@ -419,6 +419,19 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  transcript_summaries: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const t = await c.query<{ id: string }>(
+      "insert into transcripts (workspace_id, title, format, skipped_count) values ($1, 'Isolation meeting', 'vtt', 0) returning id",
+      [workspaceId],
+    );
+    const r = await c.query<{ id: string }>(
+      "insert into transcript_summaries (workspace_id, transcript_id, status, attempts, points) values ($1, $2, 'done', 0, '[]'::jsonb) returning transcript_id as id",
+      [workspaceId, t.rows[0]?.id],
+    );
+    return r.rows[0]?.id;
+  },
   playbook_versions: async (c, workspaceId) => {
     await ensureWorkspace(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");

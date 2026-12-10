@@ -1,3 +1,4 @@
+import type { AiRouter } from "@mycrm/ai";
 import type pg from "pg";
 import { existingContactEmails } from "../records";
 import { withWorkspace } from "../workspaces";
@@ -184,4 +185,5 @@ export async function deleteTranscript(pool: pg.Pool, scope: Scope, id: string):
 export type MeetingDeps = {
   storeTranscript?: typeof storeTranscript;
   deleteTranscript?: typeof deleteTranscript;
+  ai?: AiRouter;
 };

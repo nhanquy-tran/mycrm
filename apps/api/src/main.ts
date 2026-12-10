@@ -111,6 +111,7 @@ serve({
     briefs,
     ask,
     memory,
+    meetings: { ai },
     customisation,
     routes: (app) => {
       app.use("/briefs/deals/*", (c, next) => requestWorkspace.run(c.get("session").workspaceId, next));
