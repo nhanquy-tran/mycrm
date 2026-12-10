@@ -14,9 +14,9 @@ The HubSpot connection (#298) and the sync (#299) have no screen. An admin must 
 
 ## What changes
 
-- New admin page `/settings/hubspot` (`HubspotPage`): token form when not connected; when connected, hub id, verified scopes, connected time, last sync time, counts pulled per object type, skipped count, a paused state with its reason code, and "Disconnect" with a confirmation naming what stops.
+- New admin page `/settings/hubspot` (`HubspotPage`): token form when not connected; when connected, hub id, verified scopes, connected time, last sync time, counts pulled per object type, skipped count, a paused state with its reason code and a "Reconnect HubSpot" token form, and "Disconnect" with a confirmation naming what stops.
 - `createHubspotApi` in `hubspotApi.ts`: the one fetch client for `GET/PUT/DELETE /api/connections/hubspot` (#298) and `GET /api/import/hubspot-sync`; every failure is a result, never a throw.
-- `readHubspotSyncStatus` and route `GET /import/hubspot-sync` (admin only): per object type the linked count, `skipped`, `last_synced_at` and `last_error` from `hubspot_sync_state` and `hubspot_links`. #299 added no route for these; this is read-only and adds no table.
+- `readHubspotSyncStatus` and route `GET /import/hubspot-sync` (admin only): per object type the linked count, `skipped`, `last_synced_at`, `last_error` and `updated_at` from `hubspot_sync_state` and `hubspot_links`. #299 added no route for these; this is read-only and adds no table.
 - Nav link "HubSpot" for admins in `WorkspaceHeader`; route in `Root`.
 
 ## Out of scope

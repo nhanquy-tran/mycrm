@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: IMP-79 An admin can read the HubSpot sync status
-`GET /import/hubspot-sync` SHALL answer, for each of contacts, companies and deals in that order, `objectType`, `linked` (links not archived and not marked deleted, counted in SQL), `skipped`, `lastSyncedAt` and `lastError`, with zeros and nulls when no state row exists, and MUST NOT return ids, names or HubSpot property text.
+`GET /import/hubspot-sync` SHALL answer, for each of contacts, companies and deals in that order, `objectType`, `linked` (links not archived and not marked deleted, counted in SQL), `skipped`, `lastSyncedAt`, `lastError` and `updatedAt`, with zeros and nulls when no state row exists, and MUST NOT return ids, names or HubSpot property text.
 
 #### Scenario: IMP-79 status with state, with none, and archived links
 - **GIVEN** workspace A with 3 contact links (1 archived), 1 company link marked `record_deleted_at`, `skipped` 2 and `last_error` `hubspot_unavailable` on contacts, and workspace B with no rows
 - **WHEN** an admin of A and an admin of B call the route
-- **THEN** A gets `contacts` linked 2, skipped 2, lastError `hubspot_unavailable`, `companies` linked 0 and `deals` zeros and nulls, B gets three zero entries, and the body has no other keys
+- **THEN** A gets `contacts` linked 2, skipped 2, lastError `hubspot_unavailable` and the row's `updatedAt`, `companies` linked 0 and `deals` zeros and nulls, B gets three zero entries, and the body has no other keys
 - Test: `apps/api/src/capabilities/import/hubspot-sync-status.db.test.ts`
 
 ### Requirement: IMP-80 The status route is admin only, fails with 503 and is isolated
@@ -64,12 +64,12 @@ The connected view SHALL show hub id, each verified scope, connected time, and p
 - Test: `apps/web/src/HubspotPage.test.tsx`
 
 ### Requirement: IMP-86 A paused sync shows its reason code
-The page SHALL show "Paused" with the reason when the connection status is `error` or any object's `lastError` is `owner_missing`, and SHALL show other `lastError` codes as "last attempt failed, will retry" without "Paused"; every code MUST have a fixed text and an unknown code a generic one.
+The page SHALL show "Paused" with the reason when the connection status is `error` or any object has `lastError` `owner_missing` with `updatedAt` not earlier than the connection's `connectedAt`, SHALL also show the token form labelled "Reconnect HubSpot" (calling the same connect) while paused, and SHALL show other `lastError` codes as "last attempt failed, will retry" without "Paused"; every code MUST have a fixed text and an unknown code a generic one.
 
-#### Scenario: IMP-86 error status, owner_missing, a retryable error and an unknown code
-- **GIVEN** four loads: status `error`; status `active` with `owner_missing`; status `active` with `hubspot_unavailable`; status `active` with `weird_code`
+#### Scenario: IMP-86 error status, owner_missing, a reconnect that clears it, a retryable error and an unknown code
+- **GIVEN** five loads: status `error`; status `active` with `owner_missing` recorded after `connectedAt`; status `active` with `owner_missing` recorded before `connectedAt` (a reconnect happened); status `active` with `hubspot_unavailable`; status `active` with `weird_code`
 - **WHEN** each is shown
-- **THEN** the first two show "Paused" and their reason code (`error` explains the token must be reconnected, `owner_missing` that an admin must reconnect), the third shows the retry text and no "Paused", the fourth a generic text, and none shows server text
+- **THEN** the first two show "Paused", their reason code (`error` explains the token must be reconnected, `owner_missing` that an admin must reconnect) and a "Reconnect HubSpot" token form whose submit calls connect with the trimmed token, then reloads; the third shows no "Paused" and no reconnect form; the fourth shows the retry text and no "Paused"; the fifth a generic text; and none shows server text
 - Test: `apps/web/src/HubspotPage.test.tsx`
 
 ### Requirement: IMP-87 Disconnect asks first and names what stops

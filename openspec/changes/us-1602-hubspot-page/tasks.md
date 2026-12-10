@@ -3,7 +3,7 @@
 
 ## 2. Web
 - [ ] 2.1 `apps/web/src/hubspotApi.ts`: `createHubspotApi` (status, syncStatus, connect, disconnect), message map, runtime shape checks
-- [ ] 2.2 `apps/web/src/HubspotPage.tsx`: connect form, status view, paused state, disconnect confirmation
+- [ ] 2.2 `apps/web/src/HubspotPage.tsx`: connect form, status view, paused state with reconnect form, disconnect confirmation
 - [ ] 2.3 `Root.tsx`: route `/settings/hubspot` and a `hubspot` prop; `WorkspaceHeader.tsx`: HubSpot link for admins
 
 ## 3. Tests (named in the spec)
