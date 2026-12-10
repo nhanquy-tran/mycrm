@@ -4,13 +4,14 @@ import { Hono } from "hono";
 import type pg from "pg";
 import type { AppEnv } from "../../app";
 import { admit, createProposal, StaleProposalError, type StoredProposal } from "../decisions";
+import { entitlements, getWorkspacePlan, getWorkspacePlanWith } from "../plans";
 import { requireRole, withAppRole, withWorkspace } from "../workspaces";
 import { readPlaybook, savePlaybookSection, type PlaybookSection } from "./playbook";
 import { reviewTask, type ReviewChange, type ReviewFact } from "./tasks";
 
 export type ReviewInput = { workspaceId: string; actor: Actor; now?: Date };
 export type ReviewResult = { status: "done" | "skipped" | "failed" | "already_running"; code: string | null; proposed: number };
-export type ReviewOptions = { report?: (line: string) => void };
+export type ReviewOptions = { report?: (line: string) => void; skipPlanCheck?: boolean };
 export type ClaimMode = "job" | "now";
 export type ClaimedReview = { id: string; attempts: number };
 
@@ -122,6 +123,9 @@ export async function runPlaybookReview(pool: pg.Pool, ai: AiRouter, input: Revi
         await finish(client, week, claimed, outcome);
         return { kind: "finished", outcome };
       };
+      if (!options.skipPlanCheck && !entitlements(await getWorkspacePlanWith(client)).weeklyMemoryReview) {
+        return end({ status: "skipped", code: "plan_limit", proposed: 0 });
+      }
       const decision = await admit(client, request);
       if (decision.decision === "refuse") return end({ status: "skipped", code: "not_admitted", proposed: 0 });
       const since = new Date(now.getTime() - WEEK_MS);
@@ -292,6 +296,9 @@ export function playbookReviewRoutes(deps: { pool: pg.Pool; ai?: AiRouter }): Ho
     if (!deps.ai) return c.json({ error: "unavailable" }, 503);
     const session = c.get("session");
     try {
+      if (!entitlements(await getWorkspacePlan(deps.pool, session.workspaceId)).weeklyMemoryReview) {
+        return c.json({ error: "plan_limit" }, 403);
+      }
       const result = await runPlaybookReview(deps.pool, deps.ai, {
         workspaceId: session.workspaceId,
         actor: { kind: "person", id: session.userId },

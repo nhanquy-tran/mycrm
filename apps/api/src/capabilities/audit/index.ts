@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import type pg from "pg";
 import type { Actor, ActorKind, AuditEventView } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
+import { entitlements, getWorkspacePlanWith } from "../plans";
+import { streamAuditCsv } from "./export";
 import { requireRole, withAppRole, withWorkspace, type SessionConfig } from "../workspaces";
 
 export { listRowChanges } from "./row-changes";
@@ -40,9 +42,24 @@ export type AuditQuery = {
   limit: number;
 };
 
+// the six export columns plus the row key; `time` is UTC microsecond text and `id` the bigint as text, together the keyset cursor
+export type AuditExportRow = {
+  id: string;
+  time: string;
+  actor_kind: ActorKind;
+  actor_id: string | null;
+  action: "insert" | "update" | "delete";
+  record_type: string;
+  record_id: string;
+};
+
+export type AuditExportQuery = { from: Date; to: Date; after?: { occurredAt: string; id: string }; limit: number };
+
 export type AuditStore = {
   // returns up to query.limit + 1 events, newest first; the route derives nextCursor
   list(workspaceId: string, query: AuditQuery): Promise<AuditEventView[]>;
+  // from <= time < to, oldest first by (occurred_at, id), after the cursor, at most query.limit rows
+  exportBatch(workspaceId: string, query: AuditExportQuery): Promise<AuditExportRow[]>;
 };
 
 const DEFAULT_LIMIT = 50;
@@ -53,6 +70,7 @@ const TABLE = /^[a-z_][a-z0-9_]{0,62}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 const MICRO_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 const BIGINT = /^\d{1,18}$/;
+const MAX_EXPORT_MS = 31 * 24 * 60 * 60 * 1000;
 
 function encodeCursor(event: AuditEventView): string {
   return Buffer.from(JSON.stringify({ t: event.occurredAt, i: event.id })).toString("base64url");
@@ -113,6 +131,24 @@ function parseQuery(q: Record<string, string | undefined>): AuditQuery | null {
 
 export function pgAuditStore(pool: pg.Pool): AuditStore {
   return {
+    async exportBatch(workspaceId, query) {
+      const params: unknown[] = [];
+      const bind = (value: unknown) => `$${params.push(value)}`;
+      const where = [`e.occurred_at >= ${bind(query.from.toISOString())}::timestamptz`, `e.occurred_at < ${bind(query.to.toISOString())}::timestamptz`];
+      if (query.after) {
+        where.push(`(e.occurred_at, e.id) > (${bind(query.after.occurredAt)}::timestamptz, ${bind(query.after.id)}::bigint)`);
+      }
+      const sql = `
+        select e.id::text as id,
+               to_char(e.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as time,
+               e.actor_kind, e.actor_id::text as actor_id, e.operation as action,
+               e.table_name as record_type, e.row_id::text as record_id
+        from audit_events e
+        where ${where.join(" and ")}
+        order by e.occurred_at, e.id
+        limit ${bind(query.limit)}`;
+      return withWorkspace(pool, workspaceId, async (client) => (await client.query<AuditExportRow>(sql, params)).rows);
+    },
     async list(workspaceId, query) {
       const params: unknown[] = [];
       const where: string[] = [];
@@ -178,6 +214,48 @@ export function auditRoutes(pool: pg.Pool, _config: SessionConfig, store: AuditS
       const last = events[events.length - 1];
       const nextCursor = rows.length > query.limit && last ? encodeCursor(last) : null;
       return c.json({ events, nextCursor });
+    } catch {
+      return c.json({ error: "unavailable" }, 503);
+    }
+  });
+  app.get("/audit/export", requireRole("admin"), async (c) => {
+    c.header("cache-control", "no-store");
+    const session = c.get("session");
+    let allowed: boolean;
+    try {
+      allowed = entitlements(await withWorkspace(pool, session.workspaceId, (client) => getWorkspacePlanWith(client))).auditExport;
+    } catch {
+      return c.json({ error: "unavailable" }, 503);
+    }
+    if (!allowed) return c.json({ error: "plan_limit" }, 403);
+    const { from: rawFrom, to: rawTo } = c.req.query();
+    const from = rawFrom === undefined ? null : parseDate(rawFrom);
+    const to = rawTo === undefined ? null : parseDate(rawTo);
+    if (!from || !to || to.getTime() <= from.getTime() || to.getTime() - from.getTime() > MAX_EXPORT_MS) {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    try {
+      await withWorkspace(
+        pool,
+        session.workspaceId,
+        (client) =>
+          client.query(
+            `insert into audit_events (workspace_id, actor_kind, actor_id, operation, table_name, row_id, changed_columns)
+             values ($1, 'person', $2, 'insert', 'audit_export', $3, '{}')`,
+            [session.workspaceId, session.userId, randomUUID()],
+          ),
+        { kind: "person", id: session.userId },
+      );
+      const body = await streamAuditCsv(store, { workspaceId: session.workspaceId, from, to });
+      const day = (d: Date) => d.toISOString().slice(0, 10);
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="audit-${day(from)}-${day(to)}.csv"`,
+          "cache-control": "no-store",
+        },
+      });
     } catch {
       return c.json({ error: "unavailable" }, 503);
     }
