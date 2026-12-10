@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type pg from "pg";
 import { decryptSecret, encryptSecret } from "@mycrm/shared/secrets";
-import { requireRole, withWorkspace, type SessionContext } from "../workspaces";
+import { requireRole, withAppRole, withWorkspace, type SessionContext } from "../workspaces";
 import type { ConnectionDeps } from "./types";
 
 const INFO_URL = "https://api.hubapi.com/oauth/v2/private-apps/get/access-token-info";
@@ -166,4 +166,31 @@ export async function readHubspotToken(deps: { pool: pg.Pool; encryptionKey: Buf
   );
   if (outcome.kind === "ok") return outcome.token;
   throw new Error(outcome.kind === "missing" ? "no hubspot connection" : "hubspot token cannot be decrypted");
+}
+
+export type HubspotConnectionRef = { workspaceId: string; connectedBy: string | null };
+
+// the list function sees every workspace; the connection row is then read under that workspace's own RLS
+export async function listHubspotConnections(pool: pg.Pool): Promise<HubspotConnectionRef[]> {
+  const listed = await withAppRole(pool, (c) => c.query<{ id: string }>("select public.list_hubspot_sync_workspaces() as id"), { kind: "system", id: null });
+  const out: HubspotConnectionRef[] = [];
+  for (const { id } of listed.rows) {
+    const r = await withWorkspace(
+      pool,
+      id,
+      (c) => c.query<{ connected_by: string | null }>("select connected_by from hubspot_connections where workspace_id = $1 and status = 'active'", [id]),
+      { kind: "system", id: null },
+    );
+    if (r.rows[0]) out.push({ workspaceId: id, connectedBy: r.rows[0].connected_by });
+  }
+  return out;
+}
+
+export async function setHubspotConnectionStatus(pool: pg.Pool, workspaceId: string, status: "active" | "error"): Promise<void> {
+  await withWorkspace(
+    pool,
+    workspaceId,
+    (c) => c.query("update hubspot_connections set status = $2, updated_at = now() where workspace_id = $1", [workspaceId, status]),
+    { kind: "system", id: null },
+  );
 }

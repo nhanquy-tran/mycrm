@@ -23,5 +23,7 @@ export { applyImportRows } from "./import-rows";
 export type { ImportRowInput, ImportRowResult, PersonEditedFn, ImportApplyObject } from "./import-rows";
 export { undoImportRows, undoCreatedCompanies } from "./import-undo";
 export type { UndoRowInput, UndoRowResult, UndoChecks, UndoOutcome, KeptReason, CompanyKept } from "./import-undo";
+export { findSyncMatches, upsertSyncedRecords } from "./sync-rows";
+export type { SyncItemInput, SyncItemResult, SyncHooks, SyncValues, SyncError } from "./sync-rows";
 export { recordsReader, recordsWriter, CONTACT_LINKS } from "./entities";
 export type { ContactMatch, CompanyMatch, NewContact, DuplicatePair, DuplicateContact } from "./entities";
