@@ -1,6 +1,6 @@
 # ADR-0013: Uploaded transcripts
 
-Status: proposed
+Status: accepted (owner, 2026-12-10)
 
 ## Context
 Members upload meeting transcripts (Google Meet, Teams, Fireflies, Granola exports). They hold what people said and are as sensitive as mail.
