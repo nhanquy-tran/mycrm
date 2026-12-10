@@ -113,15 +113,20 @@ export async function getTranscript(pool: pg.Pool, scope: Scope, id: string): Pr
 export async function listTranscripts(
   pool: pg.Pool,
   scope: Scope,
-  opts: { limit: number; cursor: { at: string; id: string } | null },
+  opts: { limit: number; cursor: { at: string; id: string } | null; dealId?: string | null },
 ): Promise<{ items: TranscriptView[]; nextCursor: string | null }> {
   return withWorkspace(pool, scope.workspaceId, async (client) => {
     const params: unknown[] = [opts.limit + 1];
-    let where = "";
+    const conds: string[] = [];
+    if (opts.dealId) {
+      params.push(scope.workspaceId, opts.dealId);
+      conds.push(`t.workspace_id = $${params.length - 1}`, `t.deal_id = $${params.length}::uuid`);
+    }
     if (opts.cursor) {
       params.push(opts.cursor.at, opts.cursor.id);
-      where = "where (t.created_at, t.id) < ($2::timestamptz, $3::uuid)";
+      conds.push(`(t.created_at, t.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
     }
+    const where = conds.length ? `where ${conds.join(" and ")}` : "";
     const r = await client.query<Row>(`select ${COLUMNS} from transcripts t ${where} order by t.created_at desc, t.id desc limit $1`, params);
     const page = r.rows.slice(0, opts.limit);
     const items: TranscriptView[] = [];
