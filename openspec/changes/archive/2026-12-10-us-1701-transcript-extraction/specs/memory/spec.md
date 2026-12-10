@@ -57,7 +57,7 @@ Extraction and the handler SHALL read transcripts, segments and contacts only of
 - **THEN** the run finds no transcript, the approval is stale with `source-removed` and writes nothing, and the unset run reads and writes nothing; calling the function as `mycrm_app` with no workspace returns no row, execute is not granted to public, and the same function owned by a role without bypass raises 42501 (test file `transcript-handler.db.test.ts`)
 
 ### Requirement: MTG-66 A failing model, gate or write leaves nothing written
-If admission refuses, the model call fails, the cost gate is closed, the output is invalid or the write fails, the extraction MUST write no fact, evidence or proposal, and record only a code.
+If admission refuses, the model call fails, the cost gate is closed (`cap_reached`), the output is invalid (`refused_injection`) or the write fails, the extraction MUST write no fact, evidence or proposal, and record only a code.
 
 #### Scenario: MTG-66 each failure writes nothing and logs no text
 - **GIVEN** a refusing `admit`, a provider error, a closed cost gate, invalid output, and a write that throws midway
