@@ -716,8 +716,7 @@ export function createProposalsApi(fetchFn: typeof fetch = (...args) => fetch(..
       typeof o.actionClass === "string" &&
       typeof o.summary === "string" &&
       typeof o.sourceType === "string" &&
-      typeof o.evidenceQuote === "string" &&
-      o.evidenceQuote.trim() !== ""
+      (o.evidenceQuote === null || (typeof o.evidenceQuote === "string" && o.evidenceQuote.trim() !== ""))
     );
   };
   const wellFormedResult = (r: unknown): r is { id: string; outcome: string } =>
