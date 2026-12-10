@@ -91,12 +91,12 @@ The sync SHALL order and filter by the object's modified property and `hs_object
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-77 Missing HubSpot properties are handled
-The sync SHALL treat absent, null or empty properties as missing, create a contact from an email alone, link an existing contact or company by exact email or name, and never hold or fail on a missing field.
+The sync SHALL treat absent, null or empty properties as missing, create a contact from an email alone, link an existing contact or company by exact email or name only when exactly one record matches and none other of that type is linked to it, and never hold or fail on a missing field.
 
 #### Scenario: IMP-77 sparse and matching records
-- **GIVEN** a HubSpot contact with only an email, a contact whose email matches an existing mycrm contact, and a company with a null domain
+- **GIVEN** a HubSpot contact with only an email, a contact whose email matches an existing mycrm contact, a company with a null domain, and two HubSpot companies named alike with one matching mycrm company
 - **WHEN** the tick runs
-- **THEN** the first is created with the email as first name, the second is linked to the existing contact without a duplicate, and the company is created with no domain
+- **THEN** the first is created with the email as first name, the second is linked to the existing contact without a duplicate, the null-domain company is created with no domain, and the first alike-named company links the match while the second gets its own record
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-78 One failing workspace does not stop the others
