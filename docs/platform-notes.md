@@ -12,3 +12,8 @@ Facts about the platform that caused or nearly caused defects. Add one line per 
 - Agent tokens (#191) are HMAC-hashed with `SESSION_SECRET`; rotating `SESSION_SECRET` invalidates all of them.
 - `agent_token_lookup` (#191) is a security-definer function like `session_lookup`: it works only while its owner bypasses RLS, until hosting gate #30 gives it its own owner role.
 - `POST /mcp` (#192) is a public route for the session middleware: it authenticates only with an agent-token bearer. A request whose `Origin` header differs from the origin of `PUBLIC_URL` gets 403; `PUBLIC_URL` is empty by default, so every browser-origin request is 403 until it is set.
+- `import_purge_expired()` (#294) is a security-definer function like `evidence_delete_for_record`: its owner must bypass RLS (forced RLS); it checks `rolsuper or rolbypassrls` and raises 42501 otherwise. Hosting gate #30 must keep that owner able to bypass RLS.
+- `list_hubspot_sync_workspaces()` (#299) works only while its owner bypasses RLS, like `list_held_workspaces()` (hosting gate #30).
+- HubSpot search returns at most 10,000 results per query and 100 per page; the sync pages by a `(modified date, hs_object_id)` cursor, never by offset (#299).
+- HubSpot ids are numeric strings: compare and sort them as numbers. A text compare (`"9" > "10"`) stalled the sync cursor (#355).
+- Migration numbers must be above the latest on main when a branch is rebased or updated; parallel builds took the same number on #336, #355 and #358 and had to renumber.

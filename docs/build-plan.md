@@ -35,6 +35,8 @@ Times are GMT+7. Each build day targets about 44 merged items over up to 10 lane
 
 If checkpoint A misses: F-08 drops to its first three stories, F-10 to US-1003 only, and P1 moves to days 6-7.
 
+Actual: P0 was merged by 10 Dec and P1 the same day, so checkpoints A and B are moot. Day 5 keeps the hardening and the owner walk-through.
+
 ## 4. How each item flows (factory v1, light mode, risk tiers)
 
 1. **Story to items.** The lead turns each story into 2-5 build items (GitHub issues titled `US-nnss: <item>`, labels `story:US-nnss`, `feature:F-nn`, `risk:high` where the feature is high risk, `autopilot`).
@@ -114,29 +116,20 @@ GitHub Actions minutes: private repo, so builds use the plan's quota; expect 2,0
 
 ## 10. Status
 
-| Feature | Stories | Items planned | Specced | Built | Status |
-|---|---|---|---|---|---|
-| F-01 Workspaces | 5 | 22 | 13 | 3 | building |
-| F-02 Onboarding | 5 | 18 | 1 | 0 | specced (Microsoft #18 on hold) |
-| F-03 Capture | 4 | 16 | 0 | 0 | planned |
-| F-04 Entity resolution | 3 | 12 | 0 | 0 | planned |
-| F-05 Evidence | 4 | 16 | 0 | 0 | planned |
-| F-06 Records | 5 | 26 | 0 | 0 | planned |
-| F-07 Decisions | 4 | 16 | 0 | 0 | planned |
-| F-08 Memory | 5 | 18 | 0 | 0 | planned |
-| F-09 Ask | 3 | 10 | 0 | 0 | planned |
-| F-10 Customisation | 3 | 14 | 0 | 0 | planned |
-| F-11 Briefs | 3 | 10 | 0 | 0 | planned |
-| F-12 Agent surface | 4 | 14 | 0 | 0 | planned |
-| F-13 AI router | 4 | 10 | 6 | 1 | building |
-| F-14 Safety | 3 | 10 | 0 | 0 | planned |
-| F-15 Plans | 2 | 6 | 0 | 0 | planned |
-| F-16 Import | 2 | 8 | 0 | 0 | planned |
-| F-17 Meetings | 1 | 6 | 0 | 0 | planned |
-| **Total** | **60** | **232** | **20** | **4** | |
+Updated 10 Dec 2026. Details per run are in [build-log/](build-log/).
+
+| Features | Priority | Status | Built |
+|---|---|---|---|
+| F-01 to F-14 | P0 | done, except Microsoft 365 mail (#18, on hold), widgets in Claude and ChatGPT (US-1203, deferred) and custom objects (out of scope) | 9-10 Dec ([days 3-5 log](build-log/2026-12-09-days-3-5.md)) |
+| F-15 Plans, F-16 Import, F-17 Meetings | P1 | done | 10 Dec ([P1 log](build-log/2026-12-10-p1.md)), ahead of the day-4 checkpoint |
+| Quote deletion (US-0302), extraction backfill (US-0801) | owner follow-ups | done | 10 Dec |
+
+Still open: hosting gate #30 (on hold), the day-5 walk-through (O7 test mailbox) and the owner items in the P1 log.
 
 ## 11. Log
 
+- 2026-12-10: P1 built (F-15 plans, F-16 import and HubSpot sync, F-17 meetings) plus quote deletion (US-0302) and extraction backfill (US-0801, #288): 53 PRs merged from 23:17 9 Dec to 02:58 10 Dec UTC. ADRs 0013, 0014 and 0015 proposed for the owner. Decisions and owner items: [build-log/2026-12-10-p1.md](build-log/2026-12-10-p1.md).
+- 2026-12-10: Owner answered the day 3-5 items: ADRs 0011 and 0012 accepted, quotes deleted on purge or exclusion, extraction backfill wanted, P1 goes ahead.
 - 2026-12-09 (afternoon): Day-1 wave specced and reviewed: 20 items (#2-#17, #25, #29, #32; #18 on hold) with spec-writer and spec-reviewer agents (up to 6 in parallel), architect findings folded in (spec PRs #36, #34). Merged builds: #2 (PR #22), #4 (#31), #12 (#35), #29 (#39). Post-merge architect review of #2 found 3 mediums: two fixed by #29, one tracked as hosting gate #30. Factory fixes found while building and released the same day: land crash (v1.12.1), land merged with pending runs (v1.13.1), architect verdict as a status (v1.13.3), scheduler ignored dependencies and locks with batch spec commits (v1.13.2), no Postgres in build jobs (v1.14.0), change lookup picked the wrong change for batch commits (v1.14.1). Rule: one issue per spec PR. Scheduler on at 6 lanes; actual parallelism is set by the dependency graph (2-5). A background lander lands green factory PRs with `land --require security`.
 - 2026-12-09: U6 released (ai-factory v1.13.0, eval gate); adopt with the golden set in M4. Owner decided O1b. Specs never fix migration numbers (CLAUDE.md rule 10). ADR-0010 audit log. Pilot build of #2 started.
 - 2026-12-09: Wave-1 spec review decisions (lead): (1) the app runs queries via `set local role mycrm_app` on the owner pool, guarded by WSP-03 tests; a separate non-superuser login role is required before any hosting (hosting gate H1). (2) docker-compose keeps dev-only defaults for SESSION_SECRET like POSTGRES_PASSWORD; self-host docs must tell people to override them (H2). (3) `sign_in_with_identity` stays callable by the app role, safe only after ID-token verification; covered by H1. ADR-0009 secrets at rest added.
