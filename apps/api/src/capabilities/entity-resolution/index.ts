@@ -32,6 +32,9 @@ export type Resolved = { contactId: string; companyId: string | null; written: W
 
 export { resolveReleasedItem, ItemNotFoundError, ItemNotReleasedError } from "./captured";
 
+export { runExtractBackfillTick } from "./extract-backfill";
+export type { ExtractBackfillOptions } from "./extract-backfill";
+
 export { NotAdmittedError };
 
 export class InvalidAddressError extends Error {}
