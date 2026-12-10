@@ -101,6 +101,7 @@ serve({
     workspaces: { pool, session, mode },
     google,
     aiUsage,
+    plans: aiUsage,
     aiEgress,
     connections,
     agentTokens,

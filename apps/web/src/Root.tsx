@@ -60,6 +60,8 @@ import { SignInPage } from "./SignInPage";
 import { TasksPage } from "./TasksPage";
 import { PlaybookPage } from "./PlaybookPage";
 import { createPlaybookApi, type PlaybookApi } from "./playbookApi";
+import { PlanPage } from "./PlanPage";
+import { createPlanApi, type PlanApi } from "./planApi";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -84,6 +86,7 @@ export type RootProps = {
   ask?: AskApi;
   playbook?: PlaybookApi;
   meetings?: MeetingsApi;
+  plan?: PlanApi;
   navigate?: (path: string) => void;
 };
 
@@ -109,6 +112,7 @@ const defaultProposals = createProposalsApi();
 const defaultAsk = createAskApi();
 const defaultPlaybook = createPlaybookApi();
 const defaultMeetings = createMeetingsApi();
+const defaultPlan = createPlanApi();
 const defaultNavigate = (path: string) => window.location.assign(path);
 
 function Shell({
@@ -197,6 +201,7 @@ export function Root({
   ask = defaultAsk,
   playbook = defaultPlaybook,
   meetings = defaultMeetings,
+  plan = defaultPlan,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -264,6 +269,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <PlaybookPage role={me.role} playbook={playbook} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/plan\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {(me) => <PlanPage role={me.role} plan={plan} />}
       </Shell>
     );
   }
