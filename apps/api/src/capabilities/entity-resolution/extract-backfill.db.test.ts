@@ -32,7 +32,7 @@ describe.skipIf(!enabled)("extraction backfill (database)", () => {
   beforeAll(async () => {
     sweep = await kit.pool().connect();
     await sweep.query("select pg_advisory_lock(hashtext('mycrm-global-sweep'))");
-  });
+  }, 120_000);
   afterAll(async () => {
     await sweep?.query("select pg_advisory_unlock(hashtext('mycrm-global-sweep'))").catch(() => undefined);
     sweep?.release();
