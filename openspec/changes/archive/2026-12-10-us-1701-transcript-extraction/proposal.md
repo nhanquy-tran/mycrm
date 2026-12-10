@@ -10,11 +10,12 @@ After a meeting the CRM should learn what was said (budget, role, next date) wit
 
 ## What changes
 - Router task `memory.extract_transcript` (`extractTranscriptTask`, declared in `memory`): segments and the contact list go in as data; facts come out citing a contact and a segment.
-- `extractTranscriptFacts`: keeps only facts whose quote is in the cited segment, then admits (`internal_write`) as the calling person: `propose` stores one proposal, `do` writes facts with evidence at the segment minute.
+- `extractTranscriptFacts`: keeps only facts whose quote is in the cited segment, then admits (`internal_write`) as the AI (system) actor, so autonomy `suggest` and `off` apply (the route's session middleware enforces the calling person's role): `propose` stores one proposal, `do` writes facts with evidence at the segment minute.
 - `transcriptContacts`: the contacts the extraction may attribute facts to (the linked event's attendees that match a contact email).
 - `POST /transcripts/:id/facts` (member) runs it.
 - The `internal_write` handler gains kind `memory.transcript_facts`: it rebuilds the quote from the transcript under `for share` and fails closed.
-- Migration (next free number at build time): a meetings-owned `security definer` function that does the locked read of cited segments for the handler.
+- Migration 0056: a meetings-owned `security definer` function that does the locked read of cited segments for the handler.
+- Migration 0057: replaces `proposals_guard_transition` (0049 body plus one condition) so a stale transcript approval can reject with reason `source-removed`.
 - A transcript proposal's payload holds the transcript id and, per fact, the segment position, start second and the quote's character offset and length in the segment, never transcript text. The quote the reviewer sees is exactly that substring.
 
 ## Out of scope

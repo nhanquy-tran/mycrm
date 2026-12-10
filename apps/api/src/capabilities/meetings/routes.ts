@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type pg from "pg";
 import type { AppEnv } from "../../app";
+import { extractTranscriptFacts } from "../memory";
 import { readTranscript } from "./read";
 import {
   deleteTranscript,
@@ -117,6 +118,26 @@ export function meetingRoutes(pool: pg.Pool, deps: MeetingDeps = {}): Hono<AppEn
       if (result.status === "unavailable") return unavailable(c);
       const view = await getSummary(pool, scope, id);
       return view ? c.json(view) : unavailable(c);
+    } catch {
+      return unavailable(c);
+    }
+  });
+
+  app.post("/transcripts/:id/facts", async (c) => {
+    const id = c.req.param("id");
+    if (!isUuid(id)) return notFound(c);
+    if (!deps.ai) return unavailable(c);
+    const scope = scopeOf(c);
+    try {
+      const result = await extractTranscriptFacts(
+        pool,
+        deps.ai,
+        { workspaceId: scope.workspaceId, transcriptId: id, userId: scope.userId },
+        { report: (line) => console.warn(line) },
+      );
+      if (result.status === "not_found") return notFound(c);
+      if (result.status === "skipped" && result.code === "not_admitted") return c.json({ error: "not_admitted" }, 403);
+      return c.json(result);
     } catch {
       return unavailable(c);
     }

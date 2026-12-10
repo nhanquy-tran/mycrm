@@ -76,7 +76,7 @@ export type EvidenceTx = {
   insertValue(workspaceId: string, input: EvidenceInput): Promise<EvidenceView>;
   findValue(
     workspaceId: string,
-    query: { recordTable: string; recordId: string; field: string; sourceId: string; value: string },
+    query: { recordTable: string; recordId: string; field: string; sourceId: string; value: string; sourceType?: string },
   ): Promise<EvidenceView | null>;
 };
 
@@ -278,8 +278,9 @@ export const evidenceTx = (client: Queryable): EvidenceTx => ({
     const r = await client.query<Row>(
       `select ${COLUMNS} from field_values
        where workspace_id = $1 and record_table = $2 and record_id = $3 and field = $4 and source_id = $5 and value = $6
+         and ($7::text is null or source_type = $7)
        order by created_at, id limit 1`,
-      [workspaceId, query.recordTable, query.recordId, query.field, query.sourceId, query.value],
+      [workspaceId, query.recordTable, query.recordId, query.field, query.sourceId, query.value, query.sourceType ?? null],
     );
     const row = r.rows[0];
     return row ? toView(row) : null;
