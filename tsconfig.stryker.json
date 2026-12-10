@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["apps/api/src", "packages/ai/src"],
+  "exclude": ["**/*.test.ts"]
+}

@@ -8,3 +8,5 @@ coverage/
 .factory/tmp/
 *.log
 apps/api/evals/results.json
+.stryker-tmp/
+reports/

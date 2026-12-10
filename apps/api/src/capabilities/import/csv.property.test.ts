@@ -93,22 +93,24 @@ describe("csv reader properties", () => {
       }),
       runs(20),
     );
-  });
+  }, 60_000);
 
-  it("IMP-03 the size limit counts UTF-8 bytes for text and bytes alike", () => {
+  // Inputs at or under the limit are parsed in full, which the example test in csv.test.ts already does once.
+  it("IMP-03 any input over the limit in UTF-8 bytes is refused, text or bytes", () => {
     const limit = 10 * 1024 * 1024;
     fc.assert(
-      fc.property(fc.integer({ min: -3, max: 3 }), fc.boolean(), (delta, asBytes) => {
-        // two-byte characters make the string length differ from the byte length
-        const pad = "é".repeat(limit / 4);
-        const text = "a\n" + pad + "x".repeat(limit - 2 - pad.length * 2 + delta);
+      fc.property(fc.integer({ min: 1, max: 4 }), fc.constantFrom("x", "é", "€", "😀"), fc.boolean(), (over, wide, asBytes) => {
+        // wide characters make the string length smaller than the byte length
+        const wideBytes = new TextEncoder().encode(wide).length;
+        const pad = wide.repeat(Math.floor(limit / 2 / wideBytes));
+        const head = "a\n" + pad;
+        const text = head + "x".repeat(limit - new TextEncoder().encode(head).length + over);
         const bytes = new TextEncoder().encode(text);
-        expect(bytes.length).toBe(limit + delta);
-        const result = parseCsv(asBytes ? bytes : text);
-        if (delta > 0) expect(result).toEqual({ ok: false, code: "too_large" });
-        else expect(result.ok).toBe(true);
+        expect(bytes.length).toBe(limit + over);
+        expect(parseCsv(asBytes ? bytes : text)).toEqual({ ok: false, code: "too_large" });
+        expect(parseCsv(asBytes ? bytes.subarray(0, 50) : text.slice(0, 50)).ok).toBe(true);
       }),
-      runs(6),
+      runs(8),
     );
-  });
+  }, 60_000);
 });

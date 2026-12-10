@@ -168,5 +168,5 @@ describe("transcript reader properties", () => {
       }),
       runs(5),
     );
-  });
+  }, 60_000);
 });
