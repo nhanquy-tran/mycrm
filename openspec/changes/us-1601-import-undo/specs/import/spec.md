@@ -38,12 +38,12 @@ For an `update` row, each field of `written_fields` SHALL be restored to its pre
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-41 A company created by the batch is removed only when unused
-A company listed in `created_company` SHALL be deleted only after the batch's records are processed and only if no contact, deal, note or task references it and nobody edited it; otherwise it SHALL stay and be listed.
+A company listed in `created_company` SHALL be deleted only after the batch's records are processed and only if no contact, deal, note or task references it, no field evidence or memory fact exists for it, and nobody edited it; otherwise it SHALL stay and be listed.
 
 #### Scenario: IMP-41 an unused company goes, a shared one stays
-- **GIVEN** an applied deals batch that created companies `Acme` and `Beta`, where after the apply a person's contact was linked to `Beta`
+- **GIVEN** an applied deals batch that created companies `Acme`, `Beta` and `Gamma`, where after the apply a person's contact was linked to `Beta` and a memory fact was stored for `Gamma`
 - **WHEN** an admin undoes the batch
-- **THEN** `Acme` is deleted, `Beta` stays and is listed with reason `linked`
+- **THEN** `Acme` is deleted, `Beta` and `Gamma` stay with the memory fact intact and are listed with reason `linked`
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-42 A batch is undone at most once
