@@ -41,6 +41,7 @@ export type Deps = {
   google?: GoogleDeps;
   audit?: { store?: AuditStore };
   aiUsage?: AiUsageDeps;
+  plans?: AiUsageDeps;
   aiEgress?: AiEgressDeps;
   connections?: ConnectionDeps;
   agentTokens?: AgentTokenDeps;

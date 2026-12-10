@@ -1,7 +1,9 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MeResponse, WorkspaceRole } from "@mycrm/shared";
-import type { ProposalsApi } from "./api";
+import type { MeResponse, PlanUsageView, WorkspaceRole } from "@mycrm/shared";
+import type { ApiClient, ProposalsApi } from "./api";
+import type { PlanApi } from "./planApi";
+import { Root } from "./Root";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
 const meAs = (role: WorkspaceRole): MeResponse => ({
@@ -91,6 +93,38 @@ describe("WorkspaceHeader", () => {
       expect(links.indexOf("Ask")).toBeLessThan(links.indexOf("Contacts"));
       cleanup();
     }
+  });
+
+  it("PLN-47 the Plan link shows for members and admins only", async () => {
+    for (const role of ["admin", "member"] as const) {
+      render(<WorkspaceHeader me={meAs(role)} onSignOut={vi.fn(async () => {})} />);
+      expect(screen.getByRole("link", { name: "Plan" }).getAttribute("href")).toBe("/settings/plan");
+      cleanup();
+    }
+    render(<WorkspaceHeader me={meAs("viewer")} onSignOut={vi.fn(async () => {})} />);
+    expect(screen.queryByRole("link", { name: "Plan" })).toBeNull();
+    cleanup();
+
+    window.history.replaceState(null, "", "/settings/plan");
+    const api: ApiClient = {
+      me: vi.fn(async () => ({ kind: "ok" as const, me: meAs("member") })),
+      signOut: vi.fn(async () => true),
+      auditEvents: vi.fn(async () => ({ kind: "error" as const })),
+    };
+    const usage: PlanUsageView = {
+      plan: "pro",
+      entitlements: { maxDoAndTellClasses: null, allowDoSilently: true, weeklyMemoryReview: true, auditExport: false },
+      usage: {
+        actionClasses: { used: 2, limit: null, reached: false },
+        aiSpend: { month: "2026-12", spentUsd: 4.5, capUsd: 20, percent: 22, state: "normal" },
+        people: { count: 3, limit: null },
+      },
+    };
+    const plan: PlanApi = { get: vi.fn(async () => ({ kind: "ok" as const, usage })) };
+    const proposals: ProposalsApi = { list: vi.fn(async () => ({ kind: "ok" as const, rows: [], next: null })), decide: vi.fn() };
+    render(<Root api={api} plan={plan} proposals={proposals} navigate={vi.fn()} />);
+    expect(await screen.findByText("$4.50 of $20.00", { exact: false })).toBeTruthy();
+    expect(plan.get).toHaveBeenCalled();
   });
 
   it("ONB-55 route and header link", () => {
