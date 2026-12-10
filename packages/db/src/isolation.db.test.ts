@@ -80,6 +80,16 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  hubspot_connections: async (c, workspaceId) => {
+    const userId = await ensureMember(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      `insert into hubspot_connections (workspace_id, hub_id, scopes, token_ciphertext, connected_by)
+       values ($1, '123', array['crm.objects.contacts.read'], 'v1.a.b.c', $2) returning id`,
+      [workspaceId, userId],
+    );
+    return r.rows[0]?.id;
+  },
   onboarding_backfills: async (c, workspaceId) => {
     const userId = await ensureMember(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");
