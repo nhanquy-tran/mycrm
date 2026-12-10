@@ -121,7 +121,7 @@ features:
     risk: high
     items: 18
     stories:
-      - { id: US-0801, as: member, want: "facts about people and deals kept with the time they were true", so: "I can ask what was true last month", status: building }
+      - { id: US-0801, as: member, want: "facts about people and deals kept with the time they were true", so: "I can ask what was true last month", status: done }
       - { id: US-0802, as: member, want: "a contradicted fact retired, not overwritten", so: "history is never lost", status: done }
       - { id: US-0803, as: member, want: "my corrections to become trusted facts", so: "the CRM learns from me", status: done }
       - { id: US-0804, as: owner, want: "a company playbook memory (who we sell to, how, our stages)", so: "the AI works the way we sell", status: done }

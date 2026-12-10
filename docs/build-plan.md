@@ -122,13 +122,13 @@ Updated 10 Dec 2026. Details per run are in [build-log/](build-log/).
 |---|---|---|---|
 | F-01 to F-14 | P0 | done, except Microsoft 365 mail (#18, on hold), widgets in Claude and ChatGPT (US-1203, deferred) and custom objects (out of scope) | 9-10 Dec ([days 3-5 log](build-log/2026-12-09-days-3-5.md)) |
 | F-15 Plans, F-16 Import, F-17 Meetings | P1 | done | 10 Dec ([P1 log](build-log/2026-12-10-p1.md)), ahead of the day-4 checkpoint |
-| Quote deletion (US-0302), extraction backfill (US-0801) | owner follow-ups | done (#288 being built) | 10 Dec |
+| Quote deletion (US-0302), extraction backfill (US-0801) | owner follow-ups | done | 10 Dec |
 
 Still open: hosting gate #30 (on hold), the day-5 walk-through (O7 test mailbox) and the owner items in the P1 log.
 
 ## 11. Log
 
-- 2026-12-10: P1 built (F-15 plans, F-16 import and HubSpot sync, F-17 meetings) plus quote deletion (US-0302) and extraction backfill (US-0801, #288): 52 PRs merged from 23:17 9 Dec to 02:36 10 Dec UTC. ADRs 0013, 0014 and 0015 proposed for the owner. Decisions and owner items: [build-log/2026-12-10-p1.md](build-log/2026-12-10-p1.md).
+- 2026-12-10: P1 built (F-15 plans, F-16 import and HubSpot sync, F-17 meetings) plus quote deletion (US-0302) and extraction backfill (US-0801, #288): 53 PRs merged from 23:17 9 Dec to 02:58 10 Dec UTC. ADRs 0013, 0014 and 0015 proposed for the owner. Decisions and owner items: [build-log/2026-12-10-p1.md](build-log/2026-12-10-p1.md).
 - 2026-12-10: Owner answered the day 3-5 items: ADRs 0011 and 0012 accepted, quotes deleted on purge or exclusion, extraction backfill wanted, P1 goes ahead.
 - 2026-12-09 (afternoon): Day-1 wave specced and reviewed: 20 items (#2-#17, #25, #29, #32; #18 on hold) with spec-writer and spec-reviewer agents (up to 6 in parallel), architect findings folded in (spec PRs #36, #34). Merged builds: #2 (PR #22), #4 (#31), #12 (#35), #29 (#39). Post-merge architect review of #2 found 3 mediums: two fixed by #29, one tracked as hosting gate #30. Factory fixes found while building and released the same day: land crash (v1.12.1), land merged with pending runs (v1.13.1), architect verdict as a status (v1.13.3), scheduler ignored dependencies and locks with batch spec commits (v1.13.2), no Postgres in build jobs (v1.14.0), change lookup picked the wrong change for batch commits (v1.14.1). Rule: one issue per spec PR. Scheduler on at 6 lanes; actual parallelism is set by the dependency graph (2-5). A background lander lands green factory PRs with `land --require security`.
 - 2026-12-09: U6 released (ai-factory v1.13.0, eval gate); adopt with the golden set in M4. Owner decided O1b. Specs never fix migration numbers (CLAUDE.md rule 10). ADR-0010 audit log. Pilot build of #2 started.
