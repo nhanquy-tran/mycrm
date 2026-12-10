@@ -817,7 +817,10 @@ export type MeetingsResult<T> =
   | { kind: "unavailable" };
 
 export type MeetingsApi = {
-  list: (dealId?: string | null) => Promise<MeetingsResult<{ items: TranscriptView[] }>>;
+  list: (
+    dealId?: string | null,
+    cursor?: string | null,
+  ) => Promise<MeetingsResult<{ items: TranscriptView[]; nextCursor?: string | null }>>;
   upload: (file: File, dealId?: string | null) => Promise<MeetingsResult<TranscriptView>>;
   get: (id: string) => Promise<MeetingsResult<TranscriptView>>;
   segments: (id: string) => Promise<MeetingsResult<SegmentView[]>>;
@@ -846,7 +849,13 @@ export function createMeetingsApi(fetchFn: typeof fetch = (...args) => fetch(...
     }
   }
   return {
-    list: (dealId) => call(`/api/transcripts${dealId ? `?dealId=${encodeURIComponent(dealId)}` : ""}`),
+    list: (dealId, cursor) => {
+      const q = new URLSearchParams();
+      if (dealId) q.set("dealId", dealId);
+      if (cursor) q.set("cursor", cursor);
+      const qs = q.toString();
+      return call(`/api/transcripts${qs ? `?${qs}` : ""}`);
+    },
     upload: (file, dealId) => {
       const q = new URLSearchParams({ title: file.name.slice(0, 200) || "Untitled meeting" });
       if (dealId) q.set("dealId", dealId);

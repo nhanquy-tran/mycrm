@@ -188,6 +188,21 @@ describe("MeetingPage", () => {
     expect(await screen.findByText("No meetings yet")).toBeTruthy();
   });
 
+  it("MTG-50 Load more fetches the next page with the cursor and appends it", async () => {
+    serve((_m, url) =>
+      url.includes("cursor=c1")
+        ? { status: 200, body: { items: [transcript(T2, "Renewal call")], nextCursor: null } }
+        : { status: 200, body: { items: [transcript(T1, "Kickoff call")], nextCursor: "c1" } },
+    );
+    open("/meetings");
+    await screen.findByText("Kickoff call");
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Renewal call")).toBeTruthy();
+    expect(screen.getByText("Kickoff call")).toBeTruthy();
+    expect(calls.some((c) => c.url.includes("cursor=c1"))).toBe(true);
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
   it("MTG-51 points and segments are shown as text", async () => {
     serve(
       detail({

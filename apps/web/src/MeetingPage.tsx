@@ -24,6 +24,9 @@ function MeetingList({ role, meetings, navigate }: Omit<Props, "path">) {
   const dealId = search.get("dealId");
   const canUpload = role === "admin" || role === "member";
   const [rows, setRows] = useState<TranscriptView[] | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [file, setFile] = useState<File | null>(null);
@@ -36,6 +39,7 @@ function MeetingList({ role, meetings, navigate }: Omit<Props, "path">) {
       if (!live) return;
       if (r.kind === "ok") {
         setRows(r.value.items);
+        setNextCursor(r.value.nextCursor ?? null);
         setFailed(false);
       } else if (r.kind === "unauthenticated") navigate("/sign-in");
       else setFailed(true);
@@ -44,6 +48,19 @@ function MeetingList({ role, meetings, navigate }: Omit<Props, "path">) {
       live = false;
     };
   }, [meetings, dealId, navigate, attempt]);
+
+  const loadMore = async () => {
+    if (!nextCursor) return;
+    setMoreBusy(true);
+    setMoreFailed(false);
+    const r = await meetings.list(dealId, nextCursor);
+    setMoreBusy(false);
+    if (r.kind === "ok") {
+      setRows((prev) => [...(prev ?? []), ...r.value.items]);
+      setNextCursor(r.value.nextCursor ?? null);
+    } else if (r.kind === "unauthenticated") navigate("/sign-in");
+    else setMoreFailed(true);
+  };
 
   const upload = async (e: FormEvent) => {
     e.preventDefault();
@@ -107,6 +124,16 @@ function MeetingList({ role, meetings, navigate }: Omit<Props, "path">) {
             ))}
           </tbody>
         </table>
+      )}
+      {moreFailed && (
+        <p className="alert" role="alert">
+          We couldn't load more meetings.
+        </p>
+      )}
+      {nextCursor && (
+        <button type="button" className="button secondary" disabled={moreBusy} onClick={() => void loadMore()}>
+          Load more
+        </button>
       )}
     </section>
   );
