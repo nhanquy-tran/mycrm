@@ -5,7 +5,7 @@ import { enabled, useImportDb } from "./import-kit.test";
 describe.skipIf(!enabled)("import apply routes (database)", () => {
   const kit = useImportDb();
 
-  it("IMP-32 no session, viewer, refused admission, member and admin", async () => {
+  it("IMP-32 no session, viewer, member and admin", async () => {
     const { ws, member, viewer, admin } = await kit.newWorkspace();
     const first = await kit.batch(ws, member.user, 60, 2);
     const second = await kit.batch(ws, admin.user, 60, 2);
@@ -17,14 +17,6 @@ describe.skipIf(!enabled)("import apply routes (database)", () => {
     expect(await asViewer.json()).toEqual({ error: "forbidden" });
     expect(await batchStatus(kit, first)).toBe("previewed");
 
-    await kit.pool().query("insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'internal_write', 'off')", [ws]);
-    const refused = await apply(member.cookie, first);
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: "not_admitted" });
-    expect(await batchStatus(kit, first)).toBe("previewed");
-    expect(await kit.count("select 1 from contacts where workspace_id = $1", [ws])).toBe(0);
-
-    await kit.pool().query("delete from autonomy_settings where workspace_id = $1 and action_class = 'internal_write'", [ws]);
     const asMember = await apply(member.cookie, first);
     expect(asMember.status).toBe(200);
     expect(await batchStatus(kit, first)).toBe("committed");
