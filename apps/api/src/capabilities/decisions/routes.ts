@@ -10,7 +10,9 @@ import {
   type AutonomySettingView,
 } from "@mycrm/shared";
 import type { AppEnv } from "../../app";
+import { entitlements, getWorkspacePlan } from "../plans";
 import { requireRole, withWorkspace } from "../workspaces";
+import { maxLevelFor } from "./plan-cap";
 import { inboxRoutes } from "./inbox-routes";
 
 const view = (actionClass: ActionClass, stored: AutonomyLevel | undefined): AutonomySettingView => ({
@@ -52,6 +54,14 @@ export function decisionsRoutes(pool: pg.Pool): Hono<AppEnv> {
       return c.json({ error: "exceeds_plan" }, 400);
     }
     const session = c.get("session");
+    if (level === "do_silently") {
+      try {
+        const plan = await getWorkspacePlan(pool, session.workspaceId);
+        if (maxLevelFor(entitlements(plan)) !== "do_silently") return c.json({ error: "plan_limit" }, 403);
+      } catch {
+        return c.json({ error: "unavailable" }, 503);
+      }
+    }
     try {
       await withWorkspace(
         pool,
