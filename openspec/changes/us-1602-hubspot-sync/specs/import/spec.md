@@ -69,7 +69,7 @@ On HubSpot 401 or 403 the sync SHALL set the connection status `error` through `
 #### Scenario: IMP-74 401 pauses and the next tick skips the workspace
 - **GIVEN** an active connection and a stub answering 401, and another workspace whose connecting admin was deleted
 - **WHEN** the tick runs twice
-- **THEN** the connection is `error` after the first, the second makes no HubSpot request for that workspace, the cursor is unchanged, the other workspace made no request and has `last_error = 'owner_missing'`, and the token appears in no log line or error
+- **THEN** the connection is `error` after the first, the second makes no HubSpot request for that workspace, the cursor is unchanged, the other workspace made no request and has `last_error = 'owner_missing'` on its sync state rows even though it never fetched, and the token appears in no log line or error
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-75 Sync is tenant-isolated and fails closed without a tenant
