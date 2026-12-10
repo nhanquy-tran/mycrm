@@ -69,7 +69,7 @@ The route SHALL answer 401 without a session and 403 `forbidden` to a member or 
 
 #### Scenario: IMP-44 no session, viewer, member, refused admission, admin
 - **GIVEN** workspace A with a viewer, a member and an admin, and an applied batch
-- **WHEN** an undo is made with no session, as the viewer, as the member, as the admin with `internal_write` set to `off`, then as the admin with it restored
+- **WHEN** an undo is made with no session, as the viewer, as the member, as the admin while admission cannot read the autonomy settings (admission refuses, fail closed), then as the admin with admission working
 - **THEN** the answers are 401, 403 `forbidden`, 403 `forbidden`, 403 `not_admitted` with the batch still `committed`, and 200
 - Test: `apps/api/src/capabilities/import/undo-routes.test.ts`
 
