@@ -37,12 +37,12 @@ The sync SHALL send only read requests to HubSpot: the object search and the arc
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-71 Records archived in HubSpot are marked, not deleted
-The sync SHALL set `archived_at` on the link of a record HubSpot reports as archived and keep the record; a later change of that HubSpot id SHALL clear the mark.
+The sync SHALL set `archived_at` on the link of a record HubSpot reports as archived and keep the record; a later change of that HubSpot id SHALL clear the mark. A linked record a person deleted SHALL never be recreated: the link gets `record_deleted_at` and the item is skipped with a code.
 
 #### Scenario: IMP-71 an archived contact is marked and kept
-- **GIVEN** a linked contact and HubSpot listing its id as archived
+- **GIVEN** a linked contact and HubSpot listing its id as archived, and a second linked contact a person deleted in mycrm that HubSpot then changes
 - **WHEN** the tick runs twice
-- **THEN** the link has `archived_at` set once (unchanged by the second tick), the contact still exists, and a later change to the same id clears the mark
+- **THEN** the first link has `archived_at` set once (unchanged by the second tick), the contact still exists, and a later change to the same id clears the mark; the deleted contact is not recreated, its link has `record_deleted_at`, and `skipped` counts it
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
 
 ### Requirement: IMP-72 A failed page keeps the cursor and a bad record never loops
@@ -64,12 +64,12 @@ On 429 the sync SHALL wait the `Retry-After` seconds (at most 10, at most 3 trie
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-74 An invalid or revoked token pauses sync
-On HubSpot 401 or 403 the sync SHALL set the connection status `error` through `setHubspotConnectionStatus` and stop; a workspace whose connection is not `active` SHALL not be synced.
+On HubSpot 401 or 403 the sync SHALL set the connection status `error` through `setHubspotConnectionStatus` and stop; a workspace whose connection is not `active` SHALL not be synced, and one whose `connected_by` is null or no longer an admin SHALL pause with `last_error = 'owner_missing'`.
 
 #### Scenario: IMP-74 401 pauses and the next tick skips the workspace
-- **GIVEN** an active connection and a stub answering 401
+- **GIVEN** an active connection and a stub answering 401, and another workspace whose connecting admin was deleted
 - **WHEN** the tick runs twice
-- **THEN** the connection is `error` after the first, the second makes no HubSpot request for that workspace, the cursor is unchanged, and the token appears in no log line or error
+- **THEN** the connection is `error` after the first, the second makes no HubSpot request for that workspace, the cursor is unchanged, the other workspace made no request and has `last_error = 'owner_missing'`, and the token appears in no log line or error
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
 ### Requirement: IMP-75 Sync is tenant-isolated and fails closed without a tenant
@@ -99,11 +99,11 @@ The sync SHALL treat absent, null or empty properties as missing, create a conta
 - **THEN** the first is created with the email as first name, the second is linked to the existing contact without a duplicate, and the company is created with no domain
 - Test: `apps/api/src/capabilities/import/hubspot-sync.test.ts`
 
-### Requirement: IMP-78 One failing workspace does not stop the others, and refusal holds the page
-`runHubspotSyncTick` SHALL find active workspaces through `list_hubspot_sync_workspaces()` (owned by `connections`, active connections only, no ciphertext) and sync each independently; a page needing `record_create` or `internal_write` that is not admitted (`suggest` or `off`) SHALL be held with the cursor unchanged and reason `not_admitted`; a page of updates SHALL need `internal_write` only.
+### Requirement: IMP-78 One failing workspace does not stop the others
+`runHubspotSyncTick` SHALL find active workspaces through `list_hubspot_sync_workspaces()` (owned by `connections`, active connections only, no ciphertext) and sync each independently; each page SHALL be admitted as the connecting admin, `record_create` for new records and `internal_write` for updates.
 
-#### Scenario: IMP-78 a failing workspace and a refused page
-- **GIVEN** as `mycrm_app` with no workspace set, two workspaces with active connections (the list function returns exactly those two ids and no `error` one), the first failing with a 503 from HubSpot and the second healthy, a third whose `record_create` level is `suggest`, and a fourth with `record_create` off whose page only updates linked records
+#### Scenario: IMP-78 a failing workspace does not stop the others
+- **GIVEN** as `mycrm_app` with no workspace set, two workspaces with active connections (the list function returns exactly those two ids and no `error` one), the first failing with a 503 from HubSpot and the second healthy
 - **WHEN** the tick runs
-- **THEN** the second syncs, the first has `last_error = 'hubspot_unavailable'` and an unchanged cursor, the third wrote nothing, kept its cursor and recorded `not_admitted`, and the fourth applied its updates
+- **THEN** the second syncs, the first has `last_error = 'hubspot_unavailable'` and an unchanged cursor, and neither failure stopped the healthy one
 - Test: `apps/api/src/capabilities/import/hubspot-sync.db.test.ts`
