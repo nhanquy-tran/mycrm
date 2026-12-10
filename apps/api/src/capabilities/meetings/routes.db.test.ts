@@ -230,6 +230,23 @@ describe.skipIf(!enabled)("transcript routes (database)", () => {
     expect(logged.join("\n")).not.toContain("Salary review");
   });
 
+  it("MTG-50 the list filters by dealId inside the workspace", async () => {
+    const ws = await newWorkspace();
+    const other = await newWorkspace();
+    const m = await newMember(ws);
+    const dl = await deal(ws);
+    const onDeal = await seed(ws, m.user, "2026-12-01T10:00:00Z");
+    await seed(ws, m.user, "2026-12-01T11:00:00Z");
+    await owner("update transcripts set deal_id = $1 where id = $2", [dl, onDeal]);
+    const a = app();
+    const res = await get(a, m, `/transcripts?dealId=${dl}`);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { items: { id: string }[] }).items.map((i) => i.id)).toEqual([onDeal]);
+    const foreignDeal = await get(a, m, `/transcripts?dealId=${await deal(other)}`);
+    expect(((await foreignDeal.json()) as { items: unknown[] }).items).toEqual([]);
+    expect((await get(a, m, "/transcripts?dealId=nope")).status).toBe(400);
+  });
+
   it("MTG-18 pages follow the cursor and other workspaces are invisible", async () => {
     const ws = await newWorkspace();
     const other = await newWorkspace();

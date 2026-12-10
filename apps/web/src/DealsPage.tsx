@@ -218,6 +218,7 @@ function DealDetail({
           Edit
         </a>
       )}{" "}
+      <a href={`/meetings?dealId=${d.id}`}>Meetings</a>{" "}
       <a href="/deals">Back to deals</a>
     </section>
   );
