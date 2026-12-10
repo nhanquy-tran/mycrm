@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { createPool } from "@mycrm/db";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
-import { removeProposalQuotes } from "../decisions";
+import { removeProposalQuotes, removeProposalSourceText } from "../decisions";
 import { removeQuotesForSources } from "../evidence";
 import { createSession, loadSessionConfig, withAppRole, withWorkspace } from "../workspaces";
 import { pgExclusionStore, type QuoteRemovers } from "./index";
@@ -13,7 +13,8 @@ const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const codeOf = (e: unknown) => (e as { code?: string }).code;
 const removers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalQuotes };
-const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
+const payloadRemovers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalSourceText };
+const sessionConfig =loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 // a pool whose single client runs inside the open transaction of `c`: begin, commit and rollback become savepoint calls
 function insideTransaction(c: pg.PoolClient): pg.Pool {
@@ -244,6 +245,79 @@ describe.skipIf(!enabled)("capture exclusions (database)", () => {
         await c.query("rollback").catch(() => undefined);
         c.release();
       }
+    }
+  });
+
+  const payloadProposal = (ws: string, sourceId: string, quote: string, key: string) =>
+    pool.query(
+      `insert into proposals (workspace_id, action_class, payload, summary, source_type, source_id, evidence_quote, dedupe_key)
+       values ($1, 'internal_write', $2::jsonb, 'Update the contact', 'message', $3, 'evidence text', $4)`,
+      [ws, JSON.stringify({ kind: "memory.facts", facts: [{ predicate: "job title", object: "Buyer", quote }] }), sourceId, key],
+    );
+  const payloadRow = async (ws: string, key: string) =>
+    (await pool.query("select status, reject_reason, payload, payload::text as text from proposals where workspace_id = $1 and dedupe_key = $2", [ws, key]))
+      .rows[0];
+
+  it("CAP-82 purge and exclusion scrub the matching payloads", async () => {
+    const a = await newWorkspace();
+    const store = pgExclusionStore(pool, payloadRemovers);
+    const ann = await mail(a.ws, "Ann <ann@big.test>", "ann", null);
+    await mail(a.ws, "b@x.test", "b", null);
+    await payloadProposal(a.ws, ann, "quote from ann", "from-ann");
+    await payloadProposal(a.ws, "acct@x.test:b", "quote from b", "from-b");
+
+    await store.addExclusion(a.ws, a.user, { kind: "address", value: "Ann@Big.test" });
+
+    const scrubbed = await payloadRow(a.ws, "from-ann");
+    expect(scrubbed.payload).toEqual({ kind: "memory.facts", sourceRemoved: true });
+    expect(scrubbed).toMatchObject({ status: "rejected", reject_reason: "source-removed" });
+    expect(scrubbed.text).not.toContain("quote from ann");
+    const kept = await payloadRow(a.ws, "from-b");
+    expect(kept).toMatchObject({ status: "pending", reject_reason: null });
+    expect(kept.text).toContain("quote from b");
+  });
+
+  it("CAP-83 a function owner without bypassrls fails the purge and the exclusion", async () => {
+    const a = await newWorkspace();
+    const item = await mail(a.ws, "ann@x.test", "m1", null);
+    const quote = `payload secret ${randomUUID()}`;
+    await payloadProposal(a.ws, item, quote, "secret");
+    const fn = "decisions_remove_proposal_payloads";
+    const role = `nobypass_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query(`create role ${role} nologin nosuperuser nobypassrls`);
+      await c.query(
+        `do $$ declare f regprocedure; begin
+           for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                     where n.nspname = 'public' and p.proname = '${fn}' loop
+             execute format('alter function %s owner to ${role}', f);
+           end loop;
+         end $$`,
+      );
+      const owners = await c.query("select pg_get_userbyid(proowner) as o from pg_proc where proname = $1", [fn]);
+      expect(owners.rows.map((r) => r.o)).toEqual([role]);
+
+      const code = await pgExclusionStore(insideTransaction(c), payloadRemovers)
+        .addExclusion(a.ws, a.user, { kind: "address", value: "ann@x.test" })
+        .then(() => null, codeOf);
+      expect(code).toBe("42501");
+
+      const q = (sql: string) => c.query(sql, [a.ws]).then((r) => r.rows);
+      const rows = await q("select status, payload::text as text from proposals where workspace_id = $1");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ status: "pending" });
+      expect(rows[0].text).toContain(quote);
+      expect(await q("select id from capture_items where workspace_id = $1")).toHaveLength(1);
+      expect(await q("select id from capture_exclusions where workspace_id = $1")).toHaveLength(0);
+      const logged = spies.flatMap((s) => s.mock.calls.flat()).map(String).join("\n");
+      expect(logged).not.toContain(quote);
+    } finally {
+      for (const s of spies) s.mockRestore();
+      await c.query("rollback").catch(() => undefined);
+      c.release();
     }
   });
 

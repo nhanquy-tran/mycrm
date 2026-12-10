@@ -15,7 +15,7 @@ import { connectionHasScope } from "./capabilities/connections";
 import { removeQuotesForSources } from "./capabilities/evidence";
 import {
   registerHandler,
-  removeProposalQuotes,
+  removeProposalSourceText,
   sendMailHandler,
   proposeSendMail,
   type SendMailDeps,
@@ -53,7 +53,7 @@ const connections = {
   encryptionKey,
   google: { config: googleConfig, fetch: globalThis.fetch },
   purgeMailboxData: (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
-    purgeMailboxData(client, workspaceId, accountEmail, { evidence: removeQuotesForSources, decisions: removeProposalQuotes }),
+    purgeMailboxData(client, workspaceId, accountEmail, { evidence: removeQuotesForSources, decisions: removeProposalSourceText }),
   mailboxDataImpact,
   afterConnect: async (who: { workspaceId: string; userId: string }) => void (await startBackfill(pool, who)),
 };

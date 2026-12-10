@@ -63,7 +63,7 @@ export function SourcePopover({
     if (!v || ledger === "" || ledger !== shown) return <p className="muted">{NONE}</p>;
     return (
       <div>
-        <blockquote>{v.quote}</blockquote>
+        {v.quote === null ? <p className="muted">Source removed</p> : <blockquote>{v.quote}</blockquote>}
         <p className="muted">
           Model: <span>{v.model}</span>
         </p>
