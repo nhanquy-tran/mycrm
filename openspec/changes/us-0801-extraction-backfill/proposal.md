@@ -1,4 +1,4 @@
-Depends on: #313
+Depends on: #287
 Touches: memory, capture, apps/api/src/capabilities/capture/store.ts, apps/api/src/capabilities/capture/index.ts, apps/api/src/capabilities/capture/search.ts, apps/api/src/capabilities/capture/purge.ts, apps/api/src/capabilities/entity-resolution/captured.ts, apps/api/src/capabilities/entity-resolution/index.ts, apps/worker/src/main.ts
 
 # Extraction backfills mail it skipped while the AI budget was closed
