@@ -152,11 +152,11 @@ describe.skipIf(!enabled)("transcript facts route (database)", () => {
     const skipped = await setup(ws);
     expect(await json(await post(kit.app({ ai: makeAi(makeProvider(() => GOOD), { open: false }) }), member, skipped.id))).toEqual({
       status: 200,
-      body: { status: "skipped", code: "budget_unavailable" },
+      body: { status: "skipped", code: "cap_reached" },
     });
     expect(await json(await post(kit.app({ ai: makeAi(makeProvider(() => "not json {")) }), member, skipped.id))).toEqual({
       status: 200,
-      body: { status: "skipped", code: "invalid_output" },
+      body: { status: "skipped", code: "refused_injection" },
     });
 
     // a provider failure

@@ -12,6 +12,7 @@ describe.skipIf(!enabled)("memory after transcript delete (database)", () => {
     await kit.autonomy(ws, "suggest");
     const { id, contacts } = await kit.setup(ws);
     const contactId = contacts[0] ?? "";
+    await kit.owner("update transcripts set uploaded_by = $1 where id = $2", [member.user, id]);
     const ai = makeAi(makeProvider(() => reply(BUDGET)));
     const app = kit.app();
     const extract = () => extractTranscriptFacts(kit.pool(), ai, { workspaceId: ws, transcriptId: id, userId: member.user });

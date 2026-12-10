@@ -28,8 +28,11 @@ export type WriteFactsInput = {
   sourceId: string;
   validFrom: Date;
   model: string;
-  facts: ExtractedFact[];
+  facts: (ExtractedFact & { startSeconds?: number })[];
   actor: Actor;
+  /** Defaults to a mail message and the mail extraction task. */
+  sourceType?: "message" | "transcript";
+  task?: string;
 };
 
 export type WrittenFact = { predicate: string; outcome: AssertOutcome | "skipped" };
@@ -37,6 +40,8 @@ export type WrittenFact = { predicate: string; outcome: AssertOutcome | "skipped
 /** Writes evidence and facts on the caller's workspace transaction; any error other than an old mail aborts the caller. */
 export async function writeFacts(client: pg.PoolClient, input: WriteFactsInput): Promise<WrittenFact[]> {
   const { workspaceId, contactId } = input;
+  const sourceType = input.sourceType ?? "message";
+  const task = input.task ?? TASK_NAME;
   const evidence = evidenceTx(client);
   const memory = memoryTx(client);
   const out: WrittenFact[] = [];
@@ -57,6 +62,7 @@ export async function writeFacts(client: pg.PoolClient, input: WriteFactsInput):
       field,
       sourceId: input.sourceId,
       value: f.object,
+      sourceType,
     });
     const row =
       found ??
@@ -65,12 +71,13 @@ export async function writeFacts(client: pg.PoolClient, input: WriteFactsInput):
         recordId: contactId,
         field,
         value: f.object,
-        sourceType: "message",
+        sourceType,
         sourceId: input.sourceId,
         quote: f.quote,
         model: input.model,
-        task: TASK_NAME,
+        task,
         confidence: f.confidence,
+        ...(f.startSeconds !== undefined && { startSeconds: f.startSeconds }),
       }));
     try {
       const res = await memory.assertFact(

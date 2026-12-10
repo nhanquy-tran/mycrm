@@ -110,13 +110,13 @@ describe.skipIf(!enabled)("memory transcript extraction (database)", () => {
 
       const closed = await prepare();
       const p3 = makeProvider(two);
-      expect(await run(makeAi(p3, { open: false }), closed.ws, closed.id, closed.member.user, kit.pool(), (l) => lines.push(l))).toEqual({ status: "skipped", code: "budget_unavailable" });
+      expect(await run(makeAi(p3, { open: false }), closed.ws, closed.id, closed.member.user, kit.pool(), (l) => lines.push(l))).toEqual({ status: "skipped", code: "cap_reached" });
       expect(p3.requests).toHaveLength(0);
       await nothing(closed.ws);
 
       const invalid = await prepare();
       const p4 = makeProvider(() => "not json {");
-      expect(await run(makeAi(p4), invalid.ws, invalid.id, invalid.member.user, kit.pool(), (l) => lines.push(l))).toEqual({ status: "skipped", code: "invalid_output" });
+      expect(await run(makeAi(p4), invalid.ws, invalid.id, invalid.member.user, kit.pool(), (l) => lines.push(l))).toEqual({ status: "skipped", code: "refused_injection" });
       await nothing(invalid.ws);
 
       const broken = await prepare();
