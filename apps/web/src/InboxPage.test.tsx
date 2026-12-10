@@ -141,6 +141,30 @@ describe("InboxPage", () => {
     expect(screen.getByText("Summary d2")).toBeTruthy();
   });
 
+  it("CAP-94 a proposal with a removed quote shows Source removed and can be decided", async () => {
+    const decide = vi.fn(async () => decided(["g1", "done"]));
+    const list = vi.fn(async () =>
+      ok([
+        proposal("g1", { actionClass: "stage_move", sourceType: "transcript", evidenceQuote: null }),
+        proposal("g2", { evidenceQuote: "Kept quote" }),
+      ]),
+    );
+    const { container } = page(client({ list, decide }));
+    await screen.findByText("Summary g1");
+
+    expect(screen.getByText("Source removed")).toBeTruthy();
+    expect(screen.getByText("Move stage")).toBeTruthy();
+    expect(screen.getByText("Transcript")).toBeTruthy();
+    const quotes = Array.from(container.querySelectorAll("blockquote")).map((q) => q.textContent);
+    expect(quotes).toEqual(["Kept quote"]);
+    expect(screen.getByText("Kept quote")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Summary g1" }));
+    fireEvent.click(button("Approve selected"));
+    await waitFor(() => expect(decide).toHaveBeenCalledTimes(1));
+    expect(decide).toHaveBeenCalledWith("approve", ["g1"]);
+  });
+
   it("DEC-42 filtering hides rows and drops their selection", async () => {
     const decide = vi.fn(async () => decided(["m1", "done"]));
     const list = vi.fn(async () =>
