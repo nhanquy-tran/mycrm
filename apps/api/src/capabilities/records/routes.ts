@@ -26,7 +26,7 @@ import { mountStages } from "./stages";
 import { mountTasks } from "./tasks";
 import { mountTimeline, pgTimelineSources, type EventSummaryLookup } from "./timeline";
 
-export function recordsRoutes(pool: pg.Pool, _summaries?: EventSummaryLookup): Hono<AppEnv> {
+export function recordsRoutes(pool: pg.Pool, summaries?: EventSummaryLookup): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   const run = <T>(c: Context<AppEnv>, write: boolean, fn: (tx: pg.PoolClient) => Promise<T>): Promise<T> => {
@@ -116,6 +116,6 @@ export function recordsRoutes(pool: pg.Pool, _summaries?: EventSummaryLookup): H
   mountViews(app, pool);
   mountTasks(app, pool);
   mountNotes(app, pool);
-  mountTimeline(app, pgTimelineSources(pool));
+  mountTimeline(app, pgTimelineSources(pool), summaries);
   return app;
 }
