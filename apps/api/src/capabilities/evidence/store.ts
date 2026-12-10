@@ -23,7 +23,7 @@ export type EvidenceInput = {
   confidence: number;
 };
 
-export type EvidenceView = EvidenceInput & { id: string; createdAt: string };
+export type EvidenceView = Omit<EvidenceInput, "quote"> & { id: string; createdAt: string; quote: string | null };
 
 export type PersonEditInput = { recordTable: string; recordId: string; field: string; value: string | null };
 
@@ -37,7 +37,7 @@ export type WinningValue = {
 
 export const DEFAULT_CONFIDENCE_THRESHOLD = 0.75;
 
-export type ReviewItemView = EvidenceInput & { id: string; createdAt: string };
+export type ReviewItemView = EvidenceView;
 
 export type EvidenceStore = {
   recordValue(
@@ -86,7 +86,7 @@ type Row = {
   value: string | null;
   source_type: string;
   source_id: string;
-  quote: string;
+  quote: string | null;
   model: string;
   task: string;
   confidence: string;

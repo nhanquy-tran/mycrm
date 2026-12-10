@@ -4,6 +4,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
+import { removeQuotesForSources } from "./index";
 
 const url = process.env.DATABASE_URL;
 const enabled = Boolean(url) || Boolean(process.env.CI);
@@ -37,6 +38,44 @@ describe.skipIf(!enabled)("evidence routes (database)", () => {
     await pool.query("delete from workspaces where id = any($1)", [workspaces]);
     await pool.query("delete from users where id = any($1)", [users]);
     await pool.end();
+  });
+
+  it("CAP-76 the value routes answer a null quote after removal", async () => {
+    const a = await newMember();
+    const recordId = randomUUID();
+    const m1Source = "a@x.test:msg1";
+    const m1Uuid = randomUUID();
+    const seed = (value: string, sourceId: string, quote: string, at: string) =>
+      pool.query(
+        `insert into field_values (workspace_id, record_table, record_id, field, value, source_type, source_id, quote, model, task, confidence, created_at)
+         values ($1, 'contacts', $2, 'email', $3, 'message', $4, $5, 'test-model', 'extract-contact', 0.9, $6)`,
+        [a.ws, recordId, value, sourceId, quote, at],
+      );
+    await seed("older@example.com", "a@x.test:msg2", "quote from m2", "2026-12-01T10:00:00Z");
+    await seed("newer@example.com", m1Source, "quote from m1", "2026-12-02T10:00:00Z");
+    await withWorkspace(pool, a.ws, (c) => removeQuotesForSources(c, [m1Source, m1Uuid]), { kind: "system", id: null });
+
+    const app = createApp({ dbReady: async () => true, workspaces: { pool, session } });
+    const query = `recordTable=contacts&recordId=${recordId}&field=email`;
+
+    const one = await app.request(`/evidence/value?${query}`, { headers: { cookie: a.cookie } });
+    expect(one.status).toBe(200);
+    expect(((await one.json()) as { value: Record<string, unknown> }).value).toMatchObject({
+      value: "newer@example.com",
+      model: "test-model",
+      task: "extract-contact",
+      confidence: 0.9,
+      quote: null,
+      quoteRemoved: true,
+    });
+
+    const many = await app.request(`/evidence/values?${query}`, { headers: { cookie: a.cookie } });
+    expect(many.status).toBe(200);
+    const body: unknown = await many.json();
+    const list = (Array.isArray(body) ? body : Object.values(body as Record<string, unknown>).find(Array.isArray)) as Record<string, unknown>[];
+    expect(list.map((r) => r.value)).toEqual(["newer@example.com", "older@example.com"]);
+    expect(list[0]).toMatchObject({ quote: null, quoteRemoved: true, model: "test-model", confidence: 0.9 });
+    expect(list[1]).toMatchObject({ quote: "quote from m2", quoteRemoved: false });
   });
 
   it("EVD-53 a value written to the ledger is read back through the route", async () => {

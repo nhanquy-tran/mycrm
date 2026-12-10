@@ -6,6 +6,8 @@ import { withWorkspace } from "../workspaces";
 export { mergeSuggestionRoutes } from "./merge-routes";
 export type { MergeSuggestionView } from "./merge-routes";
 export { colleagueGuard } from "./colleague-guard";
+export { matchExisting } from "./match";
+export type { MatchInput, MatchObject } from "./match";
 export type { GuardResult } from "./colleague-guard";
 
 export type ResolveInput = {

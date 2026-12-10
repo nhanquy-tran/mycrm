@@ -15,7 +15,7 @@ type ListRow = {
   summary: string;
   source_type: ProposalSourceType;
   source_id: string;
-  evidence_quote: string;
+  evidence_quote: string | null;
   status: ProposalStatus;
   created_at: Date;
   created_text: string;

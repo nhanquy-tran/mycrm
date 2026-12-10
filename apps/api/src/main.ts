@@ -12,8 +12,10 @@ import { listSentStyle, mailboxDataImpact, purgeMailboxData } from "./capabiliti
 import { settingsHandler } from "./capabilities/customisation";
 import { createRateLimiter, DEFAULT_RATE_LIMIT_PER_MINUTE } from "./capabilities/agent-surface";
 import { connectionHasScope } from "./capabilities/connections";
+import { removeQuotesForSources } from "./capabilities/evidence";
 import {
   registerHandler,
+  removeProposalQuotes,
   sendMailHandler,
   proposeSendMail,
   type SendMailDeps,
@@ -50,7 +52,8 @@ const connections = {
   session,
   encryptionKey,
   google: { config: googleConfig, fetch: globalThis.fetch },
-  purgeMailboxData,
+  purgeMailboxData: (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
+    purgeMailboxData(client, workspaceId, accountEmail, { evidence: removeQuotesForSources, decisions: removeProposalQuotes }),
   mailboxDataImpact,
   afterConnect: async (who: { workspaceId: string; userId: string }) => void (await startBackfill(pool, who)),
 };

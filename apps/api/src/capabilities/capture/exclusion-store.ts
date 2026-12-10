@@ -1,6 +1,8 @@
 import type pg from "pg";
 import type { ExclusionKind, ExclusionRuleView } from "@mycrm/shared";
 import { withWorkspace } from "../workspaces";
+import { removeQuotes, type QuoteRemovers } from "./purge";
+import { EXCLUSION_MATCH } from "./search";
 
 export type ExclusionStore = {
   listExclusions: (workspaceId: string) => Promise<ExclusionRuleView[]>;
@@ -17,7 +19,7 @@ const view = (r: Row): ExclusionRuleView => ({
   createdAt: new Date(r.created_at).toISOString(),
 });
 
-export function pgExclusionStore(pool: pg.Pool): ExclusionStore {
+export function pgExclusionStore(pool: pg.Pool, removers: QuoteRemovers): ExclusionStore {
   return {
     listExclusions: (workspaceId) =>
       withWorkspace(pool, workspaceId, async (tx) =>
@@ -32,10 +34,20 @@ export function pgExclusionStore(pool: pg.Pool): ExclusionStore {
         pool,
         workspaceId,
         async (tx) => {
+          const value = input.value.trim().toLowerCase();
           const r = await tx.query<Row>(
             "insert into capture_exclusions (workspace_id, kind, value) values ($1, $2, $3) returning id, kind, value, created_at",
-            [workspaceId, input.kind, input.value.trim().toLowerCase()],
+            [workspaceId, input.kind, value],
           );
+          if (input.kind !== "label") {
+            const items = await tx.query<{ id: string; source_id: string }>(
+              `select i.id::text as id, i.source_id
+                 from capture_items i, (select $1::text as kind, $2::text as value) e
+                where i.workspace_id = $3 and ${EXCLUSION_MATCH}`,
+              [input.kind, value, workspaceId],
+            );
+            await removeQuotes(tx, removers, items.rows);
+          }
           return view(r.rows[0] as Row);
         },
         { kind: "person", id: actorId },

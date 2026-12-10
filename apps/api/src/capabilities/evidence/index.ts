@@ -10,4 +10,5 @@ export type {
 } from "./store";
 export { evidenceRoutes } from "./routes";
 export { listFieldEvidence } from "./field-evidence";
+export { removeQuotesForSources } from "./remove-quotes";
 export type { FieldEvidence } from "./field-evidence";
