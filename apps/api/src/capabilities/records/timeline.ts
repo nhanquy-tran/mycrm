@@ -56,7 +56,12 @@ function decodeCursor(raw: string): TimelineCursor | null {
   return { at, kind: k, id };
 }
 
-export function mountTimeline(app: Hono<AppEnv>, sources: TimelineSources): void {
+export type EventSummaryLookup = (
+  workspaceId: string,
+  eventIds: string[],
+) => Promise<Map<string, { transcriptId: string; pointCount: number; points: { text: string; cites: number[] }[] }>>;
+
+export function mountTimeline(app: Hono<AppEnv>, sources: TimelineSources, _summaries?: EventSummaryLookup): void {
   for (const kind of ["contacts", "companies", "deals"] as const) {
     app.get(`/records/${kind}/:id/timeline`, async (c) => {
       const id = c.req.param("id");

@@ -24,9 +24,9 @@ import { mountViews } from "./views";
 import { mountNotes } from "./notes";
 import { mountStages } from "./stages";
 import { mountTasks } from "./tasks";
-import { mountTimeline, pgTimelineSources } from "./timeline";
+import { mountTimeline, pgTimelineSources, type EventSummaryLookup } from "./timeline";
 
-export function recordsRoutes(pool: pg.Pool): Hono<AppEnv> {
+export function recordsRoutes(pool: pg.Pool, _summaries?: EventSummaryLookup): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   const run = <T>(c: Context<AppEnv>, write: boolean, fn: (tx: pg.PoolClient) => Promise<T>): Promise<T> => {
