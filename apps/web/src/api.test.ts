@@ -16,7 +16,7 @@ import {
 describe("proposals client", () => {
   it("DEC-40 the client maps answers and fails safe", async () => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-    const row = (id: string, quote: string) => ({
+    const row = (id: string, quote: unknown) => ({
       id,
       actionClass: "merge",
       summary: "Merge Ana and Anna",
@@ -38,7 +38,10 @@ describe("proposals client", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(json({ proposals: rows, nextCursor: "c2" }))
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(json({ proposals: [row("n", null)], nextCursor: null }))
       .mockResolvedValueOnce(json({ proposals: [row("c", "   ")], nextCursor: null }))
+      .mockResolvedValueOnce(json({ proposals: [row("d", 7)], nextCursor: null }))
+      .mockResolvedValueOnce(json({ proposals: [{ ...row("e", "x"), evidenceQuote: undefined }], nextCursor: null }))
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(json({ results }))
       .mockResolvedValueOnce(json({ error: "invalid_request" }, 400))
@@ -46,6 +49,9 @@ describe("proposals client", () => {
       .mockRejectedValueOnce(new Error("offline"));
     const api = createProposalsApi(fetchFn);
     expect(await api.list({ cursor: "c1", limit: 50 })).toEqual({ kind: "ok", rows, next: "c2" });
+    expect(await api.list()).toEqual({ kind: "ok", rows: [row("n", null)], next: null });
+    // blank, number, missing and network: CAP-93 accepts only a non-blank string or null
+    expect(await api.list()).toEqual({ kind: "error" });
     expect(await api.list()).toEqual({ kind: "error" });
     expect(await api.list()).toEqual({ kind: "error" });
     expect(await api.list()).toEqual({ kind: "error" });
@@ -60,11 +66,11 @@ describe("proposals client", () => {
     expect(url.searchParams.get("status")).toBe("pending");
     expect(url.searchParams.get("limit")).toBe("50");
     expect(url.searchParams.get("cursor")).toBe("c1");
-    expect(String(calls[4]?.[0])).toBe("/api/proposals/approve");
-    expect(calls[4]?.[1]?.method).toBe("POST");
-    expect(JSON.parse(String(calls[4]?.[1]?.body))).toEqual({ ids: ["a", "b"] });
-    expect(String(calls[5]?.[0])).toBe("/api/proposals/reject");
-    expect(JSON.parse(String(calls[5]?.[1]?.body))).toEqual({ ids: ["a"] });
+    expect(String(calls[7]?.[0])).toBe("/api/proposals/approve");
+    expect(calls[7]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(calls[7]?.[1]?.body))).toEqual({ ids: ["a", "b"] });
+    expect(String(calls[8]?.[0])).toBe("/api/proposals/reject");
+    expect(JSON.parse(String(calls[8]?.[1]?.body))).toEqual({ ids: ["a"] });
   });
 });
 
@@ -422,6 +428,45 @@ describe("evidence client", () => {
     expect(first.searchParams.get("recordTable")).toBe("contacts");
     expect(first.searchParams.get("recordId")).toBe(id);
     expect(first.searchParams.get("field")).toBe("email");
+  });
+
+  it("CAP-91 the evidence client passes a null quote through", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const evidence = {
+      value: "ana@acme.test",
+      quote: null,
+      quoteRemoved: true,
+      model: "m1",
+      task: "extract-contact",
+      sourceType: "message",
+      confidence: 0.9,
+      createdAt: "2026-12-01T10:00:00.000Z",
+    };
+    const page = {
+      items: [
+        {
+          id: "a1",
+          kind: "ai",
+          value: "ana@acme.test",
+          sourceType: "message",
+          sourceId: "m1",
+          quote: null,
+          model: "m1",
+          task: "extract-contact",
+          confidence: 0.9,
+          createdAt: "2026-12-01T10:00:00.000Z",
+        },
+      ],
+      next: null,
+    };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ value: evidence }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }));
+    const api = createEvidenceApi(fetchFn);
+
+    expect(await api.value("contacts", id, "email")).toEqual({ kind: "ok", value: evidence });
+    expect(await api.history("contacts", id, "email")).toEqual({ kind: "ok", value: page });
   });
 
   it("EVD-34 the client maps 200, 404, 503 and a network failure", async () => {
