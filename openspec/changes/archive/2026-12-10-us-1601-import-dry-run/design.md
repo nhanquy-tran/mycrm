@@ -6,7 +6,7 @@
 - **Matching** (`matchExisting`, lower-cased and trimmed, oldest row first):
   - contact by `email`; a row with no email is a `create`.
   - company by `domain`; a row with no domain is a `create`.
-  - deal by `name` and company: the company is found by name (case-insensitive); the deal matches when its name is equal and its `company_id` equals that company's id. A `company_name` that finds no company, or a row with none, matches only a deal with no company.
+  - deal by `name` and company: the company is found by name (case-insensitive); the deal matches when its name is equal and its `company_id` equals that company's id. A `company_name` that finds no company is a `create`; a row with no company name matches only a deal with no company.
   - Lookups are batched per object (`= any($1)`), never one query per row.
 - **In-file duplicates.** A second row with the same match key as an earlier row in the file becomes an `error` with code `duplicate_in_file`, so one file cannot create the same record twice later. Rows without a key are never duplicates.
 - **Row actions.** `create`: no match. `update`: a match; `matched_record_id` is stored, with no diff against current values. `error`: a `RowError` from `mapRows` or `duplicate_in_file`; only the code is stored, never cell text. Counts are `rows`, `create`, `update`, `error` and always add up.
