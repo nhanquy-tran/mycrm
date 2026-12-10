@@ -21,14 +21,12 @@ describe.skipIf(!enabled)("import undo routes (database)", () => {
     expect(await asMember.json()).toEqual({ error: "forbidden" });
     expect(await batchStatus(kit, batch)).toBe("committed");
 
-    await kit.seed("insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'internal_write', 'off')", [ws]);
-    const refused = await undo(admin.cookie, batch);
+    const refused = await undo(admin.cookie, batch, kit.failingPool(/autonomy_settings/i));
     expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({ error: "not_admitted" });
     expect(await batchStatus(kit, batch)).toBe("committed");
     expect(await kit.count("select 1 from contacts where workspace_id = $1", [ws])).toBe(3);
 
-    await kit.seed("delete from autonomy_settings where workspace_id = $1 and action_class = 'internal_write'", [ws]);
     const ok = await undo(admin.cookie, batch);
     expect(ok.status).toBe(200);
     expect(await batchStatus(kit, batch)).toBe("undone");

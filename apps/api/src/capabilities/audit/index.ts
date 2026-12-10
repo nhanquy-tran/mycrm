@@ -32,6 +32,15 @@ export async function recordImportApply(client: Pick<pg.PoolClient, "query">, wo
   );
 }
 
+/** One audit event for an undone import batch; carries the batch id only, never cell text. Runs in the caller's transaction. */
+export async function recordImportUndo(client: Pick<pg.PoolClient, "query">, workspaceId: string, actor: Actor, batchId: string): Promise<void> {
+  await client.query(
+    `insert into audit_events (workspace_id, actor_kind, actor_id, operation, table_name, row_id, changed_columns)
+     values ($1, $2, $3, 'update', 'import_undo', $4, $5)`,
+    [workspaceId, actor.kind, actor.id, batchId, ["status"]],
+  );
+}
+
 export type AuditQuery = {
   actorKind?: ActorKind;
   actorId?: string;
