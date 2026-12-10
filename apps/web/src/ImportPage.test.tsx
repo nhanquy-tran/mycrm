@@ -54,7 +54,10 @@ const CSV = "Full Name,Mail,Colour\nAna,ana@example.test,red\n";
 function csvFile(name = "people.csv", text = CSV) {
   const bytes = new TextEncoder().encode(text);
   const f = new File([bytes], name, { type: "text/csv" });
-  Object.defineProperty(f, "arrayBuffer", { value: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+  Object.defineProperty(f, "arrayBuffer", {
+    value: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    configurable: true,
+  });
   return f;
 }
 const choose = (f: File) => fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [f] } });
