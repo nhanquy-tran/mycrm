@@ -4,6 +4,7 @@ import type pg from "pg";
 import type { AppEnv } from "../../app";
 import { requireRole, withWorkspace } from "../workspaces";
 import { applyBatch } from "./apply";
+import { undoBatch } from "./undo";
 import { ImportRefusal, previewImport, readPreview } from "./preview";
 import type { ImportObject } from "./mapping";
 
@@ -71,6 +72,20 @@ export function importRoutes(pool: pg.Pool): Hono<AppEnv> {
     const s = c.get("session");
     try {
       const result = await applyBatch(pool, { workspaceId: s.workspaceId, userId: s.userId, batchId: id });
+      c.header("cache-control", "no-store");
+      return c.json(result);
+    } catch (e) {
+      if (e instanceof ImportRefusal) return c.json({ error: e.code }, e.status);
+      return c.json({ error: "unavailable" }, 503);
+    }
+  });
+
+  app.post("/import/batches/:id/undo", requireRole("admin"), async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json({ error: "not_found" }, 404);
+    const s = c.get("session");
+    try {
+      const result = await undoBatch(pool, { workspaceId: s.workspaceId, userId: s.userId, batchId: id });
       c.header("cache-control", "no-store");
       return c.json(result);
     } catch (e) {
