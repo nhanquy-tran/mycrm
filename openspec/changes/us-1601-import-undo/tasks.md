@@ -2,7 +2,7 @@
 - [ ] 1.1 Migration (next free number): `undone_at`, `undo_outcome`, grants (IMP-37; test `apps/api/src/capabilities/import/undo-migration.test.ts`)
 
 ## 2. Records, evidence, audit
-- [ ] 2.1 `apps/api/src/capabilities/evidence/`: `recordsWithEvidence`, exported from `index.ts` (IMP-39; test `apps/api/src/capabilities/import/undo.db.test.ts`)
+- [ ] 2.1 `apps/api/src/capabilities/evidence/`: `recordsWithEvidence`; `memory/index.ts`: `recordsWithFacts`; `meetings/index.ts`: `dealsWithTranscripts`, each exported from its `index.ts` (IMP-39; test `apps/api/src/capabilities/import/undo.db.test.ts`)
 - [ ] 2.2 `apps/api/src/capabilities/records/import-undo.ts`: `undoImportRows` (lock, checks after lock), exported from `index.ts` (IMP-38, IMP-39, IMP-40, IMP-41)
 - [ ] 2.3 `apps/api/src/capabilities/audit/index.ts`: `recordImportUndo` (IMP-46)
 

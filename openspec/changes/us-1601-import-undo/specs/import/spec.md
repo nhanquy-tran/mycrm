@@ -19,12 +19,12 @@ The database SHALL give `import_batches` an `undone_at` column and `import_rows`
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-39 Created records that were edited or linked stay and are listed
-A record created by the batch SHALL be kept, with reason `edited` or `linked`, when after locking it a person has edited any field, or a note, task or deal references it, or AI evidence from mail, events or transcripts exists for it; a record already deleted SHALL be reported `record_missing`.
+A record created by the batch SHALL be kept, with reason `edited` or `linked`, when after locking it a person has edited any field, or a note, task or deal references it, or field evidence, a memory fact, a stage check or a linked transcript exists for it; a record already deleted SHALL be reported `record_missing`.
 
 #### Scenario: IMP-39 edited and linked contacts stay
-- **GIVEN** an applied batch of five created contacts: one edited by a person, one with a note, one with a deal, one untouched, and one already deleted
+- **GIVEN** an applied batch of created contacts: one edited by a person, one with a note, one with a deal, one with a memory fact, one with a stage check on its deal, one with a linked transcript, one untouched, and one already deleted
 - **WHEN** an admin undoes the batch
-- **THEN** only the untouched contact is deleted, the other three stay and are listed with reasons `edited`, `linked`, `linked`, the fifth is `record_missing`, and the counts are `{ deleted: 1, restored: 0, kept: 3, missing: 1 }`
+- **THEN** only the untouched contact is deleted, the edited, noted, dealt, memory-fact, stage-check and transcript-linked ones stay and are listed with reasons `edited` and `linked`, the deleted one is `record_missing`, the memory fact, stage check and transcript still exist, and the counts are `{ deleted: 1, restored: 0, kept: 6, missing: 1 }`
 - Test: `apps/api/src/capabilities/import/undo.db.test.ts`
 
 ### Requirement: IMP-40 Changed values come back unless changed since
