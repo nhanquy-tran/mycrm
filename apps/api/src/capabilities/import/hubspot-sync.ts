@@ -168,7 +168,7 @@ async function writePage(
       );
       return { kind: "written", skipped };
     },
-    SYSTEM,
+    { kind: "person", id: String(conn.connectedBy) },
   );
 }
 

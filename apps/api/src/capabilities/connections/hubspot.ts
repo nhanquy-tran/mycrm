@@ -83,21 +83,28 @@ export function hubspotRoutes(deps: ConnectionDeps) {
     const check = await verifyHubspotToken(hubspot, token);
     if (!check.ok) return c.json({ error: check.error }, check.error === "hubspot_unavailable" ? 503 : 400);
 
+    const clearSyncPause = deps.hubspot?.clearSyncPause;
+    if (!clearSyncPause) return c.json({ error: "unavailable" }, 503);
     try {
       const ciphertext = encryptSecret(deps.encryptionKey, token, aad(s.workspaceId));
       const r = await withWorkspace(
         deps.pool,
         s.workspaceId,
-        (client) =>
-          client.query<ViewRow>(
+        async (client) => {
+          const saved = await client.query<ViewRow>(
             `insert into hubspot_connections (workspace_id, hub_id, scopes, token_ciphertext, connected_by)
              values ($1, $2, $3, $4, $5)
              on conflict (workspace_id) do update
                set hub_id = excluded.hub_id, scopes = excluded.scopes,
-                   token_ciphertext = excluded.token_ciphertext, status = 'active', updated_at = now()
+                   token_ciphertext = excluded.token_ciphertext, status = 'active',
+                   connected_by = excluded.connected_by, connected_at = now(), updated_at = now()
              returning ${VIEW_COLUMNS}`,
             [s.workspaceId, check.hubId, check.scopes, ciphertext, s.userId],
-          ),
+          );
+          await client.query("set local lock_timeout = '5s'");
+          await clearSyncPause(client, s.workspaceId);
+          return saved;
+        },
         { kind: "person", id: s.userId },
       );
       const row = r.rows[0];

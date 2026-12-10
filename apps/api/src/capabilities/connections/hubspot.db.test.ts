@@ -35,7 +35,7 @@ describe.skipIf(!enabled)("hubspot connection (database)", () => {
         session: sessionConfig,
         encryptionKey: key,
         google: { config: null, fetch: hubspotFetch },
-        hubspot: { fetch: hubspotFetch },
+        hubspot: { fetch: hubspotFetch, clearSyncPause: async () => undefined },
       },
     });
 
@@ -214,7 +214,6 @@ describe.skipIf(!enabled)("hubspot connection (database)", () => {
     );
     expect(crossInsert.code).toBe("42501");
     expect((await asApp({ ws: a.ws }, "update hubspot_connections set workspace_id = $1", [b.ws])).code).toBe("42501");
-    expect((await asApp({ ws: a.ws }, "update hubspot_connections set connected_by = null")).code).toBe("42501");
     expect((await asApp({ ws: a.ws }, "select hub_id from hubspot_connections")).rows).toHaveLength(1);
 
     await pool.query("delete from workspace_members where user_id = $1", [a.user]);

@@ -12,6 +12,7 @@ export type StoredConnection = {
 };
 export type PurgeCounts = { calendarEvents: number; heldMail: number; syncCursors: number };
 export type MailboxDataFn = (client: pg.PoolClient, workspaceId: string, accountEmail: string) => Promise<PurgeCounts>;
+export type ClearSyncPauseFn = (client: pg.PoolClient, workspaceId: string) => Promise<void>;
 export type ConnectionStore = {
   get(who: Who): Promise<StoredConnection | null>;
   upsert(
@@ -27,7 +28,7 @@ export type ConnectionDeps = {
   session: SessionConfig;
   encryptionKey: Buffer;
   google: { config: { clientId: string; clientSecret: string; publicUrl: string } | null; fetch: typeof fetch };
-  hubspot?: { fetch: typeof fetch };
+  hubspot?: { fetch: typeof fetch; clearSyncPause: ClearSyncPauseFn };
   store?: ConnectionStore;
   afterConnect?: (who: Who) => Promise<void>;
   purgeMailboxData?: MailboxDataFn;
