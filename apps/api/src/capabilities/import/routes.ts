@@ -7,6 +7,7 @@ import { applyBatch } from "./apply";
 import { undoBatch } from "./undo";
 import { ImportRefusal, previewImport, readPreview } from "./preview";
 import type { ImportObject } from "./mapping";
+import { readHubspotSyncStatus } from "./hubspot-status";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OBJECTS: readonly string[] = ["contacts", "companies", "deals"];
@@ -90,6 +91,17 @@ export function importRoutes(pool: pg.Pool): Hono<AppEnv> {
       return c.json(result);
     } catch (e) {
       if (e instanceof ImportRefusal) return c.json({ error: e.code }, e.status);
+      return c.json({ error: "unavailable" }, 503);
+    }
+  });
+
+  app.get("/import/hubspot-sync", requireRole("admin"), async (c) => {
+    const s = c.get("session");
+    try {
+      const result = await withWorkspace(pool, s.workspaceId, (tx) => readHubspotSyncStatus(tx, s.workspaceId));
+      c.header("cache-control", "no-store");
+      return c.json(result);
+    } catch {
       return c.json({ error: "unavailable" }, 503);
     }
   });

@@ -58,6 +58,7 @@ export function WorkspaceHeader({
         <a href="/settings/autonomy">Autonomy</a>
         {canReview && <a href="/settings/plan">Plan</a>}
         {canReview && <a href="/settings/import">Import</a>}
+        {me.role === "admin" && <a href="/settings/hubspot">HubSpot</a>}
         {canReview && <a href="/inbox">{inboxLabel}</a>}
         {(me.role === "admin" || me.role === "member") && <a href="/exclusions">Exclusions</a>}
         <a href="/merge-suggestions">Merge suggestions</a>
