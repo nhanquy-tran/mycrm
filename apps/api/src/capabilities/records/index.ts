@@ -19,5 +19,7 @@ export type { StageProposeFn, StageProposeOptions, StageTickOptions } from "./st
 export { applyAiValue, NotAdmittedError } from "./ai-value";
 export type { ApplyAiValueOptions, ApplyAiValueResult } from "./ai-value";
 export { existingContactEmails } from "./contact-emails";
+export { applyImportRows } from "./import-rows";
+export type { ImportRowInput, ImportRowResult, PersonEditedFn, ImportApplyObject } from "./import-rows";
 export { recordsReader, recordsWriter, CONTACT_LINKS } from "./entities";
 export type { ContactMatch, CompanyMatch, NewContact, DuplicatePair, DuplicateContact } from "./entities";

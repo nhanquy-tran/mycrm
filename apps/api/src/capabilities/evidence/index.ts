@@ -9,6 +9,7 @@ export type {
   WinningValue,
 } from "./store";
 export { evidenceRoutes } from "./routes";
+export { personEditedFields } from "./person-edited";
 export { listFieldEvidence } from "./field-evidence";
 export { removeQuotesForSources } from "./remove-quotes";
 export type { FieldEvidence } from "./field-evidence";

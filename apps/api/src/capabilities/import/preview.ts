@@ -32,7 +32,7 @@ export type PreviewInput = {
 
 export class ImportRefusal extends Error {
   constructor(
-    readonly status: 400 | 403 | 404 | 413,
+    readonly status: 400 | 403 | 404 | 409 | 413,
     readonly code: string,
   ) {
     super(code);

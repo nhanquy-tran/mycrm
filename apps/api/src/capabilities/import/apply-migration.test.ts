@@ -50,7 +50,7 @@ describe.skipIf(!enabled)("import apply migration (database)", () => {
 
     // apply_error only takes the three codes
     const batch = await kit.batch(a.ws, a.member.user, 60, 1);
-    const setError = (code: string) => withWorkspace(pool, a.ws, (c) => c.query("update import_rows set apply_error = $2 where batch_id = $1", [batch, code]));
+    const setError = (code: string) => withWorkspace(pool, a.ws, (c) => c.query("update import_rows set apply_error = $2 where batch_id = $1", [batch, code]), { kind: "person", id: a.member.user });
     for (const code of ["record_missing", "email_taken", "write_failed"]) expect((await setError(code)).rowCount, code).toBe(1);
     let badState: string | undefined;
     try {

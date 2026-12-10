@@ -3,5 +3,6 @@ export { buildMapping, type ColumnMapping, type ImportObject, type Template, typ
 export { pipedriveTemplate, hubspotTemplate, detectTemplate } from "./templates";
 export { purgeExpiredBatches } from "./purge";
 export { importRoutes } from "./routes";
+export { applyBatch, type ApplyResult, type ApplyCounts } from "./apply";
 export { previewImport, type BatchPreview, type PreviewInput } from "./preview";
 export { mapRows, type MappedRow, type RowError } from "./rows";

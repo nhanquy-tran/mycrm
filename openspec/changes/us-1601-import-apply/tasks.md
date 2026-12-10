@@ -1,5 +1,5 @@
 ## 1. Database
-- [ ] 1.1 Migration (next free number): status check (read its name from `pg_constraint` after #294 is built, fail if none), `applied_at`, row apply columns, update policies and column grants (IMP-25, IMP-36; test `apps/api/src/capabilities/import/apply-migration.test.ts`)
+- [x] 1.1 Migration (next free number): status check (read its name from `pg_constraint` after #294 is built, fail if none), `applied_at`, row apply columns, update policies and column grants (IMP-25, IMP-36; test `apps/api/src/capabilities/import/apply-migration.test.ts`)
 
 ## 2. Records, evidence, audit
 - [ ] 2.1 `apps/api/src/capabilities/evidence/`: `personEditedFields`, exported from `index.ts` (IMP-27; test `apps/api/src/capabilities/evidence/person-edited.db.test.ts`)
