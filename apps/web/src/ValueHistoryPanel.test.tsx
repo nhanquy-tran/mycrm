@@ -81,6 +81,25 @@ describe("ValueHistoryPanel", () => {
     expect(api.history).toHaveBeenCalledTimes(2);
   });
 
+  it("CAP-92 a removed quote shows Source removed in the history", async () => {
+    const api = client({
+      kind: "ok",
+      value: {
+        items: [ai({ id: "a1", value: "gone@acme.test", quote: null }), ai({ id: "a2", value: "kept@acme.test", quote: "kept text" })],
+        next: null,
+      },
+    });
+    const { container } = renderPanel(api);
+
+    expect(await screen.findByText("Source removed")).toBeTruthy();
+    expect(screen.getByText(/gone@acme\.test/)).toBeTruthy();
+    expect(screen.getAllByText(/model-one/)).toHaveLength(2);
+    expect(screen.getAllByText(/transcript/)).toHaveLength(2);
+    expect(screen.getAllByText(/90%/)).toHaveLength(2);
+    const quotes = Array.from(container.querySelectorAll("blockquote")).map((q) => q.textContent);
+    expect(quotes).toEqual(["kept text"]);
+  });
+
   it("EVD-37 a quote containing markup is not interpreted", async () => {
     const quote = "<img src=x onerror=alert(1)><b>hi</b>";
     const api = client({ kind: "ok", value: { items: [ai({ quote, value: "<b>bold</b>" })], next: null } });
