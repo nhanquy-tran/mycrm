@@ -1,4 +1,4 @@
-Depends on: #298, #299
+Depends on: #298, #299, #348
 Touches: import, apps/api/src/capabilities/import/routes.ts, apps/api/src/capabilities/import/index.ts, apps/web/src/Root.tsx, apps/web/src/WorkspaceHeader.tsx
 Story: US-1602
 Feature: F-16
