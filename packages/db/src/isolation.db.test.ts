@@ -90,6 +90,21 @@ const fixtures: IsolationFixtures = {
     );
     return r.rows[0]?.id;
   },
+  hubspot_sync_state: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>("insert into hubspot_sync_state (workspace_id, object_type) values ($1, 'contacts') returning id", [workspaceId]);
+    return r.rows[0]?.id;
+  },
+  hubspot_links: async (c, workspaceId) => {
+    await ensureWorkspace(c, workspaceId);
+    await c.query("select set_config('app.actor_kind', 'system', true)");
+    const r = await c.query<{ id: string }>(
+      "insert into hubspot_links (workspace_id, object_type, hubspot_id, record_id) values ($1, 'contacts', '100001', gen_random_uuid()) returning id",
+      [workspaceId],
+    );
+    return r.rows[0]?.id;
+  },
   onboarding_backfills: async (c, workspaceId) => {
     const userId = await ensureMember(c, workspaceId);
     await c.query("select set_config('app.actor_kind', 'system', true)");

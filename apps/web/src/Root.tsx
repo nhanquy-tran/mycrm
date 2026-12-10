@@ -62,6 +62,8 @@ import { PlaybookPage } from "./PlaybookPage";
 import { createPlaybookApi, type PlaybookApi } from "./playbookApi";
 import { PlanPage } from "./PlanPage";
 import { createPlanApi, type PlanApi } from "./planApi";
+import { createImportApi, type ImportApi } from "./importApi";
+import { ImportPage } from "./ImportPage";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -87,6 +89,7 @@ export type RootProps = {
   playbook?: PlaybookApi;
   meetings?: MeetingsApi;
   plan?: PlanApi;
+  importApi?: ImportApi;
   navigate?: (path: string) => void;
 };
 
@@ -113,7 +116,8 @@ const defaultAsk = createAskApi();
 const defaultPlaybook = createPlaybookApi();
 const defaultMeetings = createMeetingsApi();
 const defaultPlan = createPlanApi();
-const defaultNavigate = (path: string) => window.location.assign(path);
+const defaultImport = createImportApi();
+const defaultNavigate =(path: string) => window.location.assign(path);
 
 function Shell({
   api,
@@ -202,6 +206,7 @@ export function Root({
   playbook = defaultPlaybook,
   meetings = defaultMeetings,
   plan = defaultPlan,
+  importApi = defaultImport,
   navigate = defaultNavigate,
 }: RootProps) {
   const [location] = useState(() => ({
@@ -276,6 +281,13 @@ export function Root({
     return (
       <Shell api={api} navigate={navigate} proposals={proposals}>
         {(me) => <PlanPage role={me.role} plan={plan} />}
+      </Shell>
+    );
+  }
+  if (/^\/settings\/import\/?$/.test(location.path)) {
+    return (
+      <Shell api={api} navigate={navigate} proposals={proposals}>
+        {(me) => <ImportPage role={me.role} importApi={importApi} />}
       </Shell>
     );
   }

@@ -22,7 +22,7 @@ export type ImportApplyObject = "contacts" | "companies" | "deals";
 type FieldRule = { column: string; view: string; resolve?: "company" | "stage" };
 
 // import field -> column, and the view name person_edits uses for it
-const RULES: Record<ImportApplyObject, Record<string, FieldRule>> = {
+export const RULES: Record<ImportApplyObject, Record<string, FieldRule>> = {
   contacts: {
     first_name: { column: "first_name", view: "firstName" },
     last_name: { column: "last_name", view: "lastName" },

@@ -14,11 +14,13 @@ describe.skipIf(!enabled)("workspaces setPlan (database)", () => {
 
   const planOf = async (id: string) =>
     (await pool.query<{ plan: string }>("select plan from workspaces where id = $1", [id])).rows[0]?.plan;
-  const planAudits = async (id: string) =>
+  const lastAuditId = async (id: string) =>
+    Number((await pool.query<{ m: string }>("select coalesce(max(id), 0) as m from audit_events where workspace_id = $1", [id])).rows[0]?.m);
+  const planAuditsAfter = async (id: string, mark: number) =>
     (
       await pool.query<{ actor_kind: string; operation: string; table_name: string }>(
-        "select actor_kind, operation, table_name from audit_events where workspace_id = $1 and table_name = 'workspaces' and 'plan' = any(changed_columns) order by id",
-        [id],
+        "select actor_kind, operation, table_name from audit_events where workspace_id = $1 and id > $2 and table_name = 'workspaces' and 'plan' = any(changed_columns) order by id",
+        [id, mark],
       )
     ).rows;
   const auditCount = async (id: string) =>
@@ -38,12 +40,12 @@ describe.skipIf(!enabled)("workspaces setPlan (database)", () => {
   });
 
   it("PLN-08 changing the plan writes one audit event", async () => {
-    const before = (await planAudits(free)).length;
+    const mark = await lastAuditId(free);
     await setPlan(pool, free, "pro");
     expect(await planOf(free)).toBe("pro");
-    const after = await planAudits(free);
-    expect(after.length - before).toBe(1);
-    expect(after[after.length - 1]).toMatchObject({ actor_kind: "system", operation: "update", table_name: "workspaces" });
+    const added = await planAuditsAfter(free, mark);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ actor_kind: "system", operation: "update", table_name: "workspaces" });
   });
 
   it("PLN-09 setting the same plan writes nothing", async () => {
