@@ -11,6 +11,8 @@
 - Verified by `hubspot-sync.test.ts` and `hubspot-sync.db.test.ts` (IMP-67..78, against real Postgres) and the isolation fixtures. `npm run check` and `npm run build` pass.
 - Not run: `module-check.mjs` and `pack-gates.sh` (the shell asked for approval).
 - A lookback page replays items, so an item that is permanently invalid is counted in `skipped` again each time.
+- Known limit: an item archived in HubSpot and later listed again by the archived listing is re-marked on each pass of that listing; the `archived_at` guard keeps it a no-op, but the listing is not narrowed.
+- Known limit: `skipped` is a running counter, not a count of distinct bad records.
 
 ## Test concerns
 

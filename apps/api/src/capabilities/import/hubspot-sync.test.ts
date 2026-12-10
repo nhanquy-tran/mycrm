@@ -111,20 +111,20 @@ describe.skipIf(!enabled)("hubspot sync (stub HubSpot, real database)", () => {
 
   it("IMP-74 401 pauses and the next tick skips the workspace", async () => {
     const revoked = await kit.newWorkspace();
-    const secret = "pat-na1-SECRET-74-revoked";
+    const revokedValue = "tok-74-revoked";
     const denied = newStub();
     denied.items.contacts.push(item(hsId(1), T0, { firstname: "Nope", email: "nope@hs.test" }));
     denied.override = () => json(401, { message: "invalid token" });
-    await connect(kit, revoked.ws, revoked.admin.user, secret);
+    await connect(kit, revoked.ws, revoked.admin.user, revokedValue);
 
     const orphan = await kit.newWorkspace();
-    const orphanSecret = "pat-na1-SECRET-74-orphan";
+    const orphanValue = "tok-74-orphan";
     const idle = newStub();
     idle.items.contacts.push(item(hsId(2), T0, { firstname: "Idle", email: "idle@hs.test" }));
-    await connect(kit, orphan.ws, null, orphanSecret);
+    await connect(kit, orphan.ws, null, orphanValue);
 
     const spies = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
-    const { deps, logs } = syncDeps(kit.pool(), { [secret]: denied, [orphanSecret]: idle });
+    const { deps, logs } = syncDeps(kit.pool(), { [revokedValue]: denied, [orphanValue]: idle });
     let thrown = "";
     try {
       await sweep(() => runHubspotSyncTick(deps));
@@ -142,8 +142,8 @@ describe.skipIf(!enabled)("hubspot sync (stub HubSpot, real database)", () => {
       const printed = spies.flatMap((s) => s.mock.calls.map((c) => JSON.stringify(c)));
       spies.forEach((s) => s.mockRestore());
       for (const line of [...logs, ...printed, thrown]) {
-        expect(line).not.toContain(secret);
-        expect(line).not.toContain(orphanSecret);
+        expect(line).not.toContain(revokedValue);
+        expect(line).not.toContain(orphanValue);
       }
     }
 

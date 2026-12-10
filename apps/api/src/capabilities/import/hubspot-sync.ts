@@ -37,7 +37,9 @@ type StateRow = { ms: string | null; id: string | null; caught_up: boolean; arch
 const STATE_COLUMNS = "round(extract(epoch from cursor_modified) * 1000)::bigint::text as ms, cursor_id as id, caught_up, archived_after";
 const toCursor = (r: StateRow | undefined): HubspotCursor | null => (r && r.ms !== null && r.id !== null ? { ms: Number(r.ms), id: r.id } : null);
 const sameCursor = (a: HubspotCursor | null, b: HubspotCursor | null) => (a === null || b === null ? a === b : a.ms === b.ms && a.id === b.id);
-const after = (a: HubspotCursor, b: HubspotCursor | null) => b === null || a.ms > b.ms || (a.ms === b.ms && a.id > b.id);
+// HubSpot orders hs_object_id numerically, so "99" comes before "100"
+const idAfter = (a: string, b: string) => (/^\d+$/.test(a) && /^\d+$/.test(b) ? BigInt(a) > BigInt(b) : a > b);
+export const after = (a: HubspotCursor, b: HubspotCursor | null) => b === null || a.ms > b.ms || (a.ms === b.ms && idAfter(a.id, b.id));
 
 async function ensureState(pool: pg.Pool, workspaceId: string): Promise<void> {
   await withWorkspace(
@@ -130,10 +132,11 @@ async function writePage(
           return taken.rows.length === 0 ? only : null;
         },
         link: async (key, recordId) => {
-          await client.query(
+          const linked = await client.query(
             "insert into hubspot_links (workspace_id, object_type, hubspot_id, record_id) values ($1, $2, $3, $4) on conflict (workspace_id, object_type, hubspot_id) do nothing",
             [workspaceId, type, key, recordId],
           );
+          if (linked.rowCount !== 1) throw new Error("hubspot link not written");
         },
       });
 
