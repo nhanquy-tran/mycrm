@@ -64,6 +64,7 @@ import { PlanPage } from "./PlanPage";
 import { createPlanApi, type PlanApi } from "./planApi";
 import { createImportApi, type ImportApi } from "./importApi";
 import { ImportPage } from "./ImportPage";
+import type { HubspotApi } from "./hubspotApi";
 import { ViewsPage } from "./ViewsPage";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 
@@ -90,6 +91,7 @@ export type RootProps = {
   meetings?: MeetingsApi;
   plan?: PlanApi;
   importApi?: ImportApi;
+  hubspotApi?: HubspotApi;
   navigate?: (path: string) => void;
 };
 
