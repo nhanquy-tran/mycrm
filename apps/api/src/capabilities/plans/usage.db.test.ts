@@ -46,21 +46,23 @@ describe.skipIf(!enabled)("plan usage (database)", () => {
     await pool.end();
   });
 
-  it("PLN-39 stored levels and defaults are counted", async () => {
+  it("PLN-39 only classes raised above their default are counted", async () => {
     const free = await newWorkspace(1, "free");
     const pro = await newWorkspace(1, "pro");
+    const fresh = await newWorkspace(1, "free");
     for (const ws of [free, pro]) {
       await setLevel(ws, "merge", "do_silently");
       await setLevel(ws, "delete", "suggest");
     }
-    // defaults at do_and_tell or above: read (do_silently), internal_write, record_create (do_and_tell);
-    // merge stored do_silently adds one; delete stored suggest (default off) adds none -> 4
+    // merge (default suggest) raised to do_silently counts; delete raised to suggest stays below do_and_tell
     const freeView = await readPlanUsage(deps(), free);
     expect(freeView.plan).toBe("free");
-    expect(freeView.usage.actionClasses).toEqual({ used: 4, limit: 1, reached: true });
+    expect(freeView.usage.actionClasses).toEqual({ used: 1, limit: 1, reached: true });
     const proView = await readPlanUsage(deps(), pro);
     expect(proView.plan).toBe("pro");
-    expect(proView.usage.actionClasses).toEqual({ used: 4, limit: null, reached: false });
+    expect(proView.usage.actionClasses).toEqual({ used: 1, limit: null, reached: false });
+    const freshView = await readPlanUsage(deps(), fresh);
+    expect(freshView.usage.actionClasses).toEqual({ used: 0, limit: 1, reached: false });
   });
 
   it("PLN-40 another workspace is not counted", async () => {
@@ -68,9 +70,9 @@ describe.skipIf(!enabled)("plan usage (database)", () => {
     const b = await newWorkspace(5);
     await setLevel(b, "stage_move", "do_silently");
     await setLevel(b, "internal_write", "off");
-    // A has no rows: defaults only -> read, internal_write, record_create = 3
+    // A has no rows, and defaults do not count; B's stage_move would
     const view = await readPlanUsage(deps(), a);
-    expect(view.usage.actionClasses.used).toBe(3);
+    expect(view.usage.actionClasses.used).toBe(0);
     expect(view.usage.people.count).toBe(2);
 
     // as the app role with no workspace set, nothing is visible

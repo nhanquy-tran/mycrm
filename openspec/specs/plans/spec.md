@@ -6,7 +6,7 @@ Plans decide what a workspace may use. This capability stores one plan per works
 ## Requirements
 
 ### Requirement: PLN-01 Entitlements are one pure function
-`entitlements(plan)` SHALL be the only place plan limits are defined. Free MUST allow at most one action class at `do_and_tell`, no `do_silently`, no weekly memory review and no audit export; Pro MUST allow every autonomy level and the weekly memory review but no audit export; Team MUST be Pro plus audit export. People, capture and evidence are unlimited on every plan.
+`entitlements(plan)` SHALL be the only place plan limits are defined. Free MUST allow at most one action class raised above its default to `do_and_tell`, no `do_silently` set by the workspace, no weekly memory review and no audit export; Pro MUST allow every autonomy level and the weekly memory review but no audit export; Team MUST be Pro plus audit export. People, capture and evidence are unlimited on every plan.
 
 #### Scenario: PLN-01 free limits
 - **GIVEN** the plan `free`
@@ -134,13 +134,13 @@ When the update fails, the command MUST exit 1 with a generic message and the pl
 - **THEN** they get 403 and 401 and no usage query runs
 (test: `apps/api/src/capabilities/plans/routes.test.ts`)
 
-### Requirement: PLN-39 Action classes at do_and_tell or above are counted
-`usage.actionClasses.used` SHALL count action classes whose effective level (stored, else the default) is `do_and_tell` or `do_silently`; `limit` SHALL be `maxDoAndTellClasses` and `reached` SHALL be true only when the limit is not null and `used` is at least the limit.
+### Requirement: PLN-39 Action classes raised to do_and_tell or above are counted
+`usage.actionClasses.used` SHALL count action classes whose stored level is `do_and_tell` or `do_silently` and higher than the class's default (order `off`, `suggest`, `do_and_tell`, `do_silently`). The defaults every workspace starts with MUST NOT count, so a new free workspace is not at its limit. `limit` SHALL be `maxDoAndTellClasses` and `reached` SHALL be true only when the limit is not null and `used` is at least the limit.
 
-#### Scenario: PLN-39 stored levels and defaults are counted
-- **GIVEN** `merge` stored as `do_silently`, `delete` stored as `suggest`, other classes unset
-- **WHEN** usage is read for a `free` and a `pro` workspace
-- **THEN** `used` equals the number of classes whose stored-or-default level is `do_and_tell` or above, free has `limit` 1 and `reached` true, pro has `limit` null and `reached` false
+#### Scenario: PLN-39 only classes raised above their default are counted
+- **GIVEN** `merge` stored as `do_silently`, `delete` stored as `suggest`, other classes unset, and a second free workspace with no stored levels
+- **WHEN** usage is read for a `free` and a `pro` workspace, and for the second free workspace
+- **THEN** `used` is 1 (merge), free has `limit` 1 and `reached` true, pro has `limit` null and `reached` false, and the second free workspace has `used` 0 and `reached` false
 (test: `apps/api/src/capabilities/plans/usage.db.test.ts`)
 
 ### Requirement: PLN-40 Usage is the caller's workspace only

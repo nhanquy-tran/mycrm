@@ -64,7 +64,7 @@ export function PlanPage({ role, plan }: { role: WorkspaceRole; plan: PlanApi })
         <tbody>
           <tr>
             <th scope="row">Autonomy: do and tell</th>
-            <td>{e.maxDoAndTellClasses === null ? "No limit on action classes" : `Up to ${plural(e.maxDoAndTellClasses, "action class", "action classes")}`}</td>
+            <td>{e.maxDoAndTellClasses === null ? "No limit on action classes" : `Up to ${plural(e.maxDoAndTellClasses, "action class", "action classes")} raised above the default`}</td>
           </tr>
           <tr>
             <th scope="row">Autonomy: do silently</th>
@@ -83,7 +83,7 @@ export function PlanPage({ role, plan }: { role: WorkspaceRole; plan: PlanApi })
       <h2>What the workspace has used</h2>
       <ul>
         <li>
-          Autonomy: {plural(classes.used, "action class", "action classes")} at do and tell or above
+          Autonomy: {plural(classes.used, "action class", "action classes")} raised to do and tell or above
           {classes.limit === null ? ", no limit" : ` of ${classes.limit} allowed`}
         </li>
         <li>

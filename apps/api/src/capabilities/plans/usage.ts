@@ -1,10 +1,14 @@
 import { readUsage } from "@mycrm/ai";
-import { ACTION_CLASSES, DEFAULT_AUTONOMY, type ActionClass, type AutonomyLevel, type PlanUsageView } from "@mycrm/shared";
+import { DEFAULT_AUTONOMY, type ActionClass, type AutonomyLevel, type PlanUsageView } from "@mycrm/shared";
 import type { AiUsageDeps } from "../ai-usage";
 import { entitlements } from "./entitlements";
 import { getWorkspacePlanWith } from "./plan";
 
-const COUNTED: readonly AutonomyLevel[] = ["do_and_tell", "do_silently"];
+const RANK: Record<AutonomyLevel, number> = { off: 0, suggest: 1, do_and_tell: 2, do_silently: 3 };
+
+// The defaults every workspace starts with are part of every plan; only classes the workspace raised count.
+const counts = (actionClass: ActionClass, level: AutonomyLevel): boolean =>
+  RANK[level] >= RANK.do_and_tell && RANK[level] > RANK[DEFAULT_AUTONOMY[actionClass]];
 
 export async function readPlanUsage(deps: AiUsageDeps, workspaceId: string): Promise<PlanUsageView> {
   const [base, aiSpend] = await Promise.all([
@@ -22,8 +26,7 @@ export async function readPlanUsage(deps: AiUsageDeps, workspaceId: string): Pro
     }),
     readUsage(deps, workspaceId),
   ]);
-  const stored = new Map(base.levels.map((r) => [r.action_class, r.level]));
-  const used = ACTION_CLASSES.filter((c) => COUNTED.includes(stored.get(c) ?? DEFAULT_AUTONOMY[c])).length;
+  const used = base.levels.filter((r) => r.action_class in DEFAULT_AUTONOMY && counts(r.action_class, r.level)).length;
   const ent = entitlements(base.plan);
   const limit = ent.maxDoAndTellClasses;
   return {
