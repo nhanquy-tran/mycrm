@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "../../api/src/capabilities/import/csv";
-import { readCsvHeader } from "./importApi";
+import { parseCsv } from "./csv";
+import { readCsvHeader } from "../../../../web/src/importApi";
 
 // Fixed seed so CI is deterministic; fast-check prints the seed and path of any counterexample.
 const runs = (numRuns: number) => ({ seed: 20261210, numRuns });
