@@ -17,6 +17,7 @@ paths:
 tests:
   run: npx vitest run
   glob: ["**/*.test.ts", "**/*.test.tsx"]
+  pattern: '\.test\.tsx?$|(^|/)src/testing/'   # shared test fixtures (packages/*/src/testing) are test code
 modules:
   roots: [apps/api/src/capabilities, "packages/*/src"]   # each folder under a root is a capability; import only its index
   owners: true   # every create table needs `-- owner: <capability>`; only the owner writes to it
