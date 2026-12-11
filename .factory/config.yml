@@ -22,9 +22,12 @@ modules:
   owners: true   # every create table needs `-- owner: <capability>`; only the owner writes to it
 traceability: { id: '[A-Z]{3}-\d{2,}' }   # requirement IDs (EVD-03) must appear in a test name
 risk:
-  # Capabilities that always get the architect and two review stages (feature map risk: high).
-  sensitive: [workspaces, onboarding, capture, evidence, decisions, memory, agent-surface, ai-router, safety]
+  # Sign-in, tenancy and outside access: the architect and two review stages whenever their requirements change.
+  sensitive: [workspaces, agent-surface]
+  # Stored customer data: risky only when their requirements change together with a migration.
+  sensitive_data: [onboarding, capture, evidence, decisions, memory, ai-router, safety]
   new_capability_is_risky: false   # greenfield: a new capability alone is not risky
+  migration_is_risky: false        # additive migrations are checked by the pack's gates; destructive ones stay risky
 models:
   build: { provider: anthropic, model: claude-sonnet-5-5 }   # DeepSeek balance under the $5 floor on 2026-12-09; back to deepseek-v4-pro after a top-up
   build_high: { provider: anthropic, model: claude-sonnet-5-5 }   # risk:high items on the Claude subscription
