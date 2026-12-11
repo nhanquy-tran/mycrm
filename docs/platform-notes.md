@@ -17,3 +17,4 @@ Facts about the platform that caused or nearly caused defects. Add one line per 
 - HubSpot search returns at most 10,000 results per query and 100 per page; the sync pages by a `(modified date, hs_object_id)` cursor, never by offset (#299).
 - HubSpot ids are numeric strings: compare and sort them as numbers. A text compare (`"9" > "10"`) stalled the sync cursor (#355).
 - Migration numbers must be above the latest on main when a branch is rebased or updated; parallel builds took the same number on #336, #355 and #358 and had to renumber.
+- A Docker build once cached an `npm ci` layer without `@rolldown/binding-linux-x64-musl` (npm optional-dependency bug, npm/cli#4828), so `vite build` failed with "Cannot find native binding"; `docker compose build --no-cache` fixed it (e2e harness, ADR-0016).
