@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Margince gap and next features</title>
+<meta name="claude:search" content="Research report, 11 December 2026: Margince (Gradion's AI-native CRM, public sources only) compared with mycrm as built after P0 and P1, the gaps worth closing for small-business buyers, and the ten next features for mycrm ranked with size, dependencies and owner-held blockers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#0a2540;--band:#0e2d4d;--card:#123659;--ink:#f2f7fc;--mut:#a9c1d9;--line:#24496e;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#9ff0c0;--amb:#ffd36e}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.alt{background:var(--band)}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-weight:300;font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0;text-wrap:balance}
+h3{font-weight:600;font-size:18px;margin:0}
+p{margin:0;max-width:74ch}
+.lede{font-size:19px;color:var(--mut);max-width:74ch}
+.meta,.tag{font-size:14px;color:var(--mut)}
+.scroll{overflow-x:auto;display:flex;gap:18px;white-space:nowrap;font-size:14.5px;padding-bottom:4px}
+.scroll a{flex:none;text-decoration:none;color:var(--mut)}.scroll a:hover{color:var(--sky)}
+nav.scroll{padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2;background:var(--bg)}}
+.tbl{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.heat td.h{text-align:center;font-variant-numeric:tabular-nums;font-weight:600;color:#0a2540;min-width:70px}
+.heat th.c{text-align:center}
+.heat tfoot td{font-weight:600;border-top:2px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);padding:18px;display:flex;flex-direction:column;gap:8px}
+.card ul,section ul,section ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:76ch}
+.verdict{border-left:4px solid var(--pink);background:var(--card);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.verdict p{font-size:18px}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) 60px;gap:12px;align-items:center;font-size:15px}
+.bar .t{height:16px;background:#ffffff0d}.bar .f{height:100%;background:var(--sky)}.bar .f.p{background:var(--pink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12.5px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.p0{color:var(--pink);border-color:var(--pink)}.p1{color:var(--amb);border-color:var(--amb)}.p2{color:var(--ok);border-color:var(--ok)}
+.y{color:var(--ok);font-weight:600}.pa{color:var(--amb);font-weight:600}.no{color:var(--pink);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 52px}.bar .t{grid-column:1/-1;grid-row:2}}
+.card .k{font-size:13px;color:var(--mut)}
+.card .num{font-size:28px;font-weight:300;color:var(--sky);line-height:1}
+.blk{color:var(--amb)}.free{color:var(--ok)}
+section h3{margin-top:8px}
+section table a{word-break:break-word}
+.rank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<p class="meta">Research report · 11 December 2026 · Margince (public sources only) against mycrm as built (P0 + P1, repo HEAD 2e1becd)</p>
+<h1>Ship hosting and Microsoft before more AI</h1>
+<p class="lede">Margince's real lead over mycrm is not its AI. It is reach and selling breadth. It captures Gmail, Microsoft 365 and IMAP mail, both calendars, WhatsApp, Telegram and Slack/Teams channels. It also has quotes, deal rooms, a forecast, analytics, booking links, webhooks and full GDPR request tooling (<a href="https://margince.com/help/capture/">Capture help</a>; <a href="https://margince.com/help/">Help index</a>). mycrm today only works on Gmail and Google Calendar, only self-hosted, with no payment provider, so most of its target buyers cannot use it yet (<code>docs/build-plan.md</code> §10; <code>docs/architecture.md</code> §3). On the AI trust layer, mycrm is level or ahead. It shows a confidence score, has memory with validity windows, lets admins set autonomy per kind of action, and adds fields by description. Margince documents none of these. The ten next features, ranked, therefore start with access, not intelligence: hosted go-live, Microsoft 365, sending that actually works, self-serve payment and GDPR basics. Agent widgets, integrations, IMAP and dashboards come after. Most of the top five wait on owner actions (#30, #18, the <code>gmail.send</code> scope, a payment provider), so the owner's queue, not the factory, sets the pace. The 9 Dec view of Margince also needs correcting in seven places, because part of it came from reading Margince's source code, which ADR-0003 now forbids.</p>
+</div></header>
+<nav class="scroll" aria-label="Sections"><a href="#s1">Method</a><a href="#s2">Margince leads on reach and selling breadth</a><a href="#s3">Access blocks the target buyer</a><a href="#s4">Ten next features</a><a href="#s5">Conclusion</a></nav>
+<section class="band alt" id="s1"><div class="in"><h2>Method: public facts only, with the 9 Dec view corrected</h2><p>This report uses three notes from 11 Dec 2026. The first is a Margince inventory built only from margince.com, its help centre (handbook v1.0.2, 28 Nov 2026) and its news page; no repository content was opened. The second is a mycrm inventory from the repo's specs, ADRs and build logs. The third is a review of SMB buying evidence. Every Margince fact is a <strong>vendor claim</strong>. No independent reviews, G2 listing or press coverage of Margince exist yet (<a href="https://margince.com/news/">Margince news</a>). "Shipped" below means the v1.0.2 handbook describes it as working. "Claim" means only marketing says so.</p>
+<p>The only public change since GA (18 Nov) is the v1.0.2 release on 28 Nov. There is no public changelog, and nothing dated after 9 Dec was found (<a href="https://margince.com/install/">Install</a>; <a href="https://margince.com/news/">News</a>).</p>
+<h3>Where the 9 Dec view changes</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>9 Dec statement</th>
+<th>Public view, 11 Dec</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Margince ships MCP Apps widgets</td>
+<td>Not documented. Only ready-made prompts and confirmation forms (<a href="https://margince.com/help/agents-and-passports/">Agents help</a>)</td>
+<td>Drop. Widgets are now an open lead for mycrm</td>
+</tr>
+<tr>
+<td>Duplicates are merged with a stated reason</td>
+<td>Duplicates are flagged; nothing merges automatically (<a href="https://margince.com/help/capture/">Capture help</a>)</td>
+<td>Weaker than stated</td>
+</tr>
+<tr>
+<td>Meeting notes link to the transcript minute</td>
+<td>Homepage claim only; handbook does not say so (<a href="https://margince.com/help/meetings-and-booking/">Meetings help</a>)</td>
+<td>Downgrade to claim</td>
+</tr>
+<tr>
+<td>Forecast is evidence-backed with locked snapshots</td>
+<td>Snapshots and a recorded manager's call are shipped. The Commit / Best case categories appear only on the homepage (<a href="https://margince.com/help/analytics/">Analytics help</a>)</td>
+<td>Partly confirmed</td>
+</tr>
+<tr>
+<td>Azure OpenAI is a built-in provider</td>
+<td>Not on the help page's provider list (<a href="https://margince.com/help/which-ai-you-can-use/">Which AI</a>)</td>
+<td>Downgrade to claim</td>
+</tr>
+<tr>
+<td>Code size, ~375 tables, 39 AI tasks, Claude trailers, licence history</td>
+<td>Came from the repository</td>
+<td>Drop. Cannot be used under ADR-0003</td>
+</tr>
+<tr>
+<td>Margince is narrow (capture, evidence, forecast)</td>
+<td>It is broad: offers, deal rooms, booking links, web forms, card scanning, WhatsApp/Zalo/Telegram, Slack/Teams channels, analytics, goals, webhooks, GDPR suite (<a href="https://margince.com/help/">Help index</a>)</td>
+<td>Wider than stated</td>
+</tr>
+</tbody>
+</table></div>
+<p>The verdict from 9 Dec still holds. Margince is self-hosted only, with no vendor SaaS (<a href="https://margince.com/faq/">FAQ</a>). It suits regulated mid-market firms better than first-time small buyers. What changes is the gap list: Margince's selling breadth is larger than the 9 Dec reports showed.</p></div></section><section class="band" id="s2"><div class="in"><h2>Margince leads on reach and selling breadth, mycrm on the trust layer</h2><p>The table groups features by area. "Both" means each product has a working version, not that they are equal. mycrm statuses come from <code>docs/product/feature-map.yml</code> and <code>openspec/specs/*/spec.md</code>.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Margince (public)</th>
+<th>mycrm (as built)</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Capture</strong></td>
+<td>Gmail, Microsoft 365, IMAP mail (<a href="https://margince.com/help/capture/">Capture</a>)</td>
+<td>Gmail only. M365 not built (#18); IMAP planned</td>
+<td>Margince-only (M365, IMAP)</td>
+</tr>
+<tr>
+<td></td>
+<td>Held queue, exclusions, fail closed when AI is down</td>
+<td>Held queue, exclusions, fail closed (CAP-01..85)</td>
+<td>Both</td>
+</tr>
+<tr>
+<td></td>
+<td>Google and Microsoft calendars</td>
+<td>Google Calendar only</td>
+<td>Margince-only (Microsoft)</td>
+</tr>
+<tr>
+<td></td>
+<td>Google Meet notes and transcripts, linked automatically</td>
+<td>Uploaded files: Meet/Teams WebVTT, Fireflies, Granola (MTG-01..08)</td>
+<td>Both, different sources</td>
+</tr>
+<tr>
+<td></td>
+<td>WhatsApp Business and Zalo, read-only (<a href="https://margince.com/help/connecting-whatsapp-and-zalo/">WhatsApp/Zalo</a>); Telegram and personal chat filing (<a href="https://margince.com/help/chat-accounts/">Chat accounts</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Slack/Teams channel linked to a record, with AI summaries (<a href="https://margince.com/help/chat-channels/">Chat channels</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Web form to lead; business-card photo to contact; vCard (<a href="https://margince.com/help/records/">Records</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Own meeting recorder</td>
+<td>None</td>
+<td>Neither</td>
+</tr>
+<tr>
+<td><strong>Records</strong></td>
+<td>Contacts, companies, leads, deals, projects</td>
+<td>Contacts, companies, deals, tasks, notes</td>
+<td>Margince-only (leads, projects)</td>
+</tr>
+<tr>
+<td></td>
+<td>Custom fields (8 types), no custom objects</td>
+<td>Custom fields (4 types), no custom objects</td>
+<td>Both (fields); neither (objects)</td>
+</tr>
+<tr>
+<td></td>
+<td>Duplicate flags, nightly check, no auto-merge</td>
+<td>Rules-only merge suggestions with scores (ENT-50..55)</td>
+<td>Both</td>
+</tr>
+<tr>
+<td></td>
+<td>Board and table; AND/OR filters on any field; natural-language filter; shared live lists (<a href="https://margince.com/help/lists-filters-and-views/">Lists</a>)</td>
+<td>Board and table; filters on 3 fixed keys; private saved views (REC-50..54)</td>
+<td>Margince deeper</td>
+</tr>
+<tr>
+<td></td>
+<td>Bulk edit up to 500 records with undo</td>
+<td>Batch approve in the inbox only</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Relationship paths, quiet-company re-engagement</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td><strong>Selling</strong></td>
+<td>Products and quotes as PDF, multi-currency, tax by country (<a href="https://margince.com/help/offers-and-products/">Offers</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Deal rooms (buyer portal) (<a href="https://margince.com/help/deal-rooms/">Deal Rooms</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Composer, signatures, scheduled send, unsubscribe in sales mail</td>
+<td>Approved send via Gmail outbox; blocked until <code>gmail.send</code> is granted (DEC-60..79)</td>
+<td>Both, mycrm partial</td>
+</tr>
+<tr>
+<td></td>
+<td>Booking links, personal and team (<a href="https://margince.com/help/meetings-and-booking/">Meetings</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Forecast with manager's call and snapshots; analytics tabs; goals and scorecard (<a href="https://margince.com/help/analytics/">Analytics</a>)</td>
+<td>"Explain this number" on pipeline total only (ASK-20..29)</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Sequences, open/click tracking, e-signature</td>
+<td>None</td>
+<td>Neither</td>
+</tr>
+<tr>
+<td><strong>AI</strong></td>
+<td>Every AI change linked to a source, with undo</td>
+<td>Evidence ledger enforced by a DB constraint, "why?" popover, value history (EVD-01..58)</td>
+<td>Both</td>
+</tr>
+<tr>
+<td></td>
+<td>Confidence used only to trigger a sender question</td>
+<td>Confidence on every value; below 0.75 goes to review (EVD-40..49)</td>
+<td>mycrm-only</td>
+</tr>
+<tr>
+<td></td>
+<td>One global mode: ask first or act and report (<a href="https://margince.com/help/margince-handbook.md">Handbook</a>)</td>
+<td>Four levels per action class, external send capped at suggest (DEC-01..17)</td>
+<td>mycrm finer</td>
+</tr>
+<tr>
+<td></td>
+<td>Corrections persist; writing voice</td>
+<td>Memory with validity windows, "as of", contradictions retire; playbook; weekly review (MEM-*)</td>
+<td>mycrm-only (memory)</td>
+</tr>
+<tr>
+<td></td>
+<td>Morning brief, meeting prep, follow-up drafts, commitment detection, knowledge-set Q&amp;A (<a href="https://margince.com/help/what-the-ai-does/">What the AI does</a>)</td>
+<td>Daily brief page, follow-up drafts, Ask with citations</td>
+<td>Margince broader</td>
+</tr>
+<tr>
+<td></td>
+<td>None documented</td>
+<td>Add a field by description, preview on 5 records, backfill as one proposal (CUS-20..38)</td>
+<td>mycrm-only</td>
+</tr>
+<tr>
+<td></td>
+<td>Bring your own model, per-task model choice, monthly AI allowance</td>
+<td>Bring your own key, Ollama preset, budget cap with step-down, egress log (AIR-*)</td>
+<td>Both</td>
+</tr>
+<tr>
+<td></td>
+<td>No public eval set</td>
+<td>Golden set of 100, adversarial set, nightly live eval (SAF-20..44)</td>
+<td>mycrm-only</td>
+</tr>
+<tr>
+<td><strong>Agents</strong></td>
+<td>MCP and REST; per-user passports with 5 scopes, expiry, daily limits (<a href="https://margince.com/help/agents-and-passports/">Agents</a>; <a href="https://margince.com/help/agent-allowances/">Allowances</a>)</td>
+<td>MCP and REST; personal tokens with 4 scopes; agents cannot approve (AGT-*)</td>
+<td>Both; Margince deeper (expiry, quotas, full REST)</td>
+</tr>
+<tr>
+<td></td>
+<td>Webhooks with signing, retry, replay; Zapier via catch hook (<a href="https://margince.com/help/sending-events-to-other-tools/">Webhooks</a>)</td>
+<td>None</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>MCP OAuth, MCP Apps widgets</td>
+<td>Neither built</td>
+<td>Neither</td>
+</tr>
+<tr>
+<td><strong>Admin and compliance</strong></td>
+<td>Google and Microsoft sign-in; 2FA; custom roles; group-to-role mapping (<a href="https://margince.com/help/roles-and-permissions/">Roles</a>)</td>
+<td>Google sign-in only; 3 fixed roles</td>
+<td>Margince-only (Microsoft, 2FA, custom roles)</td>
+</tr>
+<tr>
+<td></td>
+<td>Append-only audit, reads logged</td>
+<td>Append-only audit of writes, Team CSV export (WSP-80..94)</td>
+<td>Both</td>
+</tr>
+<tr>
+<td></td>
+<td>Consent, erasure, access requests, legal holds, retention rules, jurisdiction rules (<a href="https://margince.com/help/retention-exports-and-deletion/">Retention</a>; <a href="https://margince.com/help/compliance/">Compliance</a>)</td>
+<td>Cascade deletes and fixed retention windows; no request tooling</td>
+<td>Margince-only</td>
+</tr>
+<tr>
+<td></td>
+<td>List export; whole-company export has no button; backups not documented</td>
+<td>No workspace export; backups not set up</td>
+<td>Neither (full export)</td>
+</tr>
+<tr>
+<td><strong>Platform</strong></td>
+<td>Self-hosted only; PWA on mobile; UI in EN, DE, VI</td>
+<td>Self-hosted single workspace; multi-tenant code not deployed (#30); web only</td>
+<td>Neither hosted</td>
+</tr>
+<tr>
+<td></td>
+<td>CSV import (15,000 rows); HubSpot migration as a paid service (<a href="https://margince.com/help/importing-data/">Importing</a>)</td>
+<td>CSV with Pipedrive/HubSpot templates (20,000 rows), dry run, 7-day undo; live read-only HubSpot sync (IMP-*)</td>
+<td>Both; mycrm stronger</td>
+</tr>
+<tr>
+<td><strong>Commercial</strong></td>
+<td>$29 per acting seat, free viewers, 14-day trial (<a href="https://margince.com/pricing/">Pricing</a>)</td>
+<td>Free/Pro/Team set by operator CLI; unlimited people; no payment provider</td>
+<td>mycrm has a free tier; neither self-serve paid</td>
+</tr>
+</tbody>
+</table></div>
+<h3>mycrm's advantages to keep</h3>
+<p>Six things are mycrm-only or clearly stronger, on public evidence. A <strong>confidence score on every AI value</strong>, with a review threshold. <strong>Memory with validity windows</strong> that retires old facts instead of overwriting them. <strong>Autonomy per action class</strong>, where Margince documents one global switch. <strong>Fields added by description</strong> and backfilled from evidence. A <strong>free tier with unlimited people</strong>, where Margince has only a 14-day trial. <strong>Self-serve migration</strong>: Pipedrive and HubSpot templates plus live HubSpot sync, against Margince's HubSpot service project. The published eval sets are an internal strength. They become a selling point only if mycrm publishes the results. These match what buyers ask for. Only 4% of US businesses let AI send without review (<a href="https://www.textmagic.com/blog/ai-business-communication-survey/">Textmagic</a>). 59% of professionals prefer "reads automatic, writes approved" (<a href="https://www.nylas.com/agentic-ai-report-h2-2026/">Nylas</a>). Keep these features and put them in the marketing. Do not trade them away for breadth.</p>
+<h3>Items marked done that are only partial</h3>
+<p>The feature map overstates breadth in nine places. Each one should be reopened or relabelled (<code>docs/product/feature-map.yml</code>; <code>docs/build-log/2026-12-09-days-3-5.md</code>; <code>docs/build-log/2026-12-10-p1.md</code>).</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Marked</th>
+<th>Reality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>US-0101 Sign up with Google or Microsoft</td>
+<td>done</td>
+<td>Google only (WSP-10..31)</td>
+</tr>
+<tr>
+<td>US-1001 / US-1003 Add a field or object</td>
+<td>done</td>
+<td>Fields only; objects out of scope</td>
+</tr>
+<tr>
+<td>US-1201 Agents over MCP with sign-in</td>
+<td>done</td>
+<td>Personal tokens; OAuth deferred, needs an ADR</td>
+</tr>
+<tr>
+<td>US-0104 Hosted or self-hosted</td>
+<td>done</td>
+<td>Self-host only; hosted held by #30</td>
+</tr>
+<tr>
+<td>Outbound send (DEC-60..79)</td>
+<td>done</td>
+<td>Fails <code>scope_missing</code> until <code>gmail.send</code> is on the consent screen. Not confirmed since 9 Dec</td>
+</tr>
+<tr>
+<td>Low-confidence review (EVD-40..49)</td>
+<td>done</td>
+<td>API only; no review page in <code>apps/web/src</code></td>
+</tr>
+<tr>
+<td>Customisation preview and backfill</td>
+<td>done</td>
+<td>Contact fields only (CUS-32)</td>
+</tr>
+<tr>
+<td>Ask with citations and exclusions</td>
+<td>done</td>
+<td>Can still cite facts drawn from an excluded sender's mail (logged privacy gap)</td>
+</tr>
+<tr>
+<td>Plans, Team tier</td>
+<td>done</td>
+<td>No payment provider; the planned Team SSO is not built</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two more items from the plan were dropped quietly: the model step for unclear duplicate pairs (ENT-31 is rules-only) and the LLM judge for "does the evidence support the value" (SAF judges injection only). Inference: none of these is a hidden defect, but the walk-through (O7) has not run with a real mailbox. So "done" means "tested in replay", not "seen working".</p></div></section><section class="band alt" id="s3"><div class="in"><h2>Access blocks the target buyer, so close those gaps first</h2><p>The target buyer is a first-time small business with 2–50 people, outside the US, on Google or Microsoft 365, wanting trust and a low price. The evidence says these buyers switch over fit and ease, not AI. In G2's 2026 review set, capability fit drove <strong>30.9%</strong> of switches and ease of use <strong>26.7%</strong>. Price followed at 14.6%, integrations at 10.0%, AI at 7.4% and reporting at 5.5% (<a href="https://learn.g2.com/crm-migration">G2 CRM Migration Report</a>). Small businesses switch most often (<strong>29.5%</strong> had changed CRM). <strong>64%</strong> of them go live in under a month, and only 18.7% use outside help (<a href="https://learn.g2.com/crm-migration">G2</a>). A product that needs a server, or does not read the buyer's mailbox, fails the fit test before the AI is ever seen.</p>
+<p>Microsoft matters most outside the US. Among 80,361 European company domains, mail pointed to Microsoft 365 for <strong>25.2%</strong> and Google Workspace for <strong>12.6%</strong>. Another <strong>48.3%</strong> used European-operated mail servers (<a href="https://ciphercue.com/blog/europe-email-microsoft-google">CipherCue</a>). This is a vendor blog without a size split, so treat it as direction, not share. Inference: a Gmail-only CRM reaches perhaps a third of the European buyers that a Microsoft-plus-IMAP CRM would. AI-native rivals treat Outlook as standard (<a href="https://martechedge.com/news/lightfield-targets-salesforce-customers-with-enterprise-crm-launch">MarTech Edge on Lightfield</a>).</p>
+<h3>Gaps worth closing</h3>
+<p>Hosting, Microsoft 365 mail, calendar and sign-in, and IMAP close the access gap. Working send, and later approved-draft sequences, close the "can I email from it" fit gap. Basic GDPR requests (access, erasure, consent) and a full workspace export are needed for EU trust; Margince also lacks an export button, so this is a chance to lead. Webhooks with Zapier/Make, and a Slack or Teams digest of the brief and inbox, cover the 10% of switches driven by integrations. Basic dashboards and a pipeline report cover reporting. Web forms to leads and booking links are cheap lead-capture parity. MCP OAuth and widgets would make mycrm the first of the two in Claude and ChatGPT. Attio and Pipedrive moved there in H2 2026 (<a href="https://attio.com/changelog/2026">Attio changelog</a>; <a href="https://www.businesswire.com/news/home/20260630723066/en/Pipedrive-Launches-Native-MCP-Server-Bringing-CRM-Workflows-Directly-Into-AI-Assistants">BusinessWire on Pipedrive MCP</a>). WhatsApp read-only capture matters for APAC and Latin American buyers, but it comes later.</p>
+<h3>Gaps to ignore for now</h3>
+<p>Deal rooms, the forecast with manager's call, goals and scorecards, partner commission, territories and legal review requests serve mid-market sales teams with managers. That is Margince's buyer, not mycrm's. The projects record type, invoices and customer payments belong to services firms with finance access; they are out of scope. The jurisdiction engine, works-council switches and group-to-role mapping are compliance depth for German and Vietnamese mid-market firms. Zalo and Telegram capture are tied to Margince's Vietnam market. Custom objects are high effort; no source shows small buyers asking for them, and fields by description covers most needs. Quotes and PDF offers are real value for services firms, but they are a large build. Park them until buyers ask. Business-card scanning is cheap. It is still a nice-to-have, not a blocker.</p></div></section><section class="band" id="s4"><div class="in"><h2>Ten next features, ranked by what unblocks buyers</h2><div class="rank"><div class="card"><div class="num">1</div><h3>Hosted multi-tenant go-live</h3><div class="k">Size L · P2 now</div><div class="blk">Waits on: <strong>#30</strong> hosting gate; host choice (ADR-0001); Google app verification for Gmail scopes</div></div><div class="card"><div class="num">2</div><h3>Microsoft 365 mail, calendar and sign-in</h3><div class="k">Size L · P2 now</div><div class="blk">Waits on: <strong>#18</strong> Microsoft (Entra) OAuth app; a test tenant</div></div><div class="card"><div class="num">3</div><h3>Sending that works end to end</h3><div class="k">Size S (Gmail) / M (with Graph) · P2 now</div><div class="blk">Waits on: <strong><code>gmail.send</code></strong> on the consent screen; covered by Google verification</div></div><div class="card"><div class="num">4</div><h3>Self-serve sign-up and payment</h3><div class="k">Size M · P2 now, after #1</div><div class="blk">Waits on: <strong>Payment provider</strong> choice</div></div><div class="card"><div class="num">5</div><h3>GDPR basics and full export</h3><div class="k">Size M · P2 now</div><div class="free">No owner action needed</div></div><div class="card"><div class="num">6</div><h3>Finish the partials</h3><div class="k">Size S–M · P2 now</div><div class="free">No owner action needed</div></div><div class="card"><div class="num">7</div><h3>MCP OAuth sign-in and widgets in Claude/ChatGPT</h3><div class="k">Size M · P2, second half</div><div class="blk">Waits on: <strong>ADR</strong> for MCP OAuth (owner approval)</div></div><div class="card"><div class="num">8</div><h3>Webhooks, Zapier/Make, and a Slack or Teams daily digest</h3><div class="k">Size M · P2, second half</div><div class="blk">Waits on: Slack/Teams app registration for a listed app (optional)</div></div><div class="card"><div class="num">9</div><h3>IMAP capture</h3><div class="k">Size M · Later (P3)</div><div class="blk">Waits on: O7-style test mailbox</div></div><div class="card"><div class="num">10</div><h3>Basic dashboards and a pipeline report</h3><div class="k">Size M · Later (P3)</div><div class="free">No owner action needed</div></div></div><p>Size is the author's estimate in factory terms: <strong>S</strong> ≈ under 10 items, <strong>M</strong> ≈ 10–25, <strong>L</strong> ≈ over 25. Phase "P2 now" means start in the next build round. "Later" means after the P2 core ships.</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Feature</th>
+<th>Why (evidence)</th>
+<th>Size</th>
+<th>Depends on</th>
+<th>Owner-held blocker</th>
+<th>Phase</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Hosted multi-tenant go-live</strong>, with backups and deployment records</td>
+<td>No-admin buyers need a URL; 64% of SMB switchers go live in under a month, mostly alone (<a href="https://learn.g2.com/crm-migration">G2</a>). Margince has no SaaS, so this is the clearest edge (FAQ)</td>
+<td>L</td>
+<td>Non-superuser DB role (H1), secrets store (H2), multi mode already in code</td>
+<td><strong>#30</strong> hosting gate; host choice (ADR-0001); Google app verification for Gmail scopes</td>
+<td>P2 now</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Microsoft 365 mail, calendar and sign-in</strong></td>
+<td>Microsoft leads Google ~2:1 on EU company domains (<a href="https://ciphercue.com/blog/europe-email-microsoft-google">CipherCue</a>); Margince ships it (<a href="https://margince.com/help/capture/">Capture</a>); fixes US-0101 and US-0201</td>
+<td>L</td>
+<td>Capture engine, held queue; no Graph code exists</td>
+<td><strong>#18</strong> Microsoft (Entra) OAuth app; a test tenant</td>
+<td>P2 now</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Sending that works end to end</strong>: <code>gmail.send</code>, then Graph send, plus scheduled send and signatures</td>
+<td>"Send from the CRM" is basic fit; buyers want drafts they approve (<a href="https://www.nylas.com/agentic-ai-report-h2-2026/">Nylas</a>). Today sends fail closed</td>
+<td>S (Gmail) / M (with Graph)</td>
+<td>#2 for Graph send</td>
+<td><strong><code>gmail.send</code></strong> on the consent screen; covered by Google verification</td>
+<td>P2 now</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Self-serve sign-up and payment</strong></td>
+<td>Price is 14.6% of switches (<a href="https://learn.g2.com/crm-migration">G2</a>); the free tier only converts if upgrading needs no operator</td>
+<td>M</td>
+<td>#1; plans and entitlements exist (PLN-*)</td>
+<td><strong>Payment provider</strong> choice</td>
+<td>P2 now, after #1</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>GDPR basics and full export</strong>: access export, erasure with proof, consent per purpose, settable retention, workspace export; fix the Ask provenance gap</td>
+<td>EU buyers expect it, and a hosted service needs it; Margince ships it (<a href="https://margince.com/help/retention-exports-and-deletion/">Retention</a>) but has no export button</td>
+<td>M</td>
+<td>Evidence and quote deletion exist (ADR-0004)</td>
+<td>None in code; legal text for a DPA when hosted</td>
+<td>P2 now</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Finish the partials</strong>: review-queue page, preview/backfill on all objects, Salesforce CSV template, wider REST coverage</td>
+<td>Cheap; turns "done" into true; Pipedrive and Salesforce are top switch sources (<a href="https://learn.g2.com/crm-migration">G2</a>)</td>
+<td>S–M</td>
+<td>None</td>
+<td>None</td>
+<td>P2 now</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>MCP OAuth sign-in and widgets in Claude/ChatGPT</strong></td>
+<td>Rivals moved into assistants in H2 2026 (<a href="https://attio.com/changelog/2026">Attio</a>; <a href="https://www.businesswire.com/news/home/20260630723066/en/Pipedrive-Launches-Native-MCP-Server-Bringing-CRM-Workflows-Directly-Into-AI-Assistants">Pipedrive</a>); Margince documents neither</td>
+<td>M</td>
+<td>#1 for a public endpoint</td>
+<td><strong>ADR</strong> for MCP OAuth (owner approval)</td>
+<td>P2, second half</td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>Webhooks, Zapier/Make, and a Slack or Teams daily digest</strong></td>
+<td>Integrations drive 10% of switches (<a href="https://learn.g2.com/crm-migration">G2</a>); Margince ships signed webhooks (<a href="https://margince.com/help/sending-events-to-other-tools/">Webhooks</a>)</td>
+<td>M</td>
+<td>Audit events; brief and inbox exist</td>
+<td>Slack/Teams app registration for a listed app (optional)</td>
+<td>P2, second half</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>IMAP capture</strong></td>
+<td>~48% of EU domains use European mail hosts (<a href="https://ciphercue.com/blog/europe-email-microsoft-google">CipherCue</a>); Margince ships it</td>
+<td>M</td>
+<td>Capture engine; send over SMTP is separate</td>
+<td>O7-style test mailbox</td>
+<td>Later (P3)</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>Basic dashboards and a pipeline report</strong>, with "explain this number" on each card</td>
+<td>Reporting is 5.5% of switches (<a href="https://learn.g2.com/crm-migration">G2</a>); Margince has explained report cards (<a href="https://margince.com/help/analytics/">Analytics</a>)</td>
+<td>M</td>
+<td>ASK-20..29 pattern</td>
+<td>None</td>
+<td>Later (P3)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Just below the line: web forms to leads and booking links (S each, no blockers); a PWA manifest for mobile (S); approved-draft sequences (M, after #3); WhatsApp read-only capture (M, needs a Meta business account); and an own meeting recorder (L). Rivals now bundle recorders for free, so the recorder is parity, not premium (<a href="https://theagenticreview.com/articles/2026-09-18-pipedrive-ships-nova-an-ai-meeting-agent-that-briefs-records-and-updates-crm-for/">The Agentic Review on Pipedrive Nova</a>).</p>
+<h3>Why this order</h3>
+<p>Items 1 and 2 come first because without them no target buyer can start. Inference: the evidence shows they are the two largest blockers, but no source measures them directly. G2 does not split "fit" into mail provider or hosting. Item 3 is small and makes the follow-up drafts, an existing feature, actually useful. Items 4 and 5 turn a hosted trial into a business an EU customer can sign. Item 6 is cheap and restores honest "done" flags. Items 7 and 8 build on the existing MCP server and audit stream for low cost and visible gain. IMAP and dashboards matter, but fewer buyers need them on day one.</p>
+<p>There is a fair counter-argument. Items 1 to 4 are mostly owner-held. A factory waiting on them could instead build 6, 7, 8 and 10 now. The answer is to do both. Start 6 and 8 at once; they need no owner action. Write the Microsoft capture code against recorded Graph fixtures while the Entra app waits. Then raise the four owner actions as one batch, because together they gate about 70% of the ranked value (author's estimate).</p></div></section><section class="band alt" id="s5"><div class="in"><h2>Conclusion</h2><p>The 9 Dec reports framed the race as trust against trust: evidence, memory and autonomy. On public facts, that race is roughly won. mycrm matches Margince's evidence and audit and goes past it on confidence, memory, per-class autonomy and fields by description. The open race is now plain reach: a URL, a Microsoft mailbox, a working Send button and a way to pay. Margince's biggest weakness, self-hosting only, is also mycrm's biggest opportunity. But mycrm is not hosted yet either, so the opportunity is untaken.</p>
+<p>Two cautions. Every Margince fact here is vendor-written, with no reviews to test it. Several homepage claims are missing from the handbook. And no source isolates how often Microsoft, mobile or sequences block a small-business purchase, so the ranking rests on inference from G2's broad switch reasons. The cheapest way to test the ranking is the owner's day-5 walk-through with a real mailbox. A first hosted cohort with Microsoft 365 users would test it next.</p></div></section>
+</body>
+</html>
