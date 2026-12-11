@@ -58,6 +58,15 @@ describe("AIR-03 output validation", () => {
     expect(result).toMatchObject({ ok: false, error: "invalid_output" });
     expect(result).not.toHaveProperty("output");
   });
+
+  it("AIR-03 null, an array, a label outside the list or a non-finite number is invalid_output", async () => {
+    for (const text of ["null", "[]", '[{"label":"deal","confidence":0.9}]', '{"label":"spam","confidence":0.9}', '{"label":"deal","confidence":1e999}']) {
+      const { ai } = setup({ text });
+      const result = await ai.run(classifyThread, input, ctx);
+      expect(result, text).toMatchObject({ ok: false, error: "invalid_output" });
+      expect(result, text).not.toHaveProperty("output");
+    }
+  });
 });
 
 describe("AIR-04 provider failures", () => {
@@ -112,6 +121,17 @@ describe("AIR-05 gate and recorders", () => {
     expect(denied.fake.requests).toHaveLength(0);
     expect(startFails.fake.requests).toHaveLength(0);
     expect(denied.rec.starts).toHaveLength(0);
+  });
+
+  it("AIR-05 when a later recorder fails to start, the started ones are finished as record_failed", async () => {
+    const first = memoryRecorder();
+    const second = memoryRecorder({ failStart: true });
+    const fake = createFakeProvider({ fixtures: { "classify-thread": [fixtureFor(classifyThread, "small", input, okText)] } });
+    const ai = createAiRouter({ resolveProvider: () => Promise.resolve(fake), budgetGate: allowAll, recorders: [first.recorder, second.recorder] });
+    expect(await ai.run(classifyThread, input, ctx)).toMatchObject({ ok: false, error: "record_failed" });
+    expect(fake.requests).toHaveLength(0);
+    expect(first.starts).toHaveLength(1);
+    expect(first.finishes.map((f) => [f.call.callId, f.outcome.result])).toEqual([[first.starts[0]?.callId, "record_failed"]]);
   });
 
   it("AIR-05 a failed recorder finish discards the output", async () => {
