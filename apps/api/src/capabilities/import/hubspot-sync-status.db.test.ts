@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { withAppRole } from "../workspaces";
-import { enabled, useImportDb } from "./import-kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
 
 type Entry = { objectType: string; linked: number; skipped: number; lastSyncedAt: string | null; lastError: string | null; updatedAt: string | null };
 

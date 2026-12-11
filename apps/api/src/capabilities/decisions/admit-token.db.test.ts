@@ -1,19 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
 import { admit } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
 type Scope = "read" | "draft" | "write" | "send";
 
-describe.skipIf(!enabled)("admission for agent tokens (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("admission for agent tokens (database)", () => {
+  const { pool, newWorkspace, newUser } = useDatabase({ workspaceName: "Admit tokens" });
 
   const owner = async (sql: string, params: unknown[]) => {
     const c = await pool.connect();
@@ -31,17 +25,9 @@ describe.skipIf(!enabled)("admission for agent tokens (database)", () => {
     }
   };
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Admit tokens')", [ws]);
-    return ws;
-  };
   // memberships are 10 days old so tokens created now are not older than their owner's membership
   const addAdmin = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
+    const user = await newUser();
     await owner(
       "insert into workspace_members (workspace_id, user_id, role, created_at) values ($1, $2, 'admin', now() - interval '10 days')",
       [ws, user],
@@ -65,18 +51,6 @@ describe.skipIf(!enabled)("admission for agent tokens (database)", () => {
       (c) => admit(c, { workspaceId: ws, actor: { kind: "agent_token", tokenId }, actionClass }),
       { kind: "agent", id: txActorId },
     );
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("AGT-06 scopes gate the classes", async () => {
     const ws = await newWorkspace();

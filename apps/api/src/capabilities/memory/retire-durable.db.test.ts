@@ -1,36 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type { Actor } from "@mycrm/shared";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MemoryError, pgMemoryStore, type FactInput } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 type Row = Record<string, unknown>;
 
 const HOUR = 3_600_000;
 
-describe.skipIf(!enabled)("memory retire stays retired (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("memory retire stays retired (database)", () => {
+  const { pool, newWorkspace, seedContact } = useDatabase({ workspaceName: "Retire durable" });
   const person = (): Actor => ({ kind: "person", id: randomUUID() });
   const system: Actor = { kind: "system", id: null };
 
-  beforeAll(() => {
-    pool = createPool(url as string);
-  });
-  afterAll(async () => {
-    await pool?.end();
-  });
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    await pool.query("insert into workspaces (id, name) values ($1, 'Retire durable')", [ws]);
-    return ws;
-  };
-  const contact = async (ws: string) =>
-    String((await pool.query("insert into contacts (workspace_id, first_name) values ($1, 'Ada') returning id", [ws])).rows[0].id);
+  const contact = (ws: string) => seedContact(ws, { first_name: "Ada" });
   const evidence = async (ws: string, recordId: string) =>
     String(
       (

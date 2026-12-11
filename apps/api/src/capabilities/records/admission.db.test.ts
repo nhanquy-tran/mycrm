@@ -1,12 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
 import { applyAiValue, NotAdmittedError } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const system = { kind: "system", id: null } as const;
 
@@ -35,18 +31,8 @@ const failingPool = (pool: pg.Pool, fail: RegExp): pg.Pool => {
   return wrapped as unknown as pg.Pool;
 };
 
-describe.skipIf(!enabled)("applyAiValue admission (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Admission')", [ws]);
-    return ws;
-  };
-  const seedContact = async (ws: string) =>
-    String(((await pool.query("insert into contacts (workspace_id, first_name) values ($1, 'Ada') returning id", [ws])).rows[0] as { id: string }).id);
+describe.skipIf(!databaseEnabled)("applyAiValue admission (database)", () => {
+  const { pool, newWorkspace, seedContact, count } = useDatabase({ workspaceName: "Admission" });
   const setLevel = (ws: string, level: string) =>
     pool.query(
       `insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'internal_write', $2)
@@ -65,21 +51,9 @@ describe.skipIf(!enabled)("applyAiValue admission (database)", () => {
     task: "extract",
     confidence: 0.8,
   });
-  const count = async (sql: string, params: unknown[]) => Number(((await pool.query(sql, params)).rows[0] as { n: string }).n);
   const evidenceCount = (ws: string) => count("select count(*) as n from field_values where workspace_id = $1", [ws]);
   const auditCount = (ws: string) => count("select count(*) as n from audit_events where workspace_id = $1", [ws]);
   const title = async (id: string) => ((await pool.query("select title from contacts where id = $1", [id])).rows[0] as { title: string | null }).title;
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("DEC-20 the default level lets an AI value through", async () => {
     const ws = await newWorkspace();

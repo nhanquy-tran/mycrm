@@ -1,37 +1,29 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Json = Record<string, unknown>;
 
-describe.skipIf(!enabled)("records routes (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("records routes (database)", () => {
+  const db = useDatabase({ workspaceName: "Records routes" });
+  const { pool } = db;
 
   const appOn = (p: pg.Pool = pool) => createApp({ dbReady: async () => true, workspaces: { pool: p, session } });
 
   const addUser = async (ws: string, role: "member" | "viewer") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await db.addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Records routes')", [ws]);
+    const ws = await db.newWorkspace();
     return { ws, member: await addUser(ws, "member"), viewer: await addUser(ws, "viewer") };
   };
 
@@ -51,30 +43,9 @@ describe.skipIf(!enabled)("records routes (database)", () => {
         [ws, table, rowId ?? null],
       )
     ).rows as { operation: string; actor_kind: string; actor_id: string | null }[];
-  const seedCompany = async (ws: string, name: string) =>
-    String((await pool.query("insert into companies (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
-  const seedContact = async (ws: string, firstName: string, companyId: string | null = null) =>
-    String(
-      (
-        await pool.query("insert into contacts (workspace_id, first_name, company_id) values ($1, $2, $3) returning id", [
-          ws,
-          firstName,
-          companyId,
-        ])
-      ).rows[0].id,
-    );
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
+  const seedCompany = (ws: string, name: string) => db.seedCompany(ws, { name });
+  const seedContact = (ws: string, firstName: string, companyId: string | null = null) =>
+    db.seedContact(ws, { first_name: firstName, company_id: companyId });
 
   it("REC-03 a member creates, reads, updates and deletes a contact", async () => {
     const { ws, member } = await newWorkspace();
@@ -296,8 +267,7 @@ describe.skipIf(!enabled)("records routes (database)", () => {
 
   const seedStage = async (ws: string, name: string) =>
     String((await pool.query("insert into pipeline_stages (workspace_id, name) values ($1, $2) returning id", [ws, name])).rows[0].id);
-  const seedDeal = async (ws: string, name: string, stage: string | null = null) =>
-    String((await pool.query("insert into deals (workspace_id, name, stage_id) values ($1, $2, $3) returning id", [ws, name, stage])).rows[0].id);
+  const seedDeal = (ws: string, name: string, stage: string | null = null) => db.seedDeal(ws, { name, stage_id: stage });
   const countOf = async (table: string, ws: string) =>
     Number((await pool.query(`select count(*)::int as n from ${table} where workspace_id = $1`, [ws])).rows[0].n);
 

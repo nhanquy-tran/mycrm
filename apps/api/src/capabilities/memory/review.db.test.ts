@@ -4,8 +4,8 @@ import type pg from "pg";
 import { removeQuotesForSources } from "../evidence";
 import { withWorkspace } from "../workspaces";
 import { listFactsPage } from "./facts-read";
-import { enabled, makeAi, makeProvider, useMemoryDb, wrapped } from "./extract-kit.test";
-import { makeGatedProvider, makeReviewKit, reply, weekStart } from "./review-kit.test";
+import { enabled, makeAi, makeProvider, useMemoryDb, wrapped } from "./extract.kit.test";
+import { makeGatedProvider, makeReviewKit, reply, weekStart } from "./review.kit.test";
 import { runPlaybookReview, runPlaybookReviewTick } from "./index";
 import { claimReview } from "./review";
 

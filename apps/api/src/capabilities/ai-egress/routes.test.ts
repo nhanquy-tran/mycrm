@@ -1,22 +1,16 @@
-import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type { AiEgressRowView } from "@mycrm/shared";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Page = { rows: AiEgressRowView[]; next: string | null };
 
-describe.skipIf(!enabled)("ai egress routes (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("ai egress routes (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember } = useDatabase({ workspaceName: "Egress routes" });
 
   const inWorkspace = (id: string, fn: (c: pg.PoolClient) => Promise<unknown>, actor?: { kind: "person" | "agent" | "system"; id: string | null }) =>
     withWorkspace(pool, id, fn, actor) as Promise<never>;
@@ -24,18 +18,13 @@ describe.skipIf(!enabled)("ai egress routes (database)", () => {
   const appFor = () => createApp({ dbReady: async () => true, workspaces: { pool, session }, aiEgress: { inWorkspace } });
 
   const addUser = async (ws: string, role: "admin" | "member") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return made.cookie.split(";")[0] ?? "";
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Egress routes')", [ws]);
+    const ws = await createWorkspace();
     return { ws, admin: await addUser(ws, "admin") };
   };
 
@@ -62,18 +51,6 @@ describe.skipIf(!enabled)("ai egress routes (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("AIR-45 pages are bounded and members are refused", async () => {
     const { ws, admin } = await newWorkspace();

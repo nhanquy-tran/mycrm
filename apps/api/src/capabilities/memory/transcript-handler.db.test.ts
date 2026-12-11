@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createProposal } from "../decisions";
 import { withWorkspace } from "../workspaces";
 import { extractTranscriptFacts } from "./index";
-import { enabled, makeAi, makeProvider } from "./extract-kit.test";
-import { BUDGET, reply, useTranscriptDb, type Seg } from "./transcript-kit.test";
+import { enabled, makeAi, makeProvider } from "./extract.kit.test";
+import { BUDGET, reply, useTranscriptDb, type Seg } from "./transcript.kit.test";
 
 // "Right, so " is 10 characters and "budget is 4k" is 12; the whole segment is longer than 200
 const LONG = `Right, so budget is 4k ${"and then we kept talking about the rest of the plan ".repeat(5)}`;

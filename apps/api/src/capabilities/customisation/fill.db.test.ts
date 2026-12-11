@@ -1,16 +1,13 @@
-import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type BudgetGate, type ModelProvider, type ProviderRequest } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createProposal, registerHandler } from "../decisions";
 import { evidenceTx } from "../evidence";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { settingsHandler } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -58,24 +55,17 @@ function failingGate(mode: "cap" | "throw") {
 type Proposal = { id: string; status: string; reject_reason: string | null; payload: Record<string, unknown>; source_type: string; source_id: string; evidence_quote: string; action_class: string };
 type Item = { recordId: string; value: string; sourceId: string; quote: string; confidence: number };
 
-describe.skipIf(!enabled)("preview and backfill a field (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("preview and backfill a field (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember, seedContact } = useDatabase({ workspaceName: "Fill field" });
 
   const addUser = async (ws: string, role: "admin" | "member") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Fill field')", [ws]);
+    const ws = await createWorkspace();
     return { ws, admin: await addUser(ws, "admin"), member: await addUser(ws, "member") };
   };
 
@@ -99,7 +89,7 @@ describe.skipIf(!enabled)("preview and backfill a field (database)", () => {
   // a contact with one released business mail; the mail of contact n arrives n hours into 2026
   const addContact = async (ws: string, n: number, mail: { subject?: string; snippet: string } | null, tag = "c") => {
     const email = `${tag}${n}-${ws.slice(0, 8)}@a.test`;
-    const id = String((await pool.query("insert into contacts (workspace_id, first_name, email) values ($1, $2, $3) returning id", [ws, `C${n}`, email])).rows[0].id);
+    const id = await seedContact(ws, { first_name: `C${n}`, email });
     const sourceId = `${tag}-${ws}-${n}`;
     if (mail) {
       await pool.query(
@@ -150,16 +140,7 @@ describe.skipIf(!enabled)("preview and backfill a field (database)", () => {
   });
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("settings", settingsHandler);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   it("CUS-31 five of seven contacts are sampled and nothing is written", async () => {

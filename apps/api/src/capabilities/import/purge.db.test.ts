@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { enabled, sqlState, useImportDb } from "./import-kit.test";
+import { enabled, sqlState, useImportDb } from "./import.kit.test";
 import { purgeExpiredBatches } from "./purge";
 
 describe.skipIf(!enabled)("import purge (database)", () => {

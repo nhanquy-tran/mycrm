@@ -1,24 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { retrieve } from "./retrieve";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("ask retrieve (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
+describe.skipIf(!databaseEnabled)("ask retrieve (database)", () => {
+  const { pool, newWorkspace: createWorkspace, seedContact } = useDatabase({ workspaceName: "Ask retrieve tests" });
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Ask retrieve tests')", [ws]);
-    const contact = (
-      await pool.query<{ id: string }>("insert into contacts (workspace_id, first_name) values ($1, 'Pat') returning id", [ws])
-    ).rows[0]?.id as string;
+    const ws = await createWorkspace();
+    const contact = await seedContact(ws, { first_name: "Pat" });
     return { ws, contact };
   };
 
@@ -51,17 +42,6 @@ describe.skipIf(!enabled)("ask retrieve (database)", () => {
     ).rows[0]?.id as string;
 
   const ask = (ws: string, question: string) => withWorkspace(pool, ws, (client) => retrieve(client, question));
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("ASK-01 each source kind is found and held, excluded and retired items are not", async () => {
     const { ws, contact } = await newWorkspace();

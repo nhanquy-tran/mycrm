@@ -1,20 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import type pg from "pg";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withAppRole, withWorkspace } from "../workspaces";
 import { pgAuditStore, type AuditStore } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 const HEADER = "time,actor_kind,actor_id,action,record_type,record_id";
 
-describe.skipIf(!enabled)("audit export (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("audit export (database)", () => {
+  const { pool, trackWorkspace, trackUser } = useDatabase();
   const wsA = randomUUID();
   const wsB = randomUUID();
   const wsC = randomUUID();
@@ -29,8 +26,8 @@ describe.skipIf(!enabled)("audit export (database)", () => {
   const get = (a: ReturnType<typeof app>, who: string, query: string) => a.request(`/audit/export?${query}`, { headers: { cookie: cookies[who] ?? "" } });
 
   beforeAll(async () => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
+    for (const ws of [wsA, wsB, wsC]) trackWorkspace(ws);
+    for (const admin of [adminA, adminB, adminC]) trackUser(admin);
     for (const [ws, admin, name] of [
       [wsA, adminA, "Ada Lovelace"],
       [wsB, adminB, "Bob Other"],
@@ -42,13 +39,6 @@ describe.skipIf(!enabled)("audit export (database)", () => {
       const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: admin, workspaceId: ws }, session));
       cookies[ws] = made.cookie.split(";")[0] ?? "";
     }
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [[wsA, wsB, wsC]]);
-    await pool.query("delete from users where id = any($1)", [[adminA, adminB, adminC]]);
-    await pool.end();
   });
 
   const insertEvent = (ws: string, at: string, rowId: string, actor: string, columns: string[] = ["secret_column_name"]) =>

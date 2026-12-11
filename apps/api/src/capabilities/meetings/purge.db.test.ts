@@ -1,16 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import { encryptSecret } from "@mycrm/shared/secrets";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { mailboxDataImpact, purgeMailboxData } from "../capture";
 import { removeProposalQuotes } from "../decisions";
 import { removeQuotesForSources } from "../evidence";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const PUBLIC_URL = "http://localhost:8090";
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL });
@@ -19,11 +16,9 @@ const CAL = "https://www.googleapis.com/auth/calendar.readonly";
 
 type Row = Record<string, unknown>;
 
-describe.skipIf(!enabled)("transcripts and mailbox disconnect (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("transcripts and mailbox disconnect (database)", () => {
+  const { pool, newWorkspace, addMember } = useDatabase({ workspaceName: "Transcript purge" });
   const key = randomBytes(32);
-  const workspaces: string[] = [];
-  const users: string[] = [];
 
   const revokeStub = (async () => new Response("{}", { status: 200 })) as typeof fetch;
   const realPurge = (client: pg.PoolClient, workspaceId: string, accountEmail: string) =>
@@ -57,17 +52,8 @@ describe.skipIf(!enabled)("transcripts and mailbox disconnect (database)", () =>
       c.release();
     }
   };
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Transcript purge')", [ws]);
-    return ws;
-  };
   const newMember = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const user = await addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, sessionConfig));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -115,18 +101,6 @@ describe.skipIf(!enabled)("transcripts and mailbox disconnect (database)", () =>
   });
   const del = (a: ReturnType<typeof app>, cookie: string) =>
     a.request("/connections/google?confirm=true", { method: "DELETE", headers: { cookie } });
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("MTG-19 disconnect deletes only the purged account's linked transcripts", async () => {
     const ws = await newWorkspace();

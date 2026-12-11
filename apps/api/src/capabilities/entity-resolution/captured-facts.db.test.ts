@@ -6,7 +6,7 @@ import { NotAdmittedError } from "../records";
 import { withWorkspace } from "../workspaces";
 import { describe, expect, it } from "vitest";
 import { InvalidAddressError, ItemNotFoundError, ItemNotReleasedError, resolveReleasedItem } from "./index";
-import { enabled, useDatabase } from "./testkit.test";
+import { enabled, useDatabase } from "./entity.kit.test";
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const out = (predicate: string, object: string, quote: string) => JSON.stringify({ facts: [{ predicate, object, quote, confidence: 0.9 }] });

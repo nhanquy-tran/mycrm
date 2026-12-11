@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
@@ -21,8 +21,6 @@ vi.mock("../decisions", async (importOriginal) => {
   };
 });
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
@@ -61,41 +59,24 @@ const makeAi = (provider: ModelProvider): AiRouter =>
     recorders: [],
   });
 
-describe.skipIf(!enabled)("stage move proposals (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("stage move proposals (database)", () => {
+  const db = useDatabase({ workspaceName: "Stages" });
+  const { pool, newWorkspace } = db;
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("stage_move", moveStageFromProposal);
   });
 
-  afterAll(async () => {
+  afterAll(() => {
     store.failInsert = false;
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as Record<string, unknown>[];
   const count = async (table: string, ws: string, where = "true") =>
     Number((await rows(`select count(*)::int as n from ${table} where workspace_id = $1 and (${where})`, [ws]))[0]?.n);
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Stages')", [ws]);
-    return ws;
-  };
-
   const newMember = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const user = await db.addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, sessionConfig));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -106,22 +87,10 @@ describe.skipIf(!enabled)("stage move proposals (database)", () => {
         .id,
     );
 
-  const newDeal = async (ws: string, name: string, stage: string | null, contact: string | null) =>
-    String(
-      (
-        await pool.query("insert into deals (workspace_id, name, stage_id, contact_id) values ($1, $2, $3, $4) returning id", [
-          ws,
-          name,
-          stage,
-          contact,
-        ])
-      ).rows[0].id,
-    );
+  const newDeal = (ws: string, name: string, stage: string | null, contact: string | null) =>
+    db.seedDeal(ws, { name, stage_id: stage, contact_id: contact });
 
-  const newContact = async (ws: string, email: string | null = "Ana@Acme.test") =>
-    String(
-      (await pool.query("insert into contacts (workspace_id, first_name, email) values ($1, 'Ana', $2) returning id", [ws, email])).rows[0].id,
-    );
+  const newContact = (ws: string, email: string | null = "Ana@Acme.test") => db.seedContact(ws, { first_name: "Ana", email });
 
   type Seed = { sender?: string; subject?: string | null; snippet?: string | null; ageMinutes?: number };
 
@@ -504,43 +473,36 @@ describe.skipIf(!enabled)("stage move proposals (database)", () => {
   });
 
   it("REC-99 the 50-pair limit and old mail are respected and a failing workspace is skipped", async () => {
-    const lock = await pool.connect();
-    try {
-      await lock.query("select pg_advisory_lock(hashtext('mycrm-global-sweep'))");
-      const a = await newWorkspace();
-      const b = await newWorkspace();
-      const stageNew = await newStage(a, "New", 0);
-      await newStage(a, "Negotiation", 1);
-      const deal = await newDeal(a, "Acme rollout", stageNew, await newContact(a));
-      const recent: string[] = [];
-      for (let i = 1; i <= 60; i++) recent.push(await seedItem(a, { ageMinutes: i })); // newest first: ages 1..60 minutes
-      const old = await seedItem(a, { ageMinutes: 8 * 24 * 60 }); // 8 days > the 7-day window
-      const provider = makeProvider(() => NO);
-      const lines: string[] = [];
-      const visited: string[] = [];
+    const a = await newWorkspace();
+    const b = await newWorkspace();
+    const stageNew = await newStage(a, "New", 0);
+    await newStage(a, "Negotiation", 1);
+    const deal = await newDeal(a, "Acme rollout", stageNew, await newContact(a));
+    const recent: string[] = [];
+    for (let i = 1; i <= 60; i++) recent.push(await seedItem(a, { ageMinutes: i })); // newest first: ages 1..60 minutes
+    const old = await seedItem(a, { ageMinutes: 8 * 24 * 60 }); // 8 days > the 7-day window
+    const provider = makeProvider(() => NO);
+    const lines: string[] = [];
+    const visited: string[] = [];
 
-      await runStageProposeTick({
-        pool,
-        ai: makeAi(provider),
-        report: (line: string) => lines.push(line),
-        listWorkspaces: () => Promise.resolve([b, a]),
-        propose: (p, ai, ws, opts) => {
-          visited.push(ws);
-          if (ws === b) return Promise.reject(new StoreDownError("secret mail text"));
-          return proposeStageMoves(p, ai, ws, opts);
-        },
-      });
+    await runStageProposeTick({
+      pool,
+      ai: makeAi(provider),
+      report: (line: string) => lines.push(line),
+      listWorkspaces: () => Promise.resolve([b, a]),
+      propose: (p, ai, ws, opts) => {
+        visited.push(ws);
+        if (ws === b) return Promise.reject(new StoreDownError("secret mail text"));
+        return proposeStageMoves(p, ai, ws, opts);
+      },
+    });
 
-      expect(visited).toEqual([b, a]);
-      expect(provider.requests).toHaveLength(50);
-      expect(await count("stage_checks", a)).toBe(50);
-      for (const id of recent.slice(0, 50)) expect(await check(a, id, deal), id).toMatchObject({ outcome: "none" });
-      for (const id of [...recent.slice(50), old]) expect(await check(a, id, deal), id).toBeUndefined();
-      expect(lines.some((l) => l.includes("StoreDownError"))).toBe(true);
-      for (const l of lines) expect(l).not.toContain("secret mail text");
-    } finally {
-      await lock.query("select pg_advisory_unlock(hashtext('mycrm-global-sweep'))").catch(() => undefined);
-      lock.release();
-    }
-  }, 60_000); // waits for the shared sweep lock while another file holds it
+    expect(visited).toEqual([b, a]);
+    expect(provider.requests).toHaveLength(50);
+    expect(await count("stage_checks", a)).toBe(50);
+    for (const id of recent.slice(0, 50)) expect(await check(a, id, deal), id).toMatchObject({ outcome: "none" });
+    for (const id of [...recent.slice(50), old]) expect(await check(a, id, deal), id).toBeUndefined();
+    expect(lines.some((l) => l.includes("StoreDownError"))).toBe(true);
+    for (const l of lines) expect(l).not.toContain("secret mail text");
+  });
 });

@@ -1,12 +1,9 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withAppRole, withWorkspace } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const secret = "t".repeat(40);
 const httpConfig = () => loadSessionConfig({ SESSION_SECRET: secret, PUBLIC_URL: "http://localhost:8090" });
@@ -19,8 +16,8 @@ const tokenOf = (cookie: string) => {
 };
 const hashOf = (cookie: string) => createHmac("sha256", secret).update(`session:${tokenOf(cookie)}`).digest("hex");
 
-describe.skipIf(!enabled)("workspaces sessions", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("workspaces sessions", () => {
+  const { pool, trackWorkspace, trackUser } = useDatabase();
   const wsA = randomUUID();
   const wsB = randomUUID();
   const userA = randomUUID(); // member of A
@@ -31,8 +28,10 @@ describe.skipIf(!enabled)("workspaces sessions", () => {
   const app = () => createApp({ dbReady: async () => true, workspaces: { pool, session: httpConfig() } });
 
   beforeAll(async () => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
+    trackWorkspace(wsA);
+    trackWorkspace(wsB);
+    trackUser(userA);
+    trackUser(userB);
     await pool.query("insert into workspaces (id, name) values ($1, 'Acme'), ($2, 'Other')", [wsA, wsB]);
     await pool.query("insert into users (id, email, display_name) values ($1, $3, 'Ann'), ($2, $4, null)", [
       userA,
@@ -44,13 +43,6 @@ describe.skipIf(!enabled)("workspaces sessions", () => {
       "insert into workspace_members (workspace_id, user_id, role) values ($1, $3, 'member'), ($2, $4, 'admin')",
       [wsA, wsB, userA, userB],
     );
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [[wsA, wsB]]);
-    await pool.query("delete from users where id = any($1)", [[userA, userB]]);
-    await pool.end();
   });
 
   it("WSP-20 sessions are readable only in their own workspace", async () => {

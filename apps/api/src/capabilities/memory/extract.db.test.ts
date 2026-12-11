@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { ExtractionUnavailableError, extractMailFacts, pgMemoryStore, registerFactHandler, type ExtractInput } from "./index";
-import { enabled, fact, makeAi, makeProvider, output, useMemoryDb } from "./extract-kit.test";
+import { enabled, fact, makeAi, makeProvider, output, useMemoryDb } from "./extract.kit.test";
 
 const DAY = 86_400_000;
 

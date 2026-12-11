@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pgMemoryStore } from "../memory";
-import { enabled, useMergeDb } from "./merge-kit.test";
+import { enabled, useMergeDb } from "./merge.kit.test";
 
 type Row = Record<string, unknown>;
 type NewFact = { predicate: string; object: string; source?: "person" | "ai"; from: string; to?: string; evidenceId?: string };

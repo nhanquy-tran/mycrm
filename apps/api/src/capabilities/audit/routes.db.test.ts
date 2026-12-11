@@ -1,19 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Page = { events: { id: string; occurredAt: string; actorKind: string; table: string }[]; nextCursor: string | null };
 
-describe.skipIf(!enabled)("audit routes (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("audit routes (database)", () => {
+  const { pool, newWorkspace, newUser } = useDatabase({ workspaceName: "Audit routes" });
   const ws = randomUUID();
   const admin = randomUUID();
   const actorP = randomUUID();
@@ -22,10 +18,8 @@ describe.skipIf(!enabled)("audit routes (database)", () => {
   const get = async (app: ReturnType<typeof createApp>, path: string) => app.request(path, { headers: { cookie } });
 
   beforeAll(async () => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Audit routes')", [ws]);
-    await pool.query("insert into users (id, email) values ($1, $2)", [admin, `${admin}@t.test`]);
+    await newWorkspace({ id: ws });
+    await newUser({ id: admin });
     await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'admin')", [ws, admin]);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: admin, workspaceId: ws }, session));
     cookie = made.cookie.split(";")[0] ?? "";
@@ -47,13 +41,6 @@ describe.skipIf(!enabled)("audit routes (database)", () => {
        from generate_series(1, $2::int) g`,
       [ws, 120 - (total + 30 - sys), actorP],
     );
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = $1", [ws]);
-    await pool.query("delete from users where id = $1", [admin]);
-    await pool.end();
   });
 
   it("WSP-86 filters and pages", async () => {

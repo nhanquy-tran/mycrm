@@ -1,17 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
 import { readPlanUsage } from "./usage";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("plan usage (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("plan usage (database)", () => {
+  const { pool, addMember, trackWorkspace } = useDatabase();
 
   const deps = () => ({
     inWorkspace: ((id: string, fn: (c: pg.PoolClient) => Promise<unknown>) => withWorkspace(pool, id, fn)) as never,
@@ -20,31 +15,14 @@ describe.skipIf(!enabled)("plan usage (database)", () => {
 
   const newWorkspace = async (members: number, plan = "free") => {
     const ws = randomUUID();
-    workspaces.push(ws);
+    trackWorkspace(ws);
     await pool.query("insert into workspaces (id, name, plan) values ($1, 'Plan usage', $2)", [ws, plan]);
-    for (let i = 0; i < members; i++) {
-      const user = randomUUID();
-      users.push(user);
-      await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-      await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
-    }
+    for (let i = 0; i < members; i++) await addMember(ws, "member");
     return ws;
   };
 
   const setLevel = (ws: string, actionClass: string, level: string) =>
     pool.query("insert into autonomy_settings (workspace_id, action_class, level) values ($1, $2, $3)", [ws, actionClass, level]);
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("PLN-39 only classes raised above their default are counted", async () => {
     const free = await newWorkspace(1, "free");

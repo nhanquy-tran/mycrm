@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { purgeExpiredBatches } from "./purge";
-import { applyPath, batchStatus, failingWhen, rowStates, seedBatch, type ApplyAnswer } from "./apply-kit.test";
-import { enabled, useImportDb } from "./import-kit.test";
+import { applyPath, batchStatus, failingWhen, rowStates, seedBatch, type ApplyAnswer } from "./apply.kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
 
 describe.skipIf(!enabled)("import apply (database)", () => {
   const kit = useImportDb();

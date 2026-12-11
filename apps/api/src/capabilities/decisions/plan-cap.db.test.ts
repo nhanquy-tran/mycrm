@@ -1,20 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
 import { admit, lowerStoredLevels } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("decisions plan cap (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
+describe.skipIf(!databaseEnabled)("decisions plan cap (database)", () => {
+  const { pool, trackWorkspace } = useDatabase();
 
   const newWorkspace = async (plan: string) => {
     const ws = randomUUID();
-    workspaces.push(ws);
+    trackWorkspace(ws);
     await pool.query("insert into workspaces (id, name, plan) values ($1, 'Plan cap', $2)", [ws, plan]);
     await pool.query(
       "insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'merge', 'do_silently'), ($1, 'stage_move', 'suggest')",
@@ -32,17 +27,6 @@ describe.skipIf(!enabled)("decisions plan cap (database)", () => {
         )
       ).rows.map((r) => [r.action_class, r.level]),
     );
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("PLN-18 a downgrade never leaves more autonomy on", async () => {
     const ws = await newWorkspace("pro");

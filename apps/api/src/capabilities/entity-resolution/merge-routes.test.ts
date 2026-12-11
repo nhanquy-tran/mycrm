@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { pgEntityResolver } from "./index";
-import { enabled, useMergeDb } from "./merge-kit.test";
+import { enabled, useMergeDb } from "./merge.kit.test";
 
 type View = { id: string; score: number; reason: string; status: string; keep: { id: string }; drop: { id: string } };
 type Page = { suggestions: View[]; next: string | null };

@@ -1,20 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
+import { databaseEnabled, databaseUrl, useDatabase } from "@mycrm/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordRefusedSend } from "../audit";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { guardRecipients, proposeSendMail, registerHandler, sendMailHandler, type SendMailDeps, type SendMailInput } from "./index";
-import { makeEnv } from "./proposals-kit.test";
+import { makeEnv } from "./proposals.kit.test";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const SEND = "https://www.googleapis.com/auth/gmail.send";
 
 type Audit = { actor_kind: string; actor_id: string | null; operation: string; table_name: string; row_id: string; changed_columns: string[] };
 
-describe.skipIf(!enabled)("recipient guard (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("recipient guard (database)", () => {
+  const { pool } = useDatabase();
   const env = makeEnv(() => pool);
   const { person, newWorkspace, send, row } = env;
 
@@ -42,15 +39,12 @@ describe.skipIf(!enabled)("recipient guard (database)", () => {
   };
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("external_send", sendMailHandler(deps));
   });
 
   afterAll(async () => {
-    if (!pool) return;
+    if (!databaseUrl) return;
     await env.cleanup();
-    await pool.end();
   });
 
   const connect = async (ws: string, user: string) => {

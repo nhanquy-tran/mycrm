@@ -1,7 +1,7 @@
 import { encryptSecret } from "@mycrm/shared/secrets";
 import type pg from "pg";
 import { afterEach, beforeEach } from "vitest";
-import type { ImportDb } from "./import-kit.test";
+import type { ImportDb } from "./import.kit.test";
 import type { HubspotSyncDeps } from "./hubspot-sync";
 
 // one fixed key for every test file: the sync tick reads all workspaces of the shared database, so a file with its own key would flip the other file's connections to "error"

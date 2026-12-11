@@ -1,23 +1,18 @@
-import { randomBytes, randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { randomBytes } from "node:crypto";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type { AiProviderSettingView } from "@mycrm/shared";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 const models = { small: "m-small", mid: "m-mid", large: "m-large" };
 const lookup = (_h: string, _o: unknown, cb: (e: null, a: { address: string; family: number }[]) => void) =>
   cb(null, [{ address: "93.184.216.34", family: 4 }]);
 
-describe.skipIf(!enabled)("ai provider settings routes (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("ai provider settings routes (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember } = useDatabase({ workspaceName: "AI settings routes" });
   const key = randomBytes(32);
 
   const inWorkspace = (id: string, fn: (c: pg.PoolClient) => Promise<unknown>, actor?: { kind: "person" | "agent" | "system"; id: string | null }) =>
@@ -31,18 +26,13 @@ describe.skipIf(!enabled)("ai provider settings routes (database)", () => {
     });
 
   const addUser = async (ws: string, role: "admin" | "member") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'AI settings routes')", [ws]);
+    const ws = await createWorkspace();
     return { ws, admin: await addUser(ws, "admin"), member: await addUser(ws, "member") };
   };
 
@@ -55,18 +45,6 @@ describe.skipIf(!enabled)("ai provider settings routes (database)", () => {
 
   const rows = async (ws: string) =>
     (await pool.query("select * from ai_provider_settings where workspace_id = $1", [ws])).rows as Record<string, unknown>[];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("AIR-23 PUT then GET never returns the key or its ciphertext", async () => {
     const { ws, admin } = await newWorkspace();

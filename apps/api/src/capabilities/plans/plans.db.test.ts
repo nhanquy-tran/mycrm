@@ -1,28 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { withWorkspace } from "../workspaces";
 import { getWorkspacePlanWith } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("plans in-session read (database)", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("plans in-session read (database)", () => {
+  const { pool, trackWorkspace } = useDatabase();
   const a = randomUUID();
   const b = randomUUID();
 
   beforeAll(async () => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
+    trackWorkspace(a);
+    trackWorkspace(b);
     await pool.query("insert into workspaces (id, name, plan) values ($1, 'Plan with A', 'pro'), ($2, 'Plan with B', 'team')", [a, b]);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [[a, b]]);
-    await pool.end();
   });
 
   it("PLN-33 the client form reads inside the caller's transaction", async () => {

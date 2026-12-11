@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { removeProposalQuotes, removeProposalSourceText } from "../decisions";
 import { removeQuotesForSources } from "../evidence";
 import { createSession, loadSessionConfig, withAppRole, withWorkspace } from "../workspaces";
 import { pgExclusionStore, type QuoteRemovers } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const codeOf = (e: unknown) => (e as { code?: string }).code;
 const removers: QuoteRemovers = { evidence: removeQuotesForSources, decisions: removeProposalQuotes };
@@ -40,19 +37,12 @@ function insideTransaction(c: pg.PoolClient): pg.Pool {
   return { connect: async () => client } as unknown as pg.Pool;
 }
 
-describe.skipIf(!enabled)("capture exclusions (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("capture exclusions (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember } = useDatabase({ workspaceName: "Exclusions" });
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Exclusions')", [ws]);
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const ws = await createWorkspace();
+    const user = await addMember(ws, "member");
     return { ws, user };
   };
 
@@ -61,18 +51,6 @@ describe.skipIf(!enabled)("capture exclusions (database)", () => {
       (await pool.query("insert into capture_exclusions (workspace_id, kind, value) values ($1, $2, $3) returning id", [ws, kind, value]))
         .rows[0].id,
     );
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("CAP-10 another workspace and no workspace see nothing", async () => {
     const a = await newWorkspace();

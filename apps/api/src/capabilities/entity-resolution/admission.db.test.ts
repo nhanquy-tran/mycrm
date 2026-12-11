@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { NotAdmittedError } from "../records";
 import { pgEntityResolver, resolveReleasedItem } from "./index";
-import { enabled, useDatabase } from "./testkit.test";
+import { enabled, useDatabase } from "./entity.kit.test";
 
 describe.skipIf(!enabled)("resolver admission (database)", () => {
   const kit = useDatabase();

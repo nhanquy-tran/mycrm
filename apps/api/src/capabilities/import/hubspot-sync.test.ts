@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runHubspotSyncTick } from "./index";
-import { connect, holdSweepLockPerTest, hsId, item, json, linkCount, linkOf, linkRecord, newStub, searches, stateOf, syncDeps, T0, TYPES } from "./hubspot-kit.test";
-import { enabled, useImportDb } from "./import-kit.test";
+import { connect, holdSweepLockPerTest, hsId, item, json, linkCount, linkOf, linkRecord, newStub, searches, stateOf, syncDeps, T0, TYPES } from "./hubspot.kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
 
 describe.skipIf(!enabled)("hubspot sync (stub HubSpot, real database)", () => {
   const kit = useImportDb();

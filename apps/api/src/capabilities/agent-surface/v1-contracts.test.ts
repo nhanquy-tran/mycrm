@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newState, v1App } from "./v1-kit.test";
+import { newState, v1App } from "./v1.kit.test";
 
 const OPENAPI_PATH = "/api/v1/openapi.json";
 const METHODS = ["get", "post", "put", "patch", "delete"];

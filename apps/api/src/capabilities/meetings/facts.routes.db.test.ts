@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { callsFor, enabled, makeAi, makeProvider, useSummaryDb, type Member } from "./summary-kit.test";
+import { callsFor, enabled, makeAi, makeProvider, useSummaryDb, type Member } from "./summary.kit.test";
 
 type Body = Record<string, unknown>;
 

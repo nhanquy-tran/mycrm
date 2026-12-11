@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { evidenceTx } from "../evidence";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 type Def = { object: string; key: string; label: string; type: string; choices?: string[] };
@@ -18,17 +15,12 @@ const DEFS: Def[] = [
   { object: "contacts", key: "plan", label: "Plan", type: "choice", choices: ["basic", "pro"] },
 ];
 
-describe.skipIf(!enabled)("custom field values (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("custom field values (database)", () => {
+  const { pool, newWorkspace, addMember, seedContact } = useDatabase({ workspaceName: "Custom values" });
   const triggers: string[] = [];
 
   const addUser = async (ws: string, role: "admin" | "member" | "viewer") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -41,9 +33,7 @@ describe.skipIf(!enabled)("custom field values (database)", () => {
     });
 
   const setup = async (defs: Def[] = DEFS) => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Custom values')", [ws]);
+    const ws = await newWorkspace();
     const admin = await addUser(ws, "admin");
     const member = await addUser(ws, "member");
     const viewer = await addUser(ws, "viewer");
@@ -54,8 +44,7 @@ describe.skipIf(!enabled)("custom field values (database)", () => {
     return { ws, admin, member, viewer };
   };
 
-  const contact = async (ws: string, name = "Ada") =>
-    String((await pool.query("insert into contacts (workspace_id, first_name) values ($1, $2) returning id", [ws, name])).rows[0].id);
+  const contact = (ws: string, name = "Ada") => seedContact(ws, { first_name: name });
 
   const put = (cookie: string, object: string, id: string, key: string, value: unknown) =>
     call(cookie, "PUT", `/customisation/values/${object}/${id}/${key}`, { value });
@@ -82,20 +71,11 @@ describe.skipIf(!enabled)("custom field values (database)", () => {
   const valueRows = async (ws: string) =>
     Number((await pool.query("select count(*)::int as n from custom_field_values where workspace_id = $1", [ws])).rows[0].n);
 
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
   afterAll(async () => {
-    if (!pool) return;
     for (const t of triggers) {
       await pool.query(`drop trigger if exists ${t} on person_edits`);
       await pool.query(`drop function if exists ${t}()`);
     }
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
   });
 
   it("CUS-05 each type stores a valid value, replaces it and clears it, recording a person edit each time", async () => {

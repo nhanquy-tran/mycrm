@@ -1,22 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { listMeetings } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("meetings read (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Meetings')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("meetings read (database)", () => {
+  const { pool, newWorkspace } = useDatabase({ workspaceName: "Meetings" });
 
   const seedEvent = (ws: string, attendees: string[], opts: { status?: "confirmed" | "cancelled"; summary?: string } = {}) =>
     pool.query(
@@ -45,17 +33,6 @@ describe.skipIf(!enabled)("meetings read (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("REC-74 another workspace's events are invisible", async () => {
     const a = await newWorkspace();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { seedBatch } from "./apply-kit.test";
-import { enabled, useImportDb } from "./import-kit.test";
-import { appliedBatch, contactIdByEmail, undoPath, undoRowStates, type UndoAnswer } from "./undo-kit.test";
+import { seedBatch } from "./apply.kit.test";
+import { enabled, useImportDb } from "./import.kit.test";
+import { appliedBatch, contactIdByEmail, undoPath, undoRowStates, type UndoAnswer } from "./undo.kit.test";
 
 describe.skipIf(!enabled)("import undo (database)", () => {
   const kit = useImportDb();

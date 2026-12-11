@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { enabled, makeAi, makeProvider, useMemoryDb } from "./extract-kit.test";
-import { makeReviewKit, reply } from "./review-kit.test";
+import { enabled, makeAi, makeProvider, useMemoryDb } from "./extract.kit.test";
+import { makeReviewKit, reply } from "./review.kit.test";
 import { runPlaybookReviewTick } from "./index";
 
 const hex = (n: number) => randomUUID().replace(/-/g, "").slice(0, n);

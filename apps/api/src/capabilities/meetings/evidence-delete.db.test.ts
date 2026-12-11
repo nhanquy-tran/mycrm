@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 
 type Row = Record<string, unknown>;
 type Q = (sql: string, params?: unknown[]) => Promise<Row[]>;
@@ -19,15 +15,8 @@ interface Tx {
 
 const SECRET = "secret quote text";
 
-describe.skipIf(!enabled)("transcript quotes are deleted with the transcript (database)", () => {
-  let pool: pg.Pool;
-
-  beforeAll(() => {
-    pool = createPool(url as string);
-  });
-  afterAll(async () => {
-    await pool?.end();
-  });
+describe.skipIf(!databaseEnabled)("transcript quotes are deleted with the transcript (database)", () => {
+  const { pool } = useDatabase();
 
   // every scenario runs in one transaction that is always rolled back; the app role is the person actor
   const inTx = async (fn: (t: Tx) => Promise<void>) => {

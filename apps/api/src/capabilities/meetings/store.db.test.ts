@@ -1,31 +1,13 @@
-import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
+import { describe, expect, it } from "vitest";
 
 type Row = Record<string, unknown>;
 
-describe.skipIf(!enabled)("transcript storage (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("transcript storage (database)", () => {
+  const { pool, newWorkspace, addMember } = useDatabase({ workspaceName: "Transcripts" });
 
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Transcripts')", [ws]);
-    return ws;
-  };
-  const newUser = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
-    return user;
-  };
+  const newUser = (ws: string) => addMember(ws, "member");
 
   // owner-side statements run as the system so the audit trigger accepts them
   const owner = async (sql: string, params: unknown[] = []): Promise<Row[]> => {
@@ -89,18 +71,6 @@ describe.skipIf(!enabled)("transcript storage (database)", () => {
     "insert into transcripts (workspace_id, uploaded_by, title, format, skipped_count) values ($1, $2, 'New', 'vtt', 0)",
     [ws, uploadedBy],
   ];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("MTG-13 another workspace and no workspace see and change nothing", async () => {
     const a = await newWorkspace();

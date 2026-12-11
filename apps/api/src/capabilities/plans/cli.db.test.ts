@@ -1,26 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { runPlanSet } from "./cli";
 
 const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
-describe.skipIf(!enabled)("plan:set command (database)", () => {
-  let pool: pg.Pool;
-  const created: string[] = [];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [created]);
-    await pool.end();
-  });
+describe.skipIf(!databaseEnabled)("plan:set command (database)", () => {
+  const { pool, trackWorkspace } = useDatabase();
 
   it("PLN-11 an unknown workspace changes nothing", async () => {
     const id = randomUUID();
@@ -38,7 +26,7 @@ describe.skipIf(!enabled)("plan:set command (database)", () => {
 
   const proWorkspace = async () => {
     const ws = randomUUID();
-    created.push(ws);
+    trackWorkspace(ws);
     await pool.query("insert into workspaces (id, name, plan) values ($1, 'Plan cli', 'pro')", [ws]);
     await pool.query(
       "insert into autonomy_settings (workspace_id, action_class, level) values ($1, 'merge', 'do_silently'), ($1, 'stage_move', 'do_silently'), ($1, 'read', 'suggest')",

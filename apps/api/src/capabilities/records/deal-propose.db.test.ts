@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createProposal, registerHandler } from "../decisions";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 import { createDealFromProposal, proposeDeals, runDealProposeTick } from "./index";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const sessionConfig = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
@@ -49,52 +47,22 @@ const makeAi = (provider: ModelProvider): AiRouter =>
     recorders: [],
   });
 
-describe.skipIf(!enabled)("deal proposals (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("deal proposals (database)", () => {
+  const { pool, newWorkspace, addMember, seedCompany, seedContact } = useDatabase({ workspaceName: "Deals" });
 
   beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
     registerHandler("record_create", createDealFromProposal);
   });
 
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Deals')", [ws]);
-    return ws;
-  };
-
   const newMember = async (ws: string) => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const user = await addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, sessionConfig));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newContact = async (ws: string, email = "ana@acme.test") => {
-    const company = String(
-      (await pool.query("insert into companies (workspace_id, name) values ($1, 'Acme') returning id", [ws])).rows[0].id,
-    );
-    const contact = String(
-      (
-        await pool.query(
-          "insert into contacts (workspace_id, first_name, email, company_id) values ($1, 'Ana', $2, $3) returning id",
-          [ws, email, company],
-        )
-      ).rows[0].id,
-    );
+    const company = await seedCompany(ws, { name: "Acme" });
+    const contact = await seedContact(ws, { first_name: "Ana", email, company_id: company });
     return { company, contact };
   };
 

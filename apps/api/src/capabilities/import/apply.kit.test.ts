@@ -1,5 +1,5 @@
 import type pg from "pg";
-import type { ImportDb } from "./import-kit.test";
+import type { ImportDb } from "./import.kit.test";
 
 export type SeedRow = { action: "create" | "update" | "error"; matched?: string; data?: Record<string, string>; code?: string };
 export type ApplyAnswer = { id: string; status: string; counts: { applied: number; skipped: number; failed: number } };

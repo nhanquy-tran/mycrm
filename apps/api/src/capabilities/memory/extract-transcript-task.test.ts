@@ -1,8 +1,8 @@
 import { getTask } from "@mycrm/ai";
 import { describe, expect, it } from "vitest";
 import { extractTranscriptFacts } from "./index";
-import { enabled, makeAi, makeProvider } from "./extract-kit.test";
-import { reply, useTranscriptDb, type Seg } from "./transcript-kit.test";
+import { enabled, makeAi, makeProvider } from "./extract.kit.test";
+import { reply, useTranscriptDb, type Seg } from "./transcript.kit.test";
 
 describe.skipIf(!enabled)("memory transcript task (database)", () => {
   const kit = useTranscriptDb();

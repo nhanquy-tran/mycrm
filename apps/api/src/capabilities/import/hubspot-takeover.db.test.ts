@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { loadSessionConfig, withWorkspace } from "../workspaces";
 import { clearOwnerMissing, runHubspotSyncTick } from "./index";
-import { connect, holdSweepLockPerTest, hsId, item, KEY, newStub, stateOf, syncDeps, T0 } from "./hubspot-kit.test";
-import { enabled, sqlState, useImportDb } from "./import-kit.test";
+import { connect, holdSweepLockPerTest, hsId, item, KEY, newStub, stateOf, syncDeps, T0 } from "./hubspot.kit.test";
+import { enabled, sqlState, useImportDb } from "./import.kit.test";
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 const SYSTEM = { kind: "system", id: null } as const;

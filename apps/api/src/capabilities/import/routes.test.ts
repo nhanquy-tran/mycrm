@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
-import { enabled, useImportDb, type Preview } from "./import-kit.test";
+import { enabled, useImportDb, type Preview } from "./import.kit.test";
 
 const OK_CSV = "First Name,Email\nAna,ana@acme.com";
 const MIB = 1024 * 1024;

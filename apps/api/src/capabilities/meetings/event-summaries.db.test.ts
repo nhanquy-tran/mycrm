@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { listEventSummaries } from "./index";
-import { enabled, useSummaryDb } from "./summary-kit.test";
+import { enabled, useSummaryDb } from "./summary.kit.test";
 
 describe.skipIf(!enabled)("event summaries (database)", () => {
   const kit = useSummaryDb();

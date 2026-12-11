@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "../workspaces";
 import { runHubspotSyncTick } from "./index";
-import { connect, holdSweepLockPerTest, hsId, item, linkCount, linkOf, linkRecord, lockTimeoutWhen, newStub, stateOf, syncDeps, T0, TYPES } from "./hubspot-kit.test";
-import { enabled, sqlState, useImportDb } from "./import-kit.test";
+import { connect, holdSweepLockPerTest, hsId, item, linkCount, linkOf, linkRecord, lockTimeoutWhen, newStub, stateOf, syncDeps, T0, TYPES } from "./hubspot.kit.test";
+import { enabled, sqlState, useImportDb } from "./import.kit.test";
 
 const TABLES = ["hubspot_sync_state", "hubspot_links"];
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { addToken, contactStatements, newState, sessionCookie, v1App, writeStatements } from "./v1-kit.test";
+import { addToken, contactStatements, newState, sessionCookie, v1App, writeStatements } from "./v1.kit.test";
 
 describe("REST API v1 authentication and admission", () => {
   it("AGT-21 bad credentials get 401 and a failing lookup 503", async () => {

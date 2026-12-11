@@ -1,27 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { createAiRouter, type AiRouter, type ModelProvider } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { pgCaptureStore } from "./index";
-
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 type Classify = "personal" | "internal" | "business" | "provider_error" | "invalid_output" | "cap_reached";
 
 const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-describe.skipIf(!enabled)("capture classifier (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Classifier')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("capture classifier (database)", () => {
+  const { pool, newWorkspace } = useDatabase({ workspaceName: "Classifier" });
 
   // both checks allow; classify-mail replies as scripted; `calls` records task names
   const makeAi = (classify: Classify) => {
@@ -77,17 +65,6 @@ describe.skipIf(!enabled)("capture classifier (database)", () => {
       c.release();
     }
   };
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("CAP-31 another workspace cannot see or change kind", async () => {
     const a = await newWorkspace();

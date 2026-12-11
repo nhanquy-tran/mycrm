@@ -1,23 +1,10 @@
-import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import { listTotalDeals } from "../records";
 import { withAppRole, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
-
-describe.skipIf(!enabled)("explain total deals (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-
-  const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Explain total tests')", [ws]);
-    return ws;
-  };
+describe.skipIf(!databaseEnabled)("explain total deals (database)", () => {
+  const { pool, newWorkspace, seedDeal } = useDatabase({ workspaceName: "Explain total tests" });
 
   const addStage = async (ws: string, name: string, position: number) =>
     (
@@ -28,28 +15,10 @@ describe.skipIf(!enabled)("explain total deals (database)", () => {
       ])
     ).rows[0]?.id as string;
 
-  const addDeal = async (ws: string, name: string, amount: string | null, stage: string | null) =>
-    (
-      await pool.query<{ id: string }>("insert into deals (workspace_id, name, amount, stage_id) values ($1, $2, $3, $4) returning id", [
-        ws,
-        name,
-        amount,
-        stage,
-      ])
-    ).rows[0]?.id as string;
+  const addDeal = (ws: string, name: string, amount: string | null, stage: string | null) =>
+    seedDeal(ws, { name, amount, stage_id: stage });
 
   const list = (ws: string, stage: string | null, limit = 50) => withWorkspace(pool, ws, (client) => listTotalDeals(client, stage, limit));
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.end();
-  });
 
   it("ASK-20 a stage total lists its deals and counts a missing amount as 0", async () => {
     const ws = await newWorkspace();

@@ -1,32 +1,22 @@
 import { randomUUID } from "node:crypto";
 import type { AiRouter } from "@mycrm/ai";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import type { BriefView } from "@mycrm/shared";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { createSession, loadSessionConfig, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
 // the AI is off in these tests: every deal gets its rules sentence
 const ai = { run: async () => ({ ok: false, error: "provider_error", callId: null }) } as unknown as AiRouter;
 
-describe.skipIf(!enabled)("brief (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("brief (database)", () => {
+  const { pool, newWorkspace: createWorkspace, addMember, seedContact } = useDatabase({ workspaceName: "Brief tests" });
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Brief tests')", [ws]);
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')", [ws, user]);
+    const ws = await createWorkspace();
+    const user = await addMember(ws, "member");
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { ws, cookie: made.cookie.split(";")[0] ?? "" };
   };
@@ -65,10 +55,7 @@ describe.skipIf(!enabled)("brief (database)", () => {
       [ws, title, dealId, due, completed ? new Date() : null],
     );
 
-  const addContact = async (ws: string, email: string) =>
-    (
-      await pool.query<{ id: string }>("insert into contacts (workspace_id, first_name, email) values ($1, 'Pat', $2) returning id", [ws, email])
-    ).rows[0]?.id as string;
+  const addContact = (ws: string, email: string) => seedContact(ws, { first_name: "Pat", email });
 
   const addMail = (ws: string, sender: string, days: number) =>
     pool.query(
@@ -76,18 +63,6 @@ describe.skipIf(!enabled)("brief (database)", () => {
        values ($1, $2, $3, 'Hello', 'released', 'business', 'allow', 'allow', now() - make_interval(days => $4), now())`,
       [ws, randomUUID(), sender, days],
     );
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("BRF-01 overdue and due-today tasks are listed in order", async () => {
     const { ws, cookie } = await newWorkspace();

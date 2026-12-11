@@ -1,14 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
-import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
+import { describe, expect, it } from "vitest";
 import type { SavedViewView } from "@mycrm/shared";
 import { createApp } from "../../app";
 import { checkAuditCoverage } from "../audit";
 import { createSession, loadSessionConfig, withAppRole, withWorkspace } from "../workspaces";
 
-const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 const session = loadSessionConfig({ SESSION_SECRET: "t".repeat(40), PUBLIC_URL: "http://localhost:8090" });
 
@@ -16,26 +13,20 @@ type Json = Record<string, unknown>;
 type Table = { rows: { id: string; name?: string }[]; next: string | null };
 type Views = { views: SavedViewView[]; next: string | null };
 
-describe.skipIf(!enabled)("table views (database)", () => {
-  let pool: pg.Pool;
-  const workspaces: string[] = [];
-  const users: string[] = [];
+describe.skipIf(!databaseEnabled)("table views (database)", () => {
+  const db = useDatabase({ workspaceName: "Table views" });
+  const { pool } = db;
 
   const appOn = () => createApp({ dbReady: async () => true, workspaces: { pool, session } });
 
   const addUser = async (ws: string, role: "member" | "viewer") => {
-    const user = randomUUID();
-    users.push(user);
-    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@t.test`]);
-    await pool.query("insert into workspace_members (workspace_id, user_id, role) values ($1, $2, $3)", [ws, user, role]);
+    const user = await db.addMember(ws, role);
     const made = await withWorkspace(pool, ws, (c) => createSession(c, { userId: user, workspaceId: ws }, session));
     return { user, cookie: made.cookie.split(";")[0] ?? "" };
   };
 
   const newWorkspace = async () => {
-    const ws = randomUUID();
-    workspaces.push(ws);
-    await pool.query("insert into workspaces (id, name) values ($1, 'Table views')", [ws]);
+    const ws = await db.newWorkspace();
     return { ws, member: await addUser(ws, "member"), other: await addUser(ws, "member"), viewer: await addUser(ws, "viewer") };
   };
 
@@ -78,18 +69,6 @@ describe.skipIf(!enabled)("table views (database)", () => {
         [ws, rowId],
       )
     ).rows as { operation: string; actor_kind: string; actor_id: string | null }[];
-
-  beforeAll(() => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [workspaces]);
-    await pool.query("delete from users where id = any($1)", [users]);
-    await pool.end();
-  });
 
   it("REC-50 migration creates saved_views with forced RLS, grants and the audit trigger", async () => {
     const cls = await pool.query("select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.saved_views'::regclass");

@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { createPool } from "@mycrm/db";
+import { databaseEnabled, useDatabase } from "@mycrm/db/testing";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { withAppRole, withWorkspace } from "./index";
 
 const url = process.env.DATABASE_URL;
-const enabled = Boolean(url) || Boolean(process.env.CI);
 
 async function sqlState(p: Promise<unknown>): Promise<string | undefined> {
   try {
@@ -16,8 +15,8 @@ async function sqlState(p: Promise<unknown>): Promise<string | undefined> {
   return undefined;
 }
 
-describe.skipIf(!enabled)("workspaces row-level security", () => {
-  let pool: pg.Pool;
+describe.skipIf(!databaseEnabled)("workspaces row-level security", () => {
+  const { pool, trackWorkspace, trackUser } = useDatabase();
   const wsA = randomUUID();
   const wsB = randomUUID();
   const userU = randomUUID(); // member of A and B
@@ -25,8 +24,8 @@ describe.skipIf(!enabled)("workspaces row-level security", () => {
   const userW = randomUUID(); // viewer of A, used by the write tests
 
   beforeAll(async () => {
-    if (!url) throw new Error("DATABASE_URL is required in CI");
-    pool = createPool(url);
+    for (const ws of [wsA, wsB]) trackWorkspace(ws);
+    for (const user of [userU, userV, userW]) trackUser(user);
     await pool.query("insert into workspaces (id, name) values ($1, 'A'), ($2, 'B')", [wsA, wsB]);
     await pool.query(
       "insert into users (id, email) values ($1, $4), ($2, $5), ($3, $6)",
@@ -37,13 +36,6 @@ describe.skipIf(!enabled)("workspaces row-level security", () => {
        ($1, $3, 'admin'), ($2, $3, 'member'), ($2, $4, 'member'), ($1, $5, 'viewer')`,
       [wsA, wsB, userU, userV, userW],
     );
-  });
-
-  afterAll(async () => {
-    if (!pool) return;
-    await pool.query("delete from workspaces where id = any($1)", [[wsA, wsB]]);
-    await pool.query("delete from users where id = any($1)", [[userU, userV, userW]]);
-    await pool.end();
   });
 
   it("WSP-01 migration creates the tables with forced row-level security", async () => {
